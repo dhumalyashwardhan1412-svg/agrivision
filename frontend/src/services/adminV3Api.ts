@@ -40,6 +40,16 @@ export const adminV3Api = {
     return response.data;
   },
 
+  deleteUser: async (userId: number) => {
+    const response = await api.delete<{
+      success: boolean;
+      deleted_user_id: number;
+      deleted_role: UserRole;
+      message: string;
+    }>(`/admin/users/${userId}`);
+    return response.data;
+  },
+
   getSchemes: async (category?: string) => {
     const response = await api.get<GovernmentScheme[]>('/admin/schemes', { params: { category } });
     return response.data;

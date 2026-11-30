@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Sprout, Handshake, ChartNoAxesCombined, ArrowRight, LogIn, Compass } from 'lucide-react';
 import GlyphPortal from '../../components/ui/glyph-portal';
 import { HeroNatureDecorations } from '../../components/landing/HeroNatureDecorations';
-import heroLandscapeField from '../../assets/hero-landscape-field.jpg';
+import heroLandscapeFull from '../../assets/hero-landscape-full.jpg';
 
 const family = '"Plus Jakarta Sans", "Inter", "Segoe UI", system-ui, -apple-system, sans-serif';
 
@@ -392,54 +392,35 @@ export const AgriVisionIntro: React.FC = () => {
               pointerEvents: 'none',
             }}
           >
-            {/* Soft Azure Morning Breeze at upper-left */}
+            {/* Full Cinematic Agricultural Landscape: Clear Blue Sky, Clouds, Morning Sun & Terraced Valley */}
+            <div
+              style={{
+                position: 'absolute',
+                inset: 0,
+                backgroundImage: 'url(' + heroLandscapeFull + ')',
+                backgroundSize: 'cover',
+                backgroundPosition: 'center 40%',
+                backgroundRepeat: 'no-repeat',
+                filter: 'saturate(1.08) contrast(1.06) brightness(1.01)',
+                opacity: 'var(--gp-nature-fade, 1)',
+                transform: 'translateY(calc(var(--gp-progress, 0) * -45px)) scale(calc(1 + var(--gp-progress, 0) * 0.04))',
+                transition: 'transform 0.08s linear',
+                willChange: 'transform, opacity',
+                zIndex: 1,
+              }}
+            />
+
+            {/* Subtle atmospheric morning sun radiance enhancement on upper right */}
             <div
               style={{
                 position: 'absolute',
                 top: 0,
-                left: 0,
-                width: '55%',
-                height: '55%',
+                right: '4%',
+                width: 'clamp(280px, 32vw, 500px)',
+                height: 'clamp(280px, 32vw, 500px)',
                 background:
-                  'radial-gradient(circle at 18% 18%, rgba(186, 230, 253, 0.55) 0%, transparent 65%)',
+                  'radial-gradient(circle at 75% 25%, rgba(254, 240, 138, 0.35) 0%, rgba(250, 204, 21, 0.15) 30%, transparent 68%)',
                 pointerEvents: 'none',
-                zIndex: 1,
-              }}
-            />
-
-            {/* Morning Sun flare & rays from upper right */}
-            <div
-              style={{
-                position: 'absolute',
-                top: '-5%',
-                right: '-5%',
-                width: 'clamp(380px, 52vw, 780px)',
-                height: 'clamp(380px, 52vw, 780px)',
-                background:
-                  'radial-gradient(circle at 65% 35%, rgba(254, 240, 138, 0.8) 0%, rgba(250, 204, 21, 0.4) 22%, rgba(74, 222, 128, 0.12) 48%, transparent 72%)',
-                filter: 'blur(15px)',
-                pointerEvents: 'none',
-                zIndex: 1,
-              }}
-            />
-
-            {/* Pristine Green Agricultural Terraces & Valley from reference image */}
-            <div
-              style={{
-                position: 'absolute',
-                inset: 'auto 0 0 0',
-                height: 'clamp(380px, 62svh, 640px)',
-                backgroundImage: 'url(' + heroLandscapeField + ')',
-                backgroundSize: 'cover',
-                backgroundPosition: 'center bottom',
-                backgroundRepeat: 'no-repeat',
-                maskImage: 'linear-gradient(180deg, transparent 0%, rgba(0,0,0,0.5) 4%, black 14%, black 100%)',
-                WebkitMaskImage: 'linear-gradient(180deg, transparent 0%, rgba(0,0,0,0.5) 4%, black 14%, black 100%)',
-                filter: 'saturate(1.15) contrast(1.05) brightness(1.02)',
-                opacity: 'var(--gp-nature-fade, 1)',
-                transform: 'translateY(calc(var(--gp-progress, 0) * -45px))',
-                transition: 'transform 0.08s linear',
-                willChange: 'transform, opacity',
                 zIndex: 2,
               }}
             />

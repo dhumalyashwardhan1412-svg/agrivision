@@ -133,6 +133,7 @@ export const AuditLogs: React.FC = () => {
             <option value="VERIFY_USER">Verify User</option>
             <option value="REJECT_VERIFICATION">Reject Verification</option>
             <option value="SUSPEND_USER">Suspend User</option>
+            <option value="ACCOUNT_DELETED">Account Deleted</option>
             <option value="UPDATE_STOCK">Update Stock</option>
             <option value="VERIFY_SCHEME">Verify Scheme</option>
             <option value="SUBMIT_REVIEW">Submit Review</option>

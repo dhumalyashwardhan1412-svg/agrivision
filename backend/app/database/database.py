@@ -34,5 +34,15 @@ def apply_migrations():
                     conn.execute(text("ALTER TABLE users ADD COLUMN blocked_reason TEXT"))
                 if "preferred_language" not in existing_cols:
                     conn.execute(text("ALTER TABLE users ADD COLUMN preferred_language VARCHAR(10) DEFAULT 'en'"))
+                bool_true_default = "TRUE" if engine.dialect.name == "postgresql" else "1"
+                dt_type = "TIMESTAMP" if engine.dialect.name == "postgresql" else "DATETIME"
+                if "email_verified" not in existing_cols:
+                    conn.execute(text(f"ALTER TABLE users ADD COLUMN email_verified BOOLEAN DEFAULT {bool_true_default} NOT NULL"))
+                if "phone_verified" not in existing_cols:
+                    conn.execute(text(f"ALTER TABLE users ADD COLUMN phone_verified BOOLEAN DEFAULT {bool_true_default} NOT NULL"))
+                if "email_verified_at" not in existing_cols:
+                    conn.execute(text(f"ALTER TABLE users ADD COLUMN email_verified_at {dt_type}"))
+                if "phone_verified_at" not in existing_cols:
+                    conn.execute(text(f"ALTER TABLE users ADD COLUMN phone_verified_at {dt_type}"))
     except Exception as e:
         print(f"Migration check: {e}")

@@ -3,7 +3,8 @@ from app.models.user import (
     User, UserRole, UserAccountStatus, UserVerificationStatus, ModerationAction,
     ModerationActionType, UserReport, ReportStatus,
     FarmerProfile, CustomerProfile, ShopkeeperProfile,
-    PasswordResetToken, PhoneOTPVerification
+    PasswordResetToken, PhoneOTPVerification,
+    RegistrationVerificationSession, DualRegistrationOTP
 )
 from app.models.farm import Farm, LandParcel, FarmingActivity
 from app.models.soil import SoilTest, SoilSourceType
@@ -80,5 +81,7 @@ __all__ = [
     "OfflineSyncRecord",
     "SyncStatus",
     "PasswordResetToken",
-    "PhoneOTPVerification"
+    "PhoneOTPVerification",
+    "RegistrationVerificationSession",
+    "DualRegistrationOTP"
 ]

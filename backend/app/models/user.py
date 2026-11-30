@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Boolean, DateTime, Enum, Text, ForeignKey, Float
+from sqlalchemy import Column, Integer, String, Boolean, DateTime, Enum, Text, ForeignKey, Float, UniqueConstraint
 from sqlalchemy.orm import relationship
 from datetime import datetime, timezone
 import enum
@@ -36,12 +36,15 @@ class ReportStatus(str, enum.Enum):
 
 class User(Base):
     __tablename__ = "users"
+    __table_args__ = (
+        UniqueConstraint("email", "role", name="uq_users_email_role"),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
-    email = Column(String(255), unique=True, index=True, nullable=False)
+    email = Column(String(255), unique=False, index=True, nullable=False)
     hashed_password = Column(String(255), nullable=False)
     full_name = Column(String(255), nullable=False)
-    phone_number = Column(String(50), nullable=True)
+    phone_number = Column(String(50), index=True, nullable=True)
     role = Column(Enum(UserRole), default=UserRole.FARMER, nullable=False)
     is_active = Column(Boolean, default=True)
     avatar_url = Column(String(500), nullable=True)
@@ -66,6 +69,12 @@ class User(Base):
     verified_at = Column(DateTime, nullable=True)
     verification_notes = Column(Text, nullable=True)
     rejection_reason = Column(Text, nullable=True)
+
+    # Dual registration OTP verification flags
+    email_verified = Column(Boolean, default=False, nullable=False)
+    phone_verified = Column(Boolean, default=False, nullable=False)
+    email_verified_at = Column(DateTime, nullable=True)
+    phone_verified_at = Column(DateTime, nullable=True)
 
     # Multilingual preference
     preferred_language = Column(String(10), default="en", nullable=False)
@@ -196,3 +205,37 @@ class PhoneOTPVerification(Base):
     token_expires_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
+
+
+class RegistrationVerificationSession(Base):
+    __tablename__ = "registration_verification_sessions"
+
+    id = Column(Integer, primary_key=True, index=True)
+    session_id = Column(String(100), unique=True, index=True, nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id"), unique=True, index=True, nullable=False)
+    email_masked = Column(String(255), nullable=False)
+    phone_masked = Column(String(50), nullable=False)
+    is_completed = Column(Boolean, default=False, nullable=False)
+    completed_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+    user = relationship("User")
+
+
+class DualRegistrationOTP(Base):
+    __tablename__ = "registration_otps"
+
+    id = Column(Integer, primary_key=True, index=True)
+    session_id = Column(String(100), index=True, nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id"), index=True, nullable=False)
+    channel = Column(String(20), index=True, nullable=False)  # EMAIL | SMS
+    target = Column(String(255), index=True, nullable=False)
+    otp_hmac = Column(String(255), nullable=False)
+    attempts_count = Column(Integer, default=0, nullable=False)
+    is_verified = Column(Boolean, default=False, nullable=False)
+    is_consumed = Column(Boolean, default=False, nullable=False)
+    expires_at = Column(DateTime, nullable=False)
+    verified_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+    user = relationship("User")

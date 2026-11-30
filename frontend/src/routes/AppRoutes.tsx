@@ -14,6 +14,7 @@ import { AgriVisionIntro } from '../pages/intro/AgriVisionIntro';
 import { LandingPage } from '../pages/landing/LandingPage';
 import { Login } from '../pages/auth/Login';
 import { Register } from '../pages/auth/Register';
+import { VerifyOTP } from '../pages/auth/VerifyOTP';
 import { ForgotPassword } from '../pages/auth/ForgotPassword';
 import { MarketplaceBrowse } from '../pages/customer/MarketplaceBrowse';
 import { MarketIntelligence } from '../pages/farmer/MarketIntelligence';
@@ -87,6 +88,7 @@ export const AppRoutes: React.FC = () => {
         <Route path="/home" element={<LandingPage />} />
         <Route path="/landing" element={<LandingPage />} />
         <Route path="/register" element={<Register />} />
+        <Route path="/verify-otp" element={<VerifyOTP />} />
         <Route path="/marketplace" element={<MarketplaceBrowse />} />
         <Route path="/markets" element={<MarketIntelligence />} />
         <Route path="/crop-doctor" element={<CropDoctor />} />

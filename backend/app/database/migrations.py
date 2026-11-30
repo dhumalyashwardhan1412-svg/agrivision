@@ -148,7 +148,40 @@ def run_safe_schema_migrations():
                 )
 
     # =========================================================
-    # SHOP PRODUCTS TABLE
+            # Dual registration OTP columns follow below
+    # =========================================================
+
+            # Dual registration OTP verification columns (default TRUE for pre-existing users)
+            bool_true_default = "TRUE" if database_dialect == "postgresql" else "1"
+            if "email_verified" not in existing_cols:
+                conn.execute(text(f"ALTER TABLE users ADD COLUMN email_verified BOOLEAN DEFAULT {bool_true_default} NOT NULL"))
+            if "phone_verified" not in existing_cols:
+                conn.execute(text(f"ALTER TABLE users ADD COLUMN phone_verified BOOLEAN DEFAULT {bool_true_default} NOT NULL"))
+            if "email_verified_at" not in existing_cols:
+                conn.execute(text(f"ALTER TABLE users ADD COLUMN email_verified_at {datetime_type}"))
+            if "phone_verified_at" not in existing_cols:
+                conn.execute(text(f"ALTER TABLE users ADD COLUMN phone_verified_at {datetime_type}"))
+
+            # Multi-account support: replace global unique email index/constraint with (email, role) uniqueness
+            if database_dialect == "postgresql":
+                conn.execute(text("ALTER TABLE users DROP CONSTRAINT IF EXISTS users_email_key"))
+                conn.execute(text("DROP INDEX IF EXISTS ix_users_email"))
+                conn.execute(text("CREATE INDEX IF NOT EXISTS ix_users_email ON users (email)"))
+                conn.execute(text("CREATE INDEX IF NOT EXISTS ix_users_phone_number ON users (phone_number)"))
+                conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS uq_users_email_role ON users (email, role)"))
+            else:
+                index_rows = conn.execute(text("PRAGMA index_list('users')")).fetchall()
+                for row in index_rows:
+                    idx_name = row[1]
+                    is_unique = bool(row[2])
+                    if idx_name == "ix_users_email" and is_unique:
+                        conn.execute(text("DROP INDEX IF EXISTS ix_users_email"))
+                conn.execute(text("CREATE INDEX IF NOT EXISTS ix_users_email ON users (email)"))
+                conn.execute(text("CREATE INDEX IF NOT EXISTS ix_users_phone_number ON users (phone_number)"))
+                conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS uq_users_email_role ON users (email, role)"))
+
+    # =========================================================
+            # Dual registration OTP columns follow below (next)
     # =========================================================
 
     if "shop_products" in table_names:

@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useState, useEffect, useRef } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Sprout,
@@ -13,9 +13,12 @@ import {
   CheckCircle2,
   X,
   Info,
+  ShieldCheck,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
+import { authApi, RoleOption } from '../../services/authApi';
+import { UserRole } from '../../types';
 
 interface LoginFormProps {
   onSuccess: (role: string) => void;
@@ -30,44 +33,35 @@ declare global {
 export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
   const { login, loginWithGoogle } = useAuth();
   const { t } = useLanguage();
+  const location = useLocation();
+  const navState = (location.state as { registrationSuccess?: boolean; registrationVerified?: boolean; message?: string } | null) ?? null;
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [registrationNotice, setRegistrationNotice] = useState<string | null>(() =>
+    navState?.registrationSuccess || navState?.registrationVerified
+      ? navState.message || 'Account created successfully. You can now sign in.'
+      : null
+  );
   const [isLoading, setIsLoading] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [showGoogleModal, setShowGoogleModal] = useState(false);
+  const [accountOptions, setAccountOptions] = useState<RoleOption[] | null>(null);
+  const [lookupPrompt, setLookupPrompt] = useState<string>('Which account would you like to access?');
+  const [selectedRole, setSelectedRole] = useState<UserRole | null>(null);
+  const [checkedIdentifier, setCheckedIdentifier] = useState<string>('');
+  const [isCheckingAccounts, setIsCheckingAccounts] = useState<boolean>(false);
+  const passwordInputRef = useRef<HTMLInputElement | null>(null);
 
-  const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
-
-  // Initialize Google Identity Services if client ID is configured
-  useEffect(() => {
-    if (!googleClientId) return;
-
-    const loadGsiScript = () => {
-      if (document.getElementById('google-gsi-client')) return;
-      const script = document.createElement('script');
-      script.id = 'google-gsi-client';
-      script.src = 'https://accounts.google.com/gsi/client';
-      script.async = true;
-      script.defer = true;
-      script.onload = () => {
-        if (window.google?.accounts?.id) {
-          window.google.accounts.id.initialize({
-            client_id: googleClientId,
-            callback: handleGoogleCredentialResponse,
-            auto_select: false,
-          });
-        }
-      };
-      document.body.appendChild(script);
-    };
-
-    loadGsiScript();
-  }, [googleClientId]);
+  const rawGoogleClientId = (import.meta.env.VITE_GOOGLE_CLIENT_ID || '').trim();
+  const isValidGoogleClientId = /^\d+-[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$/.test(
+    rawGoogleClientId
+  );
+  const googleClientId = isValidGoogleClientId ? rawGoogleClientId : '';
 
   const handleGoogleCredentialResponse = async (response: any) => {
     if (!response?.credential) {
@@ -97,37 +91,157 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
     }
   };
 
+  // Initialize Google Identity Services if a valid client ID is configured
+  useEffect(() => {
+    if (!googleClientId) return;
+
+    const initializeGsi = () => {
+      if (window.google?.accounts?.id) {
+        window.google.accounts.id.initialize({
+          client_id: googleClientId,
+          callback: handleGoogleCredentialResponse,
+          auto_select: false,
+          use_fedcm_for_prompt: true,
+        });
+      }
+    };
+
+    const existingScript = document.getElementById('google-gsi-client') as HTMLScriptElement | null;
+    if (existingScript) {
+      initializeGsi();
+      return;
+    }
+
+    const script = document.createElement('script');
+    script.id = 'google-gsi-client';
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    script.defer = true;
+    script.onload = initializeGsi;
+    document.body.appendChild(script);
+  }, [googleClientId]);
+
   const handleGoogleClick = () => {
     if (isLoading || isSuccess || isGoogleLoading) return;
 
     if (!googleClientId) {
-      // Credentials not configured: show clear configuration dialog
+      // Credentials missing or malformed placeholder: show configuration guidance modal
       setShowGoogleModal(true);
       return;
     }
 
-    // Trigger Google prompt if script loaded
+    // Trigger Google Sign-In prompt if script loaded
     if (window.google?.accounts?.id) {
+      setError(null);
       setIsGoogleLoading(true);
       window.google.accounts.id.prompt((notification: any) => {
         if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
           setIsGoogleLoading(false);
+          setError(
+            'Google Sign-In prompt was suppressed by the browser. Please allow third-party sign-in / popups for this site or sign in with your email.'
+          );
+        } else if (notification.isDismissedMoment()) {
+          setIsGoogleLoading(false);
         }
       });
     } else {
-      setShowGoogleModal(true);
+      setError('Google Sign-In script is still loading. Please try again in a moment.');
     }
+  };
+
+  const runAccountLookup = async (rawId: string): Promise<boolean> => {
+    const cleanId = rawId.trim();
+    if (!cleanId) return false;
+    setIsCheckingAccounts(true);
+    try {
+      const lookup = await authApi.lookupLoginAccounts(cleanId);
+      setCheckedIdentifier(cleanId);
+      if (lookup.multiple_accounts && Array.isArray(lookup.roles) && lookup.roles.length > 1) {
+        setAccountOptions(lookup.roles);
+        setLookupPrompt(lookup.prompt || 'Which account would you like to access?');
+        setSelectedRole(null);
+        setPassword('');
+        return true;
+      }
+      setAccountOptions(null);
+      setSelectedRole(null);
+      return false;
+    } catch {
+      return false;
+    } finally {
+      setIsCheckingAccounts(false);
+    }
+  };
+
+  const handleIdentifierChange = (nextVal: string) => {
+    setEmail(nextVal);
+    if (error) setError(null);
+    if (nextVal.trim() !== checkedIdentifier) {
+      setCheckedIdentifier('');
+      if (accountOptions) {
+        setAccountOptions(null);
+        setSelectedRole(null);
+        setPassword('');
+      }
+    }
+  };
+
+  const handleIdentifierBlur = async () => {
+    const clean = email.trim();
+    if (!clean || clean === checkedIdentifier) return;
+    const looksComplete =
+      (clean.includes('@') && clean.includes('.')) || clean.replace(/\D/g, '').length >= 10;
+    if (looksComplete) {
+      await runAccountLookup(clean);
+    }
+  };
+
+  const handleSelectRole = (roleValue: UserRole) => {
+    setSelectedRole(roleValue);
+    setPassword('');
+    setError(null);
+    setTimeout(() => {
+      passwordInputRef.current?.focus();
+    }, 50);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isLoading || isSuccess || isGoogleLoading) return;
+    if (isLoading || isSuccess || isGoogleLoading || isCheckingAccounts) return;
+
+    const cleanId = email.trim();
+    if (!cleanId) {
+      setError('Please enter your email address or mobile number.');
+      return;
+    }
 
     setError(null);
+
+    if (checkedIdentifier !== cleanId) {
+      const hasMultiple = await runAccountLookup(cleanId);
+      if (hasMultiple) {
+        return;
+      }
+    }
+
+    if (accountOptions && !selectedRole) {
+      setError('Please select which account you would like to access.');
+      return;
+    }
+
+    if (!password) {
+      setError('Please enter your password.');
+      return;
+    }
+
     setIsLoading(true);
 
     try {
-      const res = await login({ email, password });
+      const res = await login({
+        identifier: cleanId,
+        password,
+        role: selectedRole ?? undefined,
+      });
       const detectedRole = res?.role || localStorage.getItem('agrivision_role') || 'FARMER';
       setIsSuccess(true);
       // Wait for success animation before navigating
@@ -136,9 +250,16 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
       }, 750);
     } catch (err: any) {
       console.error('Login failure:', err);
+      if (err.response?.status === 409) {
+        const hasMultiple = await runAccountLookup(cleanId);
+        if (hasMultiple) {
+          setIsLoading(false);
+          return;
+        }
+      }
       setError(
         err.response?.data?.detail ||
-          t('auth.invalidCredentials', 'Incorrect email or password. Please try again.')
+          t('auth.invalidCredentials', 'Incorrect email, mobile number, or password.')
       );
       setIsLoading(false);
     }
@@ -173,6 +294,31 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
         </p>
       </div>
 
+      {/* Registration Success Banner */}
+      <AnimatePresence>
+        {registrationNotice && !error && (
+          <motion.div
+            initial={{ opacity: 0, height: 0, marginBottom: 0 }}
+            animate={{ opacity: 1, height: 'auto', marginBottom: 16 }}
+            exit={{ opacity: 0, height: 0, marginBottom: 0 }}
+            transition={{ duration: 0.25 }}
+            className="overflow-hidden"
+          >
+            <div className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-start gap-3 text-xs font-semibold text-emerald-800 shadow-xs">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+              <div className="flex-1">{registrationNotice}</div>
+              <button
+                type="button"
+                onClick={() => setRegistrationNotice(null)}
+                className="text-emerald-500 hover:text-emerald-700 p-0.5"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Error Banner */}
       <AnimatePresence>
         {error && (
@@ -200,23 +346,24 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
 
       {/* Authentication Form */}
       <form onSubmit={handleSubmit} className="space-y-4.5">
-        {/* Email Address with Minimalist Bottom-Border */}
+        {/* Email Address or Mobile Number with Minimalist Bottom-Border */}
         <div className="space-y-1.5 group">
           <label
             htmlFor="agri-email"
             className="flex items-center gap-1.5 text-xs font-bold text-[#152012] tracking-wide"
           >
             <Mail className="w-3.5 h-3.5 text-[#2F6B1B]" />
-            {t('auth.email', 'Email Address')}
+            {t('auth.emailOrMobile', 'Email Address or Mobile Number')}
           </label>
           <div className="relative">
             <input
               id="agri-email"
-              type="email"
+              type="text"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="Enter your email"
-              autoComplete="email"
+              onChange={(e) => handleIdentifierChange(e.target.value)}
+              onBlur={handleIdentifierBlur}
+              placeholder="Enter email or 10-digit mobile number"
+              autoComplete="username"
               required
               disabled={isLoading || isSuccess || isGoogleLoading}
               className="w-full bg-transparent px-1 py-2.5 text-sm text-[#152012] font-medium placeholder-slate-400 border-b-2 border-slate-200 focus:border-[#166534] focus:outline-none transition-colors"
@@ -224,38 +371,91 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
           </div>
         </div>
 
-        {/* Password with Minimalist Bottom-Border & Eye Toggle */}
-        <div className="space-y-1.5 group">
-          <label
-            htmlFor="agri-password"
-            className="flex items-center gap-1.5 text-xs font-bold text-[#152012] tracking-wide"
-          >
-            <Lock className="w-3.5 h-3.5 text-[#2F6B1B]" />
-            {t('auth.password', 'Password')}
-          </label>
-          <div className="relative flex items-center">
-            <input
-              id="agri-password"
-              type={showPassword ? 'text' : 'password'}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Enter your password"
-              autoComplete="current-password"
-              required
-              disabled={isLoading || isSuccess || isGoogleLoading}
-              className="w-full bg-transparent px-1 py-2.5 pr-10 text-sm text-[#152012] font-medium placeholder-slate-400 border-b-2 border-slate-200 focus:border-[#166534] focus:outline-none transition-colors"
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword(!showPassword)}
-              tabIndex={-1}
-              aria-label={showPassword ? 'Hide password' : 'Show password'}
-              className="absolute right-1 text-slate-400 hover:text-[#166534] p-1.5 rounded-lg transition-colors"
+        {/* Multi-Account Role Selector (shown ONLY when 2+ roles exist for the identifier) */}
+        <AnimatePresence>
+          {accountOptions && accountOptions.length > 1 && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={{ duration: 0.25 }}
+              className="overflow-hidden"
             >
-              {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-            </button>
+              <div className="p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200/90 space-y-2.5">
+                <div className="flex items-center gap-2 text-xs font-bold text-[#152012]">
+                  <ShieldCheck className="w-4 h-4 text-[#166534] shrink-0" />
+                  <span>{lookupPrompt}</span>
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  {accountOptions.map((opt) => {
+                    const active = selectedRole === opt.role;
+                    return (
+                      <button
+                        key={opt.role}
+                        type="button"
+                        onClick={() => handleSelectRole(opt.role)}
+                        disabled={isLoading || isSuccess}
+                        className={`py-2.5 px-3 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                          active
+                            ? 'bg-[#166534] text-white border-[#166534] shadow-sm'
+                            : 'bg-white text-[#152012] border-slate-200 hover:border-[#166534]/50 hover:bg-emerald-50/40'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Password input (hidden only while awaiting multi-account role choice) */}
+        {(!accountOptions || selectedRole) && (
+          <div className="space-y-1.5 group">
+            <label
+              htmlFor="agri-password"
+              className="flex items-center justify-between gap-1.5 text-xs font-bold text-[#152012] tracking-wide"
+            >
+              <span className="flex items-center gap-1.5">
+                <Lock className="w-3.5 h-3.5 text-[#2F6B1B]" />
+                {t('auth.password', 'Password')}
+              </span>
+              {selectedRole && accountOptions && (
+                <span className="text-[11px] font-semibold text-[#166534]">
+                  {accountOptions.find((o) => o.role === selectedRole)?.label} account
+                </span>
+              )}
+            </label>
+            <div className="relative flex items-center">
+              <input
+                ref={passwordInputRef}
+                id="agri-password"
+                type={showPassword ? 'text' : 'password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder={
+                  selectedRole && accountOptions
+                    ? `Enter ${accountOptions.find((o) => o.role === selectedRole)?.label} account password`
+                    : 'Enter your password'
+                }
+                autoComplete="current-password"
+                disabled={isLoading || isSuccess || isGoogleLoading}
+                className="w-full bg-transparent px-1 py-2.5 pr-10 text-sm text-[#152012] font-medium placeholder-slate-400 border-b-2 border-slate-200 focus:border-[#166534] focus:outline-none transition-colors"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                tabIndex={-1}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                className="absolute right-1 text-slate-400 hover:text-[#166534] p-1.5 rounded-lg transition-colors"
+              >
+                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Remember Me & Functional Forgot Password Row */}
         <div className="flex items-center justify-between pt-1 text-xs font-medium">
@@ -282,7 +482,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
         <div className="pt-2">
           <button
             type="submit"
-            disabled={isLoading || isSuccess || isGoogleLoading}
+            disabled={isLoading || isSuccess || isGoogleLoading || isCheckingAccounts || (Boolean(accountOptions) && !selectedRole)}
             className={`w-full group h-[52px] rounded-xl px-5 text-white font-bold text-sm sm:text-base flex items-center justify-between shadow-md shadow-emerald-950/15 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-[#166534] focus:ring-offset-2 ${
               isSuccess
                 ? 'bg-emerald-600 shadow-emerald-600/30 cursor-default'
@@ -291,16 +491,18 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
           >
             {/* Left Status Label */}
             <span className="flex items-center gap-2.5">
-              {isLoading ? (
+              {isLoading || isCheckingAccounts ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin text-emerald-200" />
-                  <span>Signing in...</span>
+                  <span>{isCheckingAccounts ? 'Checking account...' : 'Signing in...'}</span>
                 </>
               ) : isSuccess ? (
                 <>
                   <CheckCircle2 className="w-4 h-4 text-emerald-200" />
                   <span>✓ Sign In Successful</span>
                 </>
+              ) : accountOptions && !selectedRole ? (
+                <span>Select an Account Role Above</span>
               ) : (
                 <span>Sign In to AgriVision</span>
               )}

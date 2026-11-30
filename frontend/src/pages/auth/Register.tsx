@@ -1,9 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
-import { authApi } from '../../services/authApi';
 import { Input } from '../../components/ui/Input';
 import {
   Sprout,
@@ -22,15 +21,10 @@ import {
   Sparkles,
   Cpu,
   TrendingUp,
-  Loader2,
-  AlertCircle,
-  RefreshCw,
-  Clock,
 } from 'lucide-react';
 import loginFarmlandBg from '../../assets/login-farmland-bg.jpg';
 
 type PublicRegistrationRole = 'FARMER' | 'CUSTOMER' | 'SHOPKEEPER';
-type OTPStatus = 'idle' | 'sending' | 'sent' | 'verifying' | 'verified';
 
 export const Register: React.FC = () => {
   const { register } = useAuth();
@@ -50,116 +44,14 @@ export const Register: React.FC = () => {
   const [landArea, setLandArea] = useState('');
   const [irrigation, setIrrigation] = useState('');
 
-  // Phone OTP Verification States
-  const [otpStatus, setOtpStatus] = useState<OTPStatus>('idle');
-  const [otpRequestId, setOtpRequestId] = useState<string>('');
-  const [otpCode, setOtpCode] = useState<string>('');
-  const [phoneVerificationToken, setPhoneVerificationToken] = useState<string>('');
-  const [cooldownSeconds, setCooldownSeconds] = useState<number>(0);
-  const [expiresSeconds, setExpiresSeconds] = useState<number>(0);
-  const [otpError, setOtpError] = useState<string | null>(null);
-  const [otpSuccess, setOtpSuccess] = useState<string | null>(null);
-
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
-  // Cooldown countdown timer
-  useEffect(() => {
-    if (cooldownSeconds <= 0) return;
-    const interval = setInterval(() => {
-      setCooldownSeconds((prev) => Math.max(0, prev - 1));
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [cooldownSeconds]);
-
-  // Expiration countdown timer
-  useEffect(() => {
-    if (expiresSeconds <= 0 || otpStatus === 'verified') return;
-    const interval = setInterval(() => {
-      setExpiresSeconds((prev) => {
-        if (prev <= 1) {
-          setOtpError(t('auth.otpExpired', 'Verification code expired. Please request a new OTP.'));
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [expiresSeconds, otpStatus, t]);
-
-  const formatTime = (seconds: number) => {
-    const m = Math.floor(seconds / 60);
-    const s = seconds % 60;
-    return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
-  };
-
   const handlePhoneChange = (val: string) => {
     const digitsOnly = val.replace(/\D/g, '').slice(0, 10);
     handleFieldChange('phone', digitsOnly, setPhone);
-
-    // If phone number changes after OTP sent or verified, invalidate OTP state immediately
-    if (otpStatus !== 'idle') {
-      setOtpStatus('idle');
-      setOtpRequestId('');
-      setOtpCode('');
-      setPhoneVerificationToken('');
-      setOtpError(null);
-      setOtpSuccess(null);
-      setCooldownSeconds(0);
-      setExpiresSeconds(0);
-    }
-  };
-
-  const handleSendOTP = async () => {
-    setOtpError(null);
-    setOtpSuccess(null);
-
-    const phoneErr = validateField('phone', phone);
-    if (phoneErr) {
-      setTouched(prev => ({ ...prev, phone: true }));
-      setFieldErrors(prev => ({ ...prev, phone: phoneErr }));
-      return;
-    }
-
-    setOtpStatus('sending');
-    try {
-      const res = await authApi.sendOTP(phone.trim());
-      setOtpRequestId(res.request_id);
-      setCooldownSeconds(res.cooldown_seconds || 60);
-      setExpiresSeconds(res.expires_in_seconds || 300);
-      setOtpStatus('sent');
-      setOtpCode('');
-      setOtpSuccess(t('auth.otpSentSuccess', `6-digit OTP sent to +91 ******${phone.trim().slice(-4)}`));
-    } catch (err: any) {
-      setOtpStatus('idle');
-      const msg = err.response?.data?.detail;
-      setOtpError(typeof msg === 'string' ? msg : t('auth.otpSendFailed', 'Failed to send OTP. Please try again.'));
-    }
-  };
-
-  const handleVerifyOTP = async () => {
-    setOtpError(null);
-    setOtpSuccess(null);
-
-    const cleanOtp = otpCode.trim();
-    if (!cleanOtp || !/^\d{6}$/.test(cleanOtp)) {
-      setOtpError(t('auth.invalidOtpFormat', 'Please enter a valid 6-digit numeric OTP code.'));
-      return;
-    }
-
-    setOtpStatus('verifying');
-    try {
-      const res = await authApi.verifyOTP(phone.trim(), otpRequestId, cleanOtp);
-      setPhoneVerificationToken(res.verification_token);
-      setOtpStatus('verified');
-      setOtpSuccess(t('auth.otpVerifiedSuccess', 'Mobile number verified successfully!'));
-    } catch (err: any) {
-      setOtpStatus('sent');
-      const msg = err.response?.data?.detail;
-      setOtpError(typeof msg === 'string' ? msg : t('auth.otpVerifyFailed', 'Verification failed. Please check the code.'));
-    }
   };
 
 
@@ -262,6 +154,7 @@ export const Register: React.FC = () => {
 
   const handleRoleChange = (newRole: PublicRegistrationRole) => {
     setRole(newRole);
+    if (error) setError(null);
     if (newRole !== 'FARMER') {
       setFieldErrors(prev => {
         const next = { ...prev };
@@ -312,24 +205,14 @@ export const Register: React.FC = () => {
       return;
     }
 
-    // Phone OTP Verification temporarily bypassed due to SMS gateway issues
-    /*
-    if (!phoneVerificationToken || otpStatus !== 'verified') {
-      setError(t('auth.verifyPhoneFirst', 'Please verify your phone number with SMS OTP before creating your account.'));
-      setTouched(prev => ({ ...prev, phone: true }));
-      return;
-    }
-    */
-
     setIsLoading(true);
 
     try {
-      await register({
+      const res = await register({
         email: email.trim().toLowerCase(),
         password,
         full_name: fullName.trim(),
         phone_number: phone.trim(),
-        // phone_verification_token: phoneVerificationToken, // Temporarily disabled
         role,
         state: state.trim(),
         district: district.trim(),
@@ -337,9 +220,28 @@ export const Register: React.FC = () => {
         irrigation_source: role === 'FARMER' && irrigation.trim() ? irrigation.trim() : undefined,
       });
 
-      if (role === 'FARMER') navigate('/farmer');
-      else if (role === 'CUSTOMER') navigate('/customer');
-      else if (role === 'SHOPKEEPER') navigate('/shopkeeper');
+      const sessionId = typeof res?.session_id === 'string' ? res.session_id.trim() : '';
+      if (!sessionId || sessionId === 'undefined' || sessionId === 'null') {
+        setError(
+          t(
+            'auth.missingVerificationSession',
+            'Unable to start email verification session. Please ensure the backend server is up to date and try again.'
+          )
+        );
+        return;
+      }
+
+      navigate(`/verify-otp?session=${encodeURIComponent(sessionId)}`, {
+        state: {
+          session_id: sessionId,
+          email_masked: res.email_masked,
+          email_verified: res.email_verified,
+          account_activated: res.account_activated,
+          expires_in_seconds: res.expires_in_seconds,
+          email_cooldown_seconds: res.email_cooldown_seconds,
+          message: res.message,
+        },
+      });
     } catch (err: any) {
       console.error('Registration failed', err);
       if (err.response?.status === 422 && Array.isArray(err.response?.data?.detail)) {

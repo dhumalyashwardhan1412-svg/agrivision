@@ -1,5 +1,5 @@
 from pydantic import BaseModel, EmailStr, field_validator, model_validator
-from typing import Optional, Union
+from typing import List, Optional, Union
 from datetime import datetime
 import re
 import math
@@ -145,8 +145,40 @@ class UserRegister(BaseModel):
         return self
 
 class UserLogin(BaseModel):
-    email: EmailStr
+    identifier: Optional[str] = None
+    email: Optional[str] = None
     password: str
+    role: Optional[UserRole] = None
+
+    @model_validator(mode="after")
+    def validate_identifier_present(self):
+        raw = (self.identifier if self.identifier is not None else self.email) or ""
+        if not str(raw).strip():
+            raise ValueError("Email address or mobile number is required")
+        return self
+
+
+class LoginAccountLookupRequest(BaseModel):
+    identifier: str
+
+    @field_validator("identifier")
+    @classmethod
+    def validate_identifier(cls, v: str) -> str:
+        clean = (v or "").strip()
+        if not clean:
+            raise ValueError("Email address or mobile number is required")
+        return clean
+
+
+class RoleOption(BaseModel):
+    role: UserRole
+    label: str
+
+
+class LoginAccountLookupResponse(BaseModel):
+    multiple_accounts: bool = False
+    prompt: str = ""
+    roles: List[RoleOption] = []
 
 class Token(BaseModel):
     access_token: str
@@ -199,6 +231,8 @@ class UserResponse(BaseModel):
     blocked_at: Optional[datetime] = None
     blocked_reason: Optional[str] = None
     is_active: bool
+    email_verified: bool = False
+    phone_verified: bool = False
     avatar_url: Optional[str]
     address: Optional[str]
     state: Optional[str]
@@ -294,6 +328,7 @@ class UserProfileUpdate(BaseModel):
 
 class ForgotPasswordRequest(BaseModel):
     email: EmailStr
+    role: Optional[UserRole] = None
 
     @field_validator("email")
     @classmethod
@@ -406,3 +441,84 @@ class VerifyOTPResponse(BaseModel):
 
 
 
+
+
+class RegistrationInitResponse(BaseModel):
+    success: bool = True
+    requires_verification: bool = True
+    session_id: str = ""
+    email_masked: str = ""
+    phone_masked: str = ""
+    email_verified: bool = False
+    phone_verified: bool = False
+    account_activated: bool = False
+    expires_in_seconds: int = 300
+    email_cooldown_seconds: int = 60
+    sms_cooldown_seconds: int = 0
+    message: str = "A 6-digit verification OTP has been sent to your email address."
+
+
+class RegistrationSessionRequest(BaseModel):
+    session_id: str
+
+    @field_validator("session_id")
+    @classmethod
+    def validate_session_id(cls, v: str) -> str:
+        if v is None or not str(v).strip():
+            raise ValueError("Verification session ID is required")
+        return str(v).strip()
+
+
+class RegistrationVerifyOTPRequest(BaseModel):
+    session_id: str
+    otp: str
+
+    @field_validator("session_id")
+    @classmethod
+    def validate_session_id(cls, v: str) -> str:
+        if v is None or not str(v).strip():
+            raise ValueError("Verification session ID is required")
+        return str(v).strip()
+
+    @field_validator("otp")
+    @classmethod
+    def validate_otp(cls, v: str) -> str:
+        if v is None:
+            raise ValueError("OTP is required")
+        v = str(v).strip()
+        if not re.match(r"^\d{6}$", v):
+            raise ValueError("OTP must be exactly 6 digits")
+        return v
+
+
+class RegistrationVerificationStatusResponse(BaseModel):
+    success: bool = True
+    session_id: str
+    email_masked: str = ""
+    phone_masked: str = ""
+    email_verified: bool = False
+    phone_verified: bool = False
+    account_activated: bool
+    email_cooldown_seconds: int = 0
+    email_expires_in_seconds: int = 0
+    sms_cooldown_seconds: int = 0
+    sms_expires_in_seconds: int = 0
+    message: str
+
+
+class ChannelResendResponse(BaseModel):
+    success: bool = True
+    channel: str
+    cooldown_seconds: int = 60
+    expires_in_seconds: int = 300
+    message: str
+
+
+class DevMockSMSOTPResponse(BaseModel):
+    success: bool = True
+    session_id: str
+    channel: str = "SMS"
+    phone_masked: str
+    otp: str
+    expires_in_seconds: int
+    note: str

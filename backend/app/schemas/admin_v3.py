@@ -30,6 +30,12 @@ class UserStatusActionRequest(BaseModel):
     reason: str
     duration_days: Optional[int] = None # For temporary suspensions
 
+class AdminDeleteUserResponse(BaseModel):
+    success: bool = True
+    deleted_user_id: int
+    deleted_role: UserRole
+    message: str
+
 class AuditLogResponse(BaseModel):
     id: int
     user_id: Optional[int] = None

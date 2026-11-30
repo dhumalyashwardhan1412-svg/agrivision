@@ -1,6 +1,6 @@
 from typing import List, Optional, Dict, Any
 from datetime import datetime, timezone, timedelta
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.orm import Session
 from app.database.session import get_db
 from app.core.dependencies import require_role
@@ -9,6 +9,7 @@ from app.models.scheme import GovernmentScheme, GovernmentType, SchemeCategory
 from app.models.audit_log import AuditLog
 from app.models.offline_sync import OfflineSyncRecord, SyncStatus
 from app.schemas.admin_v3 import (
+    AdminDeleteUserResponse,
     AdminUserItemResponse,
     UserVerificationActionRequest,
     UserStatusActionRequest,
@@ -22,6 +23,7 @@ from app.schemas.scheme import (
     SchemeUpdate
 )
 from app.services.audit_service import log_audit_event
+from app.services.user_deletion_service import permanently_delete_user_account
 
 router = APIRouter(prefix="/admin", tags=["Admin Control Center"])
 
@@ -178,6 +180,35 @@ def activate_user(
     )
 
     return user
+
+@router.delete("/users/{user_id}", response_model=AdminDeleteUserResponse)
+def delete_user_permanently(
+    user_id: int,
+    request: Request,
+    current_user: User = Depends(require_role([UserRole.ADMIN])),
+    db: Session = Depends(get_db)
+):
+    target_user = db.query(User).filter(User.id == user_id).first()
+    if not target_user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+
+    ip_addr = request.client.host if request.client else None
+    try:
+        result = permanently_delete_user_account(
+            db=db,
+            target_user=target_user,
+            actor_admin=current_user,
+            ip_address=ip_addr,
+        )
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to permanently delete account. No changes were committed.",
+        )
+
+    return AdminDeleteUserResponse(**result)
 
 # -------------------------------------------------------------
 # 2. Scheme Manager (CRUD + Verification)

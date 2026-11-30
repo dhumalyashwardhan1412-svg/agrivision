@@ -3,16 +3,17 @@ import hmac
 import hashlib
 import uuid
 from datetime import datetime, timezone, timedelta
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from app.database.session import get_db
-from app.core.config import settings
+from app.core.config import is_local_dev_env, is_restricted_mock_env, settings
 from app.core.security import hash_password, verify_password, create_access_token
 from app.core.dependencies import get_current_user
 from app.models.user import (
     User, UserRole, UserAccountStatus, UserVerificationStatus,
     FarmerProfile, CustomerProfile, ShopkeeperProfile, PasswordResetToken,
-    PhoneOTPVerification
+    PhoneOTPVerification, RegistrationVerificationSession, DualRegistrationOTP
 )
 from app.models.farm import Farm
 from app.schemas.auth import (
@@ -21,11 +22,83 @@ from app.schemas.auth import (
     ResetPasswordRequest, ResetPasswordResponse,
     GoogleAuthRequest,
     SendOTPRequest, SendOTPResponse,
-    VerifyOTPRequest, VerifyOTPResponse
+    VerifyOTPRequest, VerifyOTPResponse,
+    LoginAccountLookupRequest, LoginAccountLookupResponse, RoleOption,
+    RegistrationInitResponse, RegistrationSessionRequest,
+    RegistrationVerifyOTPRequest, RegistrationVerificationStatusResponse,
+    ChannelResendResponse, DevMockSMSOTPResponse
 )
-from app.services.sms_service import get_sms_provider
+from app.services.sms_service import get_dev_mock_session_otp, get_sms_provider
+from app.services.registration_otp_service import (
+    CHANNEL_EMAIL,
+    CHANNEL_SMS,
+    build_status_response,
+    compute_otp_hmac,
+    load_session_and_user,
+    mask_email,
+    mask_phone,
+    prepare_and_send_email_otp,
+    prepare_and_send_initial_otps,
+    resend_channel_otp,
+    resend_email_otp,
+    verify_channel_otp,
+    verify_email_otp,
+)
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
+
+ROLE_DISPLAY_LABELS = {
+    UserRole.FARMER: "Farmer",
+    UserRole.CUSTOMER: "Buyer",
+    UserRole.SHOPKEEPER: "Dealer",
+    UserRole.ADMIN: "Admin",
+}
+PUBLIC_LOGIN_ROLES = {UserRole.FARMER, UserRole.CUSTOMER, UserRole.SHOPKEEPER}
+ROLE_SORT_ORDER = {
+    UserRole.FARMER: 0,
+    UserRole.CUSTOMER: 1,
+    UserRole.SHOPKEEPER: 2,
+    UserRole.ADMIN: 3,
+}
+GENERIC_LOGIN_ERROR = "Incorrect email, mobile number, or password."
+
+
+def _extract_indian_10digit(raw_phone: str) -> str | None:
+    digits = "".join(ch for ch in (raw_phone or "") if ch.isdigit())
+    if len(digits) == 10 and digits[0] in "6789":
+        return digits
+    if len(digits) == 12 and digits.startswith("91") and digits[2] in "6789":
+        return digits[2:]
+    if len(digits) == 11 and digits.startswith("0") and digits[1] in "6789":
+        return digits[1:]
+    return None
+
+
+def _find_accounts_by_identifier(db: Session, raw_identifier: str) -> list[User]:
+    clean = (raw_identifier or "").strip()
+    if not clean:
+        return []
+    if "@" in clean:
+        return (
+            db.query(User)
+            .filter(func.lower(User.email) == clean.lower())
+            .order_by(User.id.asc())
+            .all()
+        )
+    digits_10 = _extract_indian_10digit(clean)
+    if digits_10:
+        candidates = (
+            db.query(User)
+            .filter(User.phone_number.isnot(None), User.phone_number.contains(digits_10[-4:]))
+            .order_by(User.id.asc())
+            .all()
+        )
+        return [
+            u
+            for u in candidates
+            if _extract_indian_10digit(u.phone_number or "") == digits_10
+        ]
+    return []
 
 @router.post("/otp/send", response_model=SendOTPResponse)
 def send_otp(req: SendOTPRequest, db: Session = Depends(get_db)):
@@ -208,13 +281,13 @@ def verify_otp(req: VerifyOTPRequest, db: Session = Depends(get_db)):
         success=True
     )
 
-@router.post("/register", response_model=Token)
+@router.post("/register", response_model=RegistrationInitResponse)
 def register(user_in: UserRegister, db: Session = Depends(get_db)):
     role_str = user_in.role.value if isinstance(user_in.role, UserRole) else str(user_in.role).upper()
     if role_str == "ADMIN":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Admin accounts cannot be created through public registration."
+            detail="Admin accounts cannot be created through public registration.",
         )
 
     try:
@@ -222,93 +295,73 @@ def register(user_in: UserRegister, db: Session = Depends(get_db)):
     except ValueError:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Invalid user role: {user_in.role}"
+            detail=f"Invalid user role: {user_in.role}",
         )
 
-    existing = db.query(User).filter(User.email == user_in.email).first()
+    clean_email = str(user_in.email).strip().lower()
+    role_label = ROLE_DISPLAY_LABELS.get(assigned_role, assigned_role.value)
+    existing = (
+        db.query(User)
+        .filter(func.lower(User.email) == clean_email, User.role == assigned_role)
+        .first()
+    )
     if existing:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="An account with this email already exists."
+            detail=f"A {role_label} account with this email already exists.",
         )
 
     if not user_in.phone_number or not user_in.phone_number.strip():
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Phone number is required."
+            detail="Phone number is required.",
         )
-    if user_in.phone_number:
-        clean_phone = user_in.phone_number.strip()
-        existing_phone = db.query(User).filter(User.phone_number == clean_phone, User.is_active == True).first()
-        if existing_phone:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="An account with this mobile number already exists."
-            )
 
-    # Enforce phone verification token if required (temporarily disabled)
-    otp_record = None
-    if settings.REQUIRE_PHONE_VERIFICATION:
-        if not user_in.phone_number or not user_in.phone_number.strip():
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Phone number is required."
-            )
-        clean_phone = user_in.phone_number.strip()
-        if not user_in.phone_verification_token or not user_in.phone_verification_token.strip():
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Phone number must be verified via OTP prior to registration."
-            )
-        clean_token = user_in.phone_verification_token.strip()
-        otp_record = (
-            db.query(PhoneOTPVerification)
-            .filter(PhoneOTPVerification.verification_token == clean_token)
-            .first()
+    clean_phone = user_in.phone_number.strip()
+    clean_digits = _extract_indian_10digit(clean_phone)
+    same_role_phone_candidates = (
+        db.query(User)
+        .filter(User.role == assigned_role, User.phone_number.isnot(None))
+        .all()
+    )
+    existing_phone = next(
+        (
+            u
+            for u in same_role_phone_candidates
+            if (u.phone_number or "").strip() == clean_phone
+            or (clean_digits and _extract_indian_10digit(u.phone_number or "") == clean_digits)
+        ),
+        None,
+    )
+    if existing_phone:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"A {role_label} account with this mobile number already exists.",
         )
-        if not otp_record:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Invalid phone verification token."
-            )
-        if otp_record.phone_number != clean_phone:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Phone verification token does not match the provided phone number."
-            )
-        if not otp_record.is_verified or otp_record.is_consumed:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Phone verification token has already been consumed or is invalid."
-            )
-        token_exp = otp_record.token_expires_at.replace(tzinfo=timezone.utc) if otp_record.token_expires_at.tzinfo is None else otp_record.token_expires_at
-        if datetime.now(timezone.utc) > token_exp:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Phone verification token has expired. Please verify your phone number again."
-            )
-
 
     try:
         hashed_pw = hash_password(user_in.password)
         new_user = User(
-            email=user_in.email,
+            email=clean_email,
             hashed_password=hashed_pw,
             full_name=user_in.full_name,
-            phone_number=user_in.phone_number,
+            phone_number=clean_phone,
             role=assigned_role,
+            is_active=False,
+            email_verified=False,
+            phone_verified=False,
             status=UserAccountStatus.ACTIVE,
             preferred_language=user_in.preferred_language or "en",
             state=user_in.state,
             district=user_in.district,
             address=user_in.address,
             latitude=user_in.latitude,
-            longitude=user_in.longitude
+            longitude=user_in.longitude,
         )
         db.add(new_user)
         db.flush()
 
-        # Create role-specific profile
+        # Create role-specific profile inside the same transaction
         if new_user.role == UserRole.FARMER:
             land_area = float(user_in.total_land_area) if user_in.total_land_area is not None else 1.0
             irrig = user_in.irrigation_source or "Borewell"
@@ -316,12 +369,11 @@ def register(user_in: UserRegister, db: Session = Depends(get_db)):
                 user_id=new_user.id,
                 total_land_area=land_area,
                 irrigation_source=irrig,
-                primary_crops=user_in.primary_crops or "Wheat, Rice, Tomato"
+                primary_crops=user_in.primary_crops or "Wheat, Rice, Tomato",
             )
             db.add(farmer_prof)
             db.flush()
 
-            # Automatically create initial personal Farm linked to this farmer
             first_name = (new_user.full_name or "My").strip().split()[0]
             loc_name = f"{new_user.district or 'Farm'}, {new_user.state or ''}".strip(", ")
             farm = Farm(
@@ -335,7 +387,7 @@ def register(user_in: UserRegister, db: Session = Depends(get_db)):
                 irrigation_system=irrig,
                 primary_soil_type="Alluvial",
                 latitude=new_user.latitude,
-                longitude=new_user.longitude
+                longitude=new_user.longitude,
             )
             db.add(farm)
         elif new_user.role == UserRole.CUSTOMER:
@@ -345,42 +397,258 @@ def register(user_in: UserRegister, db: Session = Depends(get_db)):
             shop_prof = ShopkeeperProfile(user_id=new_user.id)
             db.add(shop_prof)
 
-        if otp_record:
-            otp_record.is_consumed = True
+        session_id = f"reg_{secrets.token_urlsafe(24)}"
+        email_masked = mask_email(clean_email)
+        phone_masked = mask_phone(clean_phone)
+        reg_session = RegistrationVerificationSession(
+            session_id=session_id,
+            user_id=new_user.id,
+            email_masked=email_masked,
+            phone_masked=phone_masked,
+            is_completed=False,
+        )
+        db.add(reg_session)
+        db.flush()
+
+        prepare_and_send_email_otp(db, reg_session, new_user, clean_email)
 
         db.commit()
-        db.refresh(new_user)
+    except HTTPException:
+        db.rollback()
+        raise
     except Exception as e:
         db.rollback()
         raise e
 
-    try:
-        from app.services.notification_service import notify_verification_request
-        notify_verification_request(db, new_user)
-    except Exception as e:
-        pass
-
-    token = create_access_token(subject=new_user.id, role=new_user.role.value)
-    return Token(
-        access_token=token,
-        role=new_user.role,
-        user_id=new_user.id,
-        full_name=new_user.full_name,
-        email=new_user.email,
-        preferred_language=new_user.preferred_language or "en",
-        status=new_user.status
+    return RegistrationInitResponse(
+        success=True,
+        requires_verification=True,
+        session_id=session_id,
+        email_masked=email_masked,
+        phone_masked=phone_masked,
+        email_verified=False,
+        phone_verified=False,
+        account_activated=False,
+        expires_in_seconds=settings.OTP_EXPIRE_MINUTES * 60,
+        email_cooldown_seconds=settings.OTP_RESEND_COOLDOWN_SECONDS,
+        sms_cooldown_seconds=0,
+        message="A 6-digit verification OTP has been sent to your email address.",
     )
+
+
+@router.get("/register/status/{session_id}", response_model=RegistrationVerificationStatusResponse)
+def get_registration_verification_status(session_id: str, db: Session = Depends(get_db)):
+    session, user = load_session_and_user(db, session_id)
+    msg = (
+        "Your AgriVision account is verified and active."
+        if (user.is_active and user.email_verified)
+        else "Please verify your email address to activate your account."
+    )
+    return build_status_response(db, session, user, msg)
+
+
+@router.post("/register/verify-email", response_model=RegistrationVerificationStatusResponse)
+def verify_registration_email(req: RegistrationVerifyOTPRequest, db: Session = Depends(get_db)):
+    return verify_email_otp(db, req.session_id, req.otp)
+
+
+@router.post("/register/resend-email-otp", response_model=ChannelResendResponse)
+def resend_registration_email_otp(req: RegistrationSessionRequest, db: Session = Depends(get_db)):
+    return resend_email_otp(db, req.session_id)
+
+
+@router.post("/register/verify-mobile", response_model=RegistrationVerificationStatusResponse)
+def verify_registration_mobile(req: RegistrationVerifyOTPRequest, db: Session = Depends(get_db)):
+    return verify_channel_otp(db, req.session_id, CHANNEL_SMS, req.otp)
+
+
+@router.post("/register/resend-mobile-otp", response_model=ChannelResendResponse)
+def resend_registration_mobile_otp(req: RegistrationSessionRequest, db: Session = Depends(get_db)):
+    return resend_channel_otp(db, req.session_id, CHANNEL_SMS)
+
+
+@router.get("/dev/mock-sms-otp", response_model=DevMockSMSOTPResponse)
+def get_dev_mock_sms_otp(
+    request: Request,
+    response: Response,
+    session_id: str = Query(..., min_length=5),
+    x_dev_mock_token: str | None = Header(default=None, alias="X-Dev-Mock-Token"),
+    db: Session = Depends(get_db),
+):
+    """
+    Local-development-only endpoint to inspect the simulated SMS OTP for a registration session.
+    Strictly disabled in production, staging, Vercel, and non-mock SMS modes.
+    Requires localhost origin and a configured X-Dev-Mock-Token header.
+    """
+    if (
+        is_restricted_mock_env(settings.APP_ENV)
+        or not is_local_dev_env(settings.APP_ENV)
+        or (settings.SMS_PROVIDER or "").strip().lower() != "mock"
+    ):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+
+    client_host = (request.client.host if request.client else "").strip().lower()
+    forwarded_for = (request.headers.get("x-forwarded-for") or "").strip()
+    if forwarded_for:
+        first_hop = forwarded_for.split(",")[0].strip().lower()
+        if first_hop not in {"127.0.0.1", "::1", "localhost"}:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Development mock OTP retrieval is restricted to localhost.",
+            )
+
+    if client_host not in {"127.0.0.1", "::1", "localhost", "testclient"}:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Development mock OTP retrieval is restricted to localhost.",
+        )
+
+    expected_token = (settings.DEV_MOCK_OTP_TOKEN or "").strip()
+    if not expected_token:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="DEV_MOCK_OTP_TOKEN is not configured.",
+        )
+
+    provided_token = (x_dev_mock_token or "").strip()
+    if not provided_token or not hmac.compare_digest(provided_token, expected_token):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Invalid or missing X-Dev-Mock-Token header.",
+        )
+
+    session, user = load_session_and_user(db, session_id)
+    if user.phone_verified:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Mobile number is already verified for this registration session.",
+        )
+
+    active_sms_rec = (
+        db.query(DualRegistrationOTP)
+        .filter(
+            DualRegistrationOTP.session_id == session.session_id,
+            DualRegistrationOTP.channel == CHANNEL_SMS,
+            DualRegistrationOTP.is_consumed == False,
+        )
+        .order_by(DualRegistrationOTP.created_at.desc(), DualRegistrationOTP.id.desc())
+        .first()
+    )
+    if not active_sms_rec or not active_sms_rec.expires_at:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No active pending mobile OTP found for this registration session.",
+        )
+
+    exp = (
+        active_sms_rec.expires_at.replace(tzinfo=timezone.utc)
+        if active_sms_rec.expires_at.tzinfo is None
+        else active_sms_rec.expires_at
+    )
+    remaining_seconds = int((exp - datetime.now(timezone.utc)).total_seconds())
+    if remaining_seconds <= 0:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Active mobile OTP has expired. Please request a new OTP.",
+        )
+
+    mock_rec = get_dev_mock_session_otp(session.session_id)
+    mock_otp = str((mock_rec or {}).get("otp") or "")
+    if not mock_otp:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Development mock SMS OTP record is unavailable for this session.",
+        )
+
+    expected_hmac = compute_otp_hmac(session.session_id, CHANNEL_SMS, active_sms_rec.target, mock_otp)
+    if not hmac.compare_digest(expected_hmac, active_sms_rec.otp_hmac):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Development mock SMS OTP does not match the active session code.",
+        )
+
+    response.headers["Cache-Control"] = "no-store"
+    return DevMockSMSOTPResponse(
+        success=True,
+        session_id=session.session_id,
+        channel=CHANNEL_SMS,
+        phone_masked=session.phone_masked,
+        otp=mock_otp,
+        expires_in_seconds=remaining_seconds,
+        note="Development-only simulated SMS OTP. Disabled outside local development.",
+    )
+
+
+@router.post("/login/accounts", response_model=LoginAccountLookupResponse)
+def lookup_login_accounts(req: LoginAccountLookupRequest, db: Session = Depends(get_db)):
+    """
+    Pre-password role discovery for multi-account login.
+    Security guarantee:
+    - Returns ONLY non-PII public role choices when 2+ roles exist for the identifier.
+    - Returns identical multiple_accounts=False responses for 0 or 1 account.
+    - Never returns user IDs, full names, phone numbers, emails, account status, or ADMIN accounts.
+    """
+    accounts = _find_accounts_by_identifier(db, req.identifier)
+    distinct_public_roles = sorted(
+        {u.role for u in accounts if u.role in PUBLIC_LOGIN_ROLES},
+        key=lambda r: ROLE_SORT_ORDER.get(r, 99),
+    )
+    if len(distinct_public_roles) < 2:
+        return LoginAccountLookupResponse(multiple_accounts=False, prompt="", roles=[])
+
+    return LoginAccountLookupResponse(
+        multiple_accounts=True,
+        prompt="Which account would you like to access?",
+        roles=[
+            RoleOption(role=r, label=ROLE_DISPLAY_LABELS.get(r, r.value))
+            for r in distinct_public_roles
+        ],
+    )
+
 
 @router.post("/login", response_model=Token)
 def login(user_in: UserLogin, db: Session = Depends(get_db)):
-    user = db.query(User).filter(User.email == user_in.email).first()
-    if not user or not verify_password(user_in.password, user.hashed_password):
+    raw_identifier = (user_in.identifier if user_in.identifier is not None else user_in.email) or ""
+    accounts = _find_accounts_by_identifier(db, raw_identifier)
+
+    if not accounts:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Incorrect email or password",
+            detail=GENERIC_LOGIN_ERROR,
             headers={"WWW-Authenticate": "Bearer"},
         )
+
+    if user_in.role is not None:
+        role_candidates = [u for u in accounts if u.role == user_in.role]
+        matched = [u for u in role_candidates if verify_password(user_in.password, u.hashed_password)]
+        if not matched:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail=GENERIC_LOGIN_ERROR,
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+        user = matched[0]
+    else:
+        pw_matched = [u for u in accounts if verify_password(user_in.password, u.hashed_password)]
+        if not pw_matched:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail=GENERIC_LOGIN_ERROR,
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+        distinct_roles = {u.role for u in accounts}
+        if len(distinct_roles) > 1:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Multiple accounts exist for this email or mobile number. Please select an account role to continue.",
+            )
+        user = pw_matched[0]
     if not user.is_active:
+        if not user.email_verified:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Email verification pending. Please verify your email address before logging in.",
+            )
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="User account is deactivated")
 
     # Account Moderation Status Check on Login
@@ -466,7 +734,15 @@ def forgot_password(req: ForgotPasswordRequest, db: Session = Depends(get_db)):
     from datetime import timedelta
 
     email_normalized = req.email.strip().lower()
-    user = db.query(User).filter(User.email == email_normalized).first()
+    fp_candidates = (
+        db.query(User)
+        .filter(func.lower(User.email) == email_normalized)
+        .order_by(User.id.asc())
+        .all()
+    )
+    if req.role is not None:
+        fp_candidates = [u for u in fp_candidates if u.role == req.role]
+    user = fp_candidates[0] if len(fp_candidates) == 1 else None
 
     generic_msg = "If an account with this email exists, password reset instructions have been sent."
 
@@ -492,7 +768,8 @@ def forgot_password(req: ForgotPasswordRequest, db: Session = Depends(get_db)):
         db.commit()
 
         # If SMTP is configured, send the email; otherwise log to server console for local dev
-        if settings.SMTP_HOST and settings.SMTP_USER and settings.SMTP_PASSWORD:
+        smtp_sender = (settings.SMTP_EMAIL or settings.SMTP_USER or '').strip()
+        if settings.SMTP_HOST and smtp_sender and settings.SMTP_PASSWORD:
             try:
                 import smtplib
                 from email.mime.text import MIMEText
@@ -506,12 +783,13 @@ def forgot_password(req: ForgotPasswordRequest, db: Session = Depends(get_db)):
                     f"— AgriVision Security Team"
                 )
                 msg["Subject"] = "AgriVision Password Reset Request"
-                msg["From"] = f"{settings.EMAILS_FROM_NAME} <{settings.EMAILS_FROM_EMAIL}>"
+                from_name = (settings.SMTP_FROM_NAME or settings.EMAILS_FROM_NAME or "AgriVision").strip()
+                msg["From"] = f"{from_name} <{smtp_sender or settings.EMAILS_FROM_EMAIL}>"
                 msg["To"] = user.email
 
                 with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT) as server:
                     server.starttls()
-                    server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
+                    server.login(smtp_sender, settings.SMTP_PASSWORD)
                     server.send_message(msg)
             except Exception as err:
                 print(f"[AgriVision SMTP Error]: Could not send reset email to {user.email}: {err}")
@@ -577,22 +855,29 @@ def reset_password(req: ResetPasswordRequest, db: Session = Depends(get_db)):
 @router.post("/google", response_model=Token)
 def google_login(req: GoogleAuthRequest, db: Session = Depends(get_db)):
     """
-    Authenticates a user via verified Google OAuth / Google Identity Services ID token.
-    Validates token audience, issuer, and signature on the backend without trusting frontend claims.
+    Authenticate users using Google Identity Services.
+    Verify Google's ID token before allowing login.
     """
+
+    # 1. Get Google credential
     token_str = (req.credential or req.id_token or "").strip()
+
     if not token_str:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Google credential or ID token is required."
+            detail="Google credential is required."
         )
 
-    if not settings.GOOGLE_CLIENT_ID:
+    # 2. Get Google Client ID
+    google_client_id = (settings.GOOGLE_CLIENT_ID or "").strip()
+
+    if not google_client_id:
         raise HTTPException(
             status_code=status.HTTP_501_NOT_IMPLEMENTED,
-            detail="Google OAuth is not configured on this server. Please configure GOOGLE_CLIENT_ID in the backend environment."
+            detail="Google login is not configured on the server."
         )
 
+    # 3. Verify Google ID token
     try:
         from google.oauth2 import id_token
         from google.auth.transport import requests as google_requests
@@ -600,71 +885,132 @@ def google_login(req: GoogleAuthRequest, db: Session = Depends(get_db)):
         id_info = id_token.verify_oauth2_token(
             token_str,
             google_requests.Request(),
-            settings.GOOGLE_CLIENT_ID
+            google_client_id
         )
 
-        issuer = id_info.get("iss", "")
-        if issuer not in ["accounts.google.com", "https://accounts.google.com"]:
+        # Check Google token issuer
+        issuer = id_info.get("iss")
+
+        if issuer not in (
+            "accounts.google.com",
+            "https://accounts.google.com"
+        ):
             raise ValueError("Invalid Google token issuer.")
 
+        # Check verified email
         email = id_info.get("email")
-        email_verified = id_info.get("email_verified", False)
-        if not email or not email_verified:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Google account email is not verified or unavailable."
-            )
 
-        name = id_info.get("name") or id_info.get("given_name") or email.split("@")[0]
+        if not email or id_info.get("email_verified") is not True:
+            raise ValueError("Google email is not verified.")
+
+        email = email.strip().lower()
+
+        # Get Google profile information
+        name = (
+            id_info.get("name")
+            or id_info.get("given_name")
+            or email.split("@")[0]
+        )
+
         avatar = id_info.get("picture")
 
     except HTTPException:
         raise
+
     except Exception as err:
+        print(
+            f"[Google Auth Error] {type(err).__name__}: {err}"
+        )
+
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail=f"Google authentication failed: {str(err)}"
+            detail="Google authentication failed. Please try again."
         )
 
-    # Find or create user
-    user = db.query(User).filter(User.email == email.lower()).first()
+    # 4. Find existing AgriVision account (prefer CUSTOMER for Google SSO if multiple roles share email)
+    google_matches = (
+        db.query(User)
+        .filter(func.lower(User.email) == email)
+        .order_by(User.id.asc())
+        .all()
+    )
+    user = next((u for u in google_matches if u.role == UserRole.CUSTOMER), google_matches[0] if google_matches else None)
+
+    # 5. Create a new account if it does not exist
     if not user:
-        import secrets
-        random_pw = secrets.token_urlsafe(24)
-        user = User(
-            email=email.lower(),
-            hashed_password=hash_password(random_pw),
-            full_name=name,
-            avatar_url=avatar,
-            role=UserRole.CUSTOMER,
-            status=UserAccountStatus.ACTIVE,
-            verification_status=UserVerificationStatus.VERIFIED,
-            is_active=True,
-            preferred_language="en"
-        )
-        db.add(user)
-        db.flush()
+        try:
+            random_password = secrets.token_urlsafe(24)
 
-        cust_prof = CustomerProfile(user_id=user.id)
-        db.add(cust_prof)
-        db.commit()
-        db.refresh(user)
+            user = User(
+                email=email,
+                hashed_password=hash_password(random_password),
+                full_name=name,
+                avatar_url=avatar,
+                role=UserRole.CUSTOMER,
+                status=UserAccountStatus.ACTIVE,
+                verification_status=UserVerificationStatus.VERIFIED,
+                is_active=True,
+                email_verified=True,
+                preferred_language="en"
+            )
+
+            db.add(user)
+            db.flush()
+
+            customer_profile = CustomerProfile(
+                user_id=user.id
+            )
+
+            db.add(customer_profile)
+
+            db.commit()
+            db.refresh(user)
+
+        except Exception as err:
+            db.rollback()
+
+            print(
+                f"[Google Registration Error] {type(err).__name__}: {err}"
+            )
+
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Unable to create your AgriVision account."
+            )
+
+    # 6. Check existing account status
     else:
         if not user.is_active:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="User account is deactivated."
+                detail="Your account is deactivated."
             )
+
         if user.status == UserAccountStatus.BLOCKED:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Your AgriVision account has been permanently blocked."
+                detail="Your AgriVision account is blocked."
             )
+
+        if user.status == UserAccountStatus.SUSPENDED:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Your AgriVision account is suspended."
+            )
+
+        # Update Google profile picture if missing
         if avatar and not user.avatar_url:
             user.avatar_url = avatar
             db.commit()
+            db.refresh(user)
 
-    jwt_token = create_access_token(subject=user.id, role=user.role.value)
+    # 7. Generate AgriVision access token
+    jwt_token = create_access_token(
+        subject=user.id,
+        role=user.role.value
+    )
+
+    # 8. Return login response
     return Token(
         access_token=jwt_token,
         role=user.role,
@@ -674,4 +1020,3 @@ def google_login(req: GoogleAuthRequest, db: Session = Depends(get_db)):
         preferred_language=user.preferred_language or "en",
         status=user.status
     )
-

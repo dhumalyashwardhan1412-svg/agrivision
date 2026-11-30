@@ -10,8 +10,10 @@ import {
   RefreshCw,
   Clock,
   Filter,
-  Eye
+  Eye,
+  Trash2
 } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
 import { Card, CardHeader, CardTitle, CardDescription } from '../../components/ui/Card';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
@@ -25,9 +27,11 @@ import {
 } from '../../types';
 
 export const VerificationManager: React.FC = () => {
+  const { user: currentUser } = useAuth();
   const [users, setUsers] = useState<AdminUserItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [successNotice, setSuccessNotice] = useState<string | null>(null);
 
   // Filters
   const [selectedRole, setSelectedRole] = useState<UserRole | 'ALL'>('ALL');
@@ -45,6 +49,9 @@ export const VerificationManager: React.FC = () => {
   const [suspendModalOpen, setSuspendModalOpen] = useState(false);
   const [suspendReason, setSuspendReason] = useState('');
   const [suspendDays, setSuspendDays] = useState(7);
+
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const [actionLoading, setActionLoading] = useState(false);
 
@@ -135,6 +142,37 @@ export const VerificationManager: React.FC = () => {
     }
   };
 
+  const openDeleteModal = (user: AdminUserItem) => {
+    setSelectedUser(user);
+    setDeleteError(null);
+    setDeleteModalOpen(true);
+  };
+
+  const closeDeleteModal = () => {
+    if (actionLoading) return;
+    setDeleteModalOpen(false);
+    setDeleteError(null);
+  };
+
+  const handleDeleteAccount = async () => {
+    if (!selectedUser) return;
+
+    try {
+      setActionLoading(true);
+      setDeleteError(null);
+      const deletedId = selectedUser.id;
+      await adminV3Api.deleteUser(deletedId);
+      setUsers((prev) => prev.filter((item) => item.id !== deletedId));
+      setDeleteModalOpen(false);
+      setSelectedUser(null);
+      setSuccessNotice('Account deleted successfully.');
+    } catch (err: any) {
+      setDeleteError(err.response?.data?.detail || 'Failed to delete user account.');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
   const getVerificationBadge = (status: UserVerificationStatus) => {
     switch (status) {
       case 'VERIFIED':
@@ -186,6 +224,22 @@ export const VerificationManager: React.FC = () => {
           <span>Refresh Directory</span>
         </Button>
       </div>
+
+      {successNotice && (
+        <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl text-emerald-800 text-xs font-semibold flex items-center justify-between gap-3">
+          <span className="flex items-center gap-2">
+            <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>{successNotice}</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setSuccessNotice(null)}
+            className="text-emerald-700 hover:text-emerald-900 font-bold"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {error && (
         <div className="p-4 bg-rose-50 border border-rose-200 rounded-2xl text-rose-800 text-xs font-semibold">
@@ -351,6 +405,18 @@ export const VerificationManager: React.FC = () => {
                             Reactivate
                           </Button>
                         )}
+
+                        {u.role !== 'ADMIN' && u.id !== currentUser?.id && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => openDeleteModal(u)}
+                            className="h-7 px-2 text-[11px] text-rose-700 border-rose-300 bg-rose-50/70 hover:bg-rose-600 hover:text-white hover:border-rose-600 gap-1 transition-colors"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                            <span>Delete</span>
+                          </Button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -487,6 +553,72 @@ export const VerificationManager: React.FC = () => {
               className="bg-amber-600 hover:bg-amber-700 text-white"
             >
               {actionLoading ? 'Suspending...' : 'Suspend Account'}
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Permanent Delete User Modal */}
+      <Modal
+        isOpen={deleteModalOpen}
+        onClose={closeDeleteModal}
+        title={`Delete Account Permanently: ${selectedUser?.full_name || ''}`}
+      >
+        <div className="space-y-4 pt-2">
+          <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 text-xs flex items-start gap-2.5">
+            <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <div className="font-extrabold">This action is permanent and cannot be undone.</div>
+              <p className="text-rose-800/90 leading-relaxed">
+                Deleting this account permanently removes only this specific role account and its associated records. Any other role accounts sharing the same email or mobile number remain untouched.
+              </p>
+            </div>
+          </div>
+
+          {selectedUser && (
+            <div className="rounded-2xl bg-slate-50 border border-slate-200 p-3.5 text-xs space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-slate-500 font-semibold">Account ID</span>
+                <span className="font-mono font-bold text-slate-900">#{selectedUser.id}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-slate-500 font-semibold">Full Name</span>
+                <span className="font-bold text-slate-900">{selectedUser.full_name}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-slate-500 font-semibold">Role</span>
+                <span>{getRoleBadge(selectedUser.role)}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-slate-500 font-semibold">Email</span>
+                <span className="font-mono text-slate-800">{selectedUser.email}</span>
+              </div>
+              {selectedUser.phone_number && (
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-500 font-semibold">Mobile</span>
+                  <span className="font-mono text-slate-800">{selectedUser.phone_number}</span>
+                </div>
+              )}
+            </div>
+          )}
+
+          {deleteError && (
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700">
+              {deleteError}
+            </div>
+          )}
+
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="outline" onClick={closeDeleteModal} disabled={actionLoading}>
+              Cancel
+            </Button>
+            <Button
+              onClick={handleDeleteAccount}
+              disabled={actionLoading}
+              className="bg-rose-600 hover:bg-rose-700 text-white gap-1.5 disabled:opacity-50"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>{actionLoading ? 'Deleting...' : 'Delete Permanently'}</span>
             </Button>
           </div>
         </div>

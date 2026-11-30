@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { User, UserRole } from '../types';
-import { authApi, LoginPayload, RegisterPayload } from '../services/authApi';
+import { authApi, LoginPayload, RegisterPayload, RegistrationInitResponse } from '../services/authApi';
 
 interface AuthContextType {
   user: User | null;
@@ -9,7 +9,7 @@ interface AuthContextType {
   isLoading: boolean;
   login: (payload: LoginPayload) => Promise<any>;
   loginWithGoogle: (credential: string) => Promise<any>;
-  register: (payload: RegisterPayload) => Promise<void>;
+  register: (payload: RegisterPayload) => Promise<RegistrationInitResponse>;
   logout: () => void;
   quickDemoLogin: (role: UserRole) => Promise<void>;
   refreshUser: () => Promise<void>;
@@ -90,7 +90,16 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
   };
 
-  const register = async (payload: RegisterPayload) => {
+  const register = async (payload: RegisterPayload): Promise<RegistrationInitResponse> => {
+    setIsLoading(true);
+    try {
+      return await authApi.register(payload);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  /* Previous single-step register preserved for reference:
     setIsLoading(true);
     try {
       const res = await authApi.register(payload);
@@ -104,6 +113,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
   };
 
+  */
   const logout = () => {
     localStorage.removeItem('agrivision_token');
     localStorage.removeItem('agrivision_user');

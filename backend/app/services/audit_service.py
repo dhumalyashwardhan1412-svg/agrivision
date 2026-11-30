@@ -26,13 +26,16 @@ def log_audit_event(
     user_id: Optional[int] = None,
     target_id: Optional[int] = None,
     details: Optional[Dict[str, Any]] = None,
-    ip_address: Optional[str] = None
+    ip_address: Optional[str] = None,
+    before_state: Optional[Dict[str, Any]] = None,
+    commit: bool = True,
 ) -> AuditLog:
     """
     Safely records an audit entry. Never logs credentials or secrets.
     """
     clean_details = sanitize_details(details)
-    
+    clean_before = sanitize_details(before_state)
+
     u_name = None
     u_role = None
     if user_id:
@@ -49,15 +52,19 @@ def log_audit_event(
         entity_type=target_type,
         entity_id=str(target_id) if target_id is not None else None,
         description=f"{action} on {target_type}",
+        before_state=clean_before,
         after_state=clean_details,
         ip_address=ip_address,
         created_at=datetime.now(timezone.utc)
     )
     db.add(audit)
-    try:
-        db.commit()
-        db.refresh(audit)
-    except Exception:
-        db.rollback()
-        raise
+    if commit:
+        try:
+            db.commit()
+            db.refresh(audit)
+        except Exception:
+            db.rollback()
+            raise
+    else:
+        db.flush()
     return audit

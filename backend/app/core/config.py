@@ -1,14 +1,46 @@
+import os
 from typing import List, Union
 import json
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+LOCAL_DEV_ENVS = {"development", "dev", "local"}
+ALLOWED_TEST_MOCK_ENVS = LOCAL_DEV_ENVS | {"test", "testing"}
+RESTRICTED_DEPLOYMENT_ENVS = {"production", "prod", "staging", "stage"}
+
+
+def is_vercel_deployment() -> bool:
+    """Returns True when running in a Vercel deployment runtime."""
+    return bool((os.getenv("VERCEL") or "").strip() or (os.getenv("VERCEL_ENV") or "").strip())
+
+
+def is_restricted_mock_env(app_env: str) -> bool:
+    """
+    Returns True in production, staging, Vercel deployments, or any environment
+    outside explicit local development/testing modes.
+    """
+    if is_vercel_deployment():
+        return True
+    normalized = (app_env or "").strip().lower()
+    if normalized in RESTRICTED_DEPLOYMENT_ENVS:
+        return True
+    return normalized not in ALLOWED_TEST_MOCK_ENVS
+
+
+def is_local_dev_env(app_env: str) -> bool:
+    """Returns True only for explicit local development environments outside Vercel."""
+    if is_vercel_deployment():
+        return False
+    return (app_env or "").strip().lower() in LOCAL_DEV_ENVS
 
 
 class Settings(BaseSettings):
     # PROJECT
     PROJECT_NAME: str = "AgriVision - Smart Agriculture Platform"
     API_V1_STR: str = "/api/v1"
+    APP_ENV: str = "development"
 
     # SECURITY / JWT
     SECRET_KEY: str = Field(min_length=32)
@@ -25,19 +57,31 @@ class Settings(BaseSettings):
     # GOOGLE OAUTH
     GOOGLE_CLIENT_ID: str = ""
 
-    # EMAIL / PASSWORD RESET
+    # EMAIL / PASSWORD RESET / EMAIL OTP
+    EMAIL_PROVIDER: str = "smtp"
     SMTP_HOST: str = ""
     SMTP_PORT: int = 587
+    SMTP_EMAIL: str = ""
     SMTP_USER: str = ""
     SMTP_PASSWORD: str = ""
+    SMTP_FROM_NAME: str = "AgriVision"
     EMAILS_FROM_EMAIL: str = "noreply@agrivision.com"
     EMAILS_FROM_NAME: str = "AgriVision Support"
 
     # SMS / OTP
     SMS_PROVIDER: str = "mock"
+    DEV_MOCK_OTP_TOKEN: str = ""
     TWILIO_ACCOUNT_SID: str = ""
     TWILIO_AUTH_TOKEN: str = ""
     TWILIO_FROM_NUMBER: str = ""
+    MSG91_AUTH_KEY: str = ""
+    MSG91_TEMPLATE_ID: str = ""
+    MSG91_SENDER_ID: str = "AGRIVS"
+    FAST2SMS_API_KEY: str = ""
+    FAST2SMS_ROUTE: str = "q"
+    FAST2SMS_SENDER_ID: str = ""
+    FAST2SMS_MESSAGE_ID: str = ""
+    FAST2SMS_OTP_ID: str = ""
 
     OTP_EXPIRE_MINUTES: int = 5
     OTP_MAX_ATTEMPTS: int = 5
@@ -105,6 +149,15 @@ class Settings(BaseSettings):
             ]
 
         return []
+
+    @model_validator(mode="after")
+    def validate_mock_sms_restrictions(self) -> "Settings":
+        provider = (self.SMS_PROVIDER or "").strip().lower()
+        if provider in {"mock", "console"} and is_restricted_mock_env(self.APP_ENV):
+            raise ValueError(
+                f"SMS_PROVIDER='{provider}' is blocked in production, staging, and Vercel deployments."
+            )
+        return self
 
 
 settings = Settings()
