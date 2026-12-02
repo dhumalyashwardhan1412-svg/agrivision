@@ -8,6 +8,8 @@ from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from typing import Dict, Optional, Tuple
 
+import requests
+
 from app.core.config import is_restricted_mock_env, settings
 
 logger = logging.getLogger(__name__)
@@ -36,6 +38,26 @@ def _mask_email(email: str) -> str:
     else:
         masked_local = f"{local[0]}{'*' * min(len(local) - 2, 5)}{local[-1]}"
     return f"{masked_local}@{domain}"
+
+
+def _scrub_secret_tokens(text: str) -> str:
+    """Redact accidental API key patterns from external error messages before logging or returning."""
+    return re.sub(r"re_[A-Za-z0-9_]+", "re_[REDACTED]", text or "")
+
+
+def build_verification_email_text(full_name: str, otp: str, expire_minutes: int) -> str:
+    """Build plain-text email fallback body for AgriVision email verification OTP."""
+    clean_name = (full_name or "Farmer").strip()
+    return (
+        "AgriVision\n"
+        "Email Verification\n\n"
+        f"Hello {clean_name},\n\n"
+        f"Your verification code: {otp}\n\n"
+        f"This verification code expires after {expire_minutes} minutes and can only be used once.\n"
+        "Do not share this OTP with anyone.\n"
+        "If you did not request this registration, you can safely ignore this email.\n\n"
+        "- AgriVision Team"
+    )
 
 
 def build_verification_email_html(full_name: str, otp: str, expire_minutes: int) -> str:
@@ -152,16 +174,7 @@ class SMTPEmailProvider(BaseEmailProvider):
         msg["From"] = f"{self.from_name} <{self.email}>"
         msg["To"] = recipient
 
-        plain_text = (
-            f"AgriVision\n"
-            f"Email Verification\n\n"
-            f"Hello {full_name},\n\n"
-            f"Your verification code: {otp}\n\n"
-            f"This verification code expires after {expire_minutes} minutes and can only be used once.\n"
-            "Do not share this OTP with anyone.\n"
-            "If you did not request this registration, you can safely ignore this email.\n\n"
-            "- AgriVision Team"
-        )
+        plain_text = build_verification_email_text(full_name, otp, expire_minutes)
         html_body = build_verification_email_html(full_name, otp, expire_minutes)
 
         msg.attach(MIMEText(plain_text, "plain", "utf-8"))
@@ -189,7 +202,7 @@ class SMTPEmailProvider(BaseEmailProvider):
                     stage = "send"
                     server.send_message(msg)
 
-            logger.info("Email OTP dispatched successfully to %s.", _mask_email(recipient))
+            logger.info("Email OTP dispatched via SMTP to %s.", _mask_email(recipient))
             return True, None
         except smtplib.SMTPAuthenticationError:
             logger.error("SMTP authentication failed while dispatching OTP to %s.", _mask_email(recipient))
@@ -205,6 +218,132 @@ class SMTPEmailProvider(BaseEmailProvider):
         except Exception as err:
             logger.error("SMTP delivery error at stage '%s' for %s: %s", stage, _mask_email(recipient), err)
             return False, f"Failed to send verification email: {str(err)}"
+
+
+class ResendEmailProvider(BaseEmailProvider):
+    """Transactional email provider using the Resend HTTPS API (compatible with Railway/cloud egress)."""
+
+    API_URL = "https://api.resend.com/emails"
+    _PLACEHOLDER_KEYS = {
+        "re_your_api_key",
+        "your_resend_api_key",
+        "your_api_key",
+        "replace_me",
+    }
+    _PLACEHOLDER_FROM = {
+        "your_email@domain.com",
+        "your_email@gmail.com",
+        "noreply@yourdomain.com",
+    }
+
+    def __init__(self):
+        self.api_key = (settings.RESEND_API_KEY or "").strip()
+        self.from_email = (settings.RESEND_FROM_EMAIL or "").strip()
+        self.from_name = (settings.SMTP_FROM_NAME or settings.EMAILS_FROM_NAME or "AgriVision").strip()
+
+    def has_placeholder_credentials(self) -> bool:
+        key_lower = self.api_key.lower()
+        from_lower = self.from_email.lower()
+        return (
+            key_lower in self._PLACEHOLDER_KEYS
+            or key_lower.startswith("your_")
+            or key_lower.startswith("re_your_")
+            or from_lower in self._PLACEHOLDER_FROM
+            or from_lower.startswith("your_")
+        )
+
+    def _formatted_sender(self) -> str:
+        if "<" in self.from_email and ">" in self.from_email:
+            return self.from_email
+        if self.from_name:
+            return f"{self.from_name} <{self.from_email}>"
+        return self.from_email
+
+    @staticmethod
+    def _extract_error_message(response: requests.Response) -> str:
+        try:
+            payload = response.json()
+            if isinstance(payload, dict):
+                msg = payload.get("message") or payload.get("error") or ""
+                if msg:
+                    return _scrub_secret_tokens(str(msg).strip())
+        except Exception:
+            pass
+        text = (response.text or "").strip()
+        return _scrub_secret_tokens(text[:240]) if text else f"HTTP {response.status_code}"
+
+    def send_otp(self, email: str, full_name: str, otp: str, expire_minutes: int = 5) -> Tuple[bool, Optional[str]]:
+        if not self.api_key or not self.from_email:
+            return (
+                False,
+                "Resend email provider is not configured. Set RESEND_API_KEY and RESEND_FROM_EMAIL in environment variables.",
+            )
+        if self.has_placeholder_credentials():
+            return (
+                False,
+                "Resend email credentials are still set to placeholder values. Set real RESEND_API_KEY and RESEND_FROM_EMAIL.",
+            )
+
+        recipient = email.strip().lower()
+        masked_recipient = _mask_email(recipient)
+
+        payload = {
+            "from": self._formatted_sender(),
+            "to": [recipient],
+            "subject": "AgriVision - Email Verification",
+            "html": build_verification_email_html(full_name, otp, expire_minutes),
+            "text": build_verification_email_text(full_name, otp, expire_minutes),
+        }
+        headers = {
+            "Authorization": f"Bearer {self.api_key}",
+            "Content-Type": "application/json",
+            "User-Agent": "AgriVision-Backend/1.0",
+        }
+
+        try:
+            response = requests.post(self.API_URL, json=payload, headers=headers, timeout=15)
+        except requests.Timeout:
+            logger.error("Resend API request timed out while dispatching OTP to %s.", masked_recipient)
+            return False, "Resend email delivery timed out. Please try again."
+        except requests.RequestException as err:
+            safe_err = _scrub_secret_tokens(str(err))
+            logger.error("Resend API network error for %s: %s", masked_recipient, safe_err)
+            return False, f"Resend email request failed: {safe_err}"
+
+        if response.status_code in (200, 201):
+            email_id = None
+            try:
+                body = response.json()
+                if isinstance(body, dict):
+                    email_id = body.get("id")
+            except Exception:
+                email_id = None
+            logger.info(
+                "Email OTP dispatched via Resend to %s (message_id=%s).",
+                masked_recipient,
+                email_id or "unknown",
+            )
+            return True, None
+
+        api_msg = self._extract_error_message(response)
+        logger.error(
+            "Resend API rejected OTP email for %s (status=%s): %s",
+            masked_recipient,
+            response.status_code,
+            api_msg,
+        )
+
+        if response.status_code in (401, 403):
+            return (
+                False,
+                f"Resend authentication or sender authorization failed ({response.status_code}): {api_msg}. "
+                "Verify RESEND_API_KEY and RESEND_FROM_EMAIL (and domain/sandbox recipient rules in Resend).",
+            )
+        if response.status_code == 429:
+            return False, f"Resend rate limit exceeded (429): {api_msg}. Please wait a moment and try again."
+        if response.status_code in (400, 422):
+            return False, f"Resend rejected the verification email ({response.status_code}): {api_msg}"
+        return False, f"Resend email delivery failed (HTTP {response.status_code}): {api_msg}"
 
 
 class MockTestEmailProvider(BaseEmailProvider):
@@ -229,13 +368,15 @@ class UnconfiguredEmailProvider(BaseEmailProvider):
     def send_otp(self, email: str, full_name: str, otp: str, expire_minutes: int = 5) -> Tuple[bool, Optional[str]]:
         return (
             False,
-            f"Unsupported or unconfigured EMAIL_PROVIDER '{self.provider_name}'. Configure 'smtp' in environment.",
+            f"Unsupported or unconfigured EMAIL_PROVIDER '{self.provider_name}'. Configure 'resend' or 'smtp' in environment.",
         )
 
 
 def get_email_provider() -> BaseEmailProvider:
     """Returns the active email provider instance based on settings."""
     provider_name = (settings.EMAIL_PROVIDER or "").strip().lower()
+    if provider_name == "resend":
+        return ResendEmailProvider()
     if provider_name == "smtp":
         return SMTPEmailProvider()
     if provider_name == "mock":

@@ -57,7 +57,7 @@ class Settings(BaseSettings):
     # GOOGLE OAUTH
     GOOGLE_CLIENT_ID: str = ""
 
-    # EMAIL / PASSWORD RESET / EMAIL OTP
+    # EMAIL / PASSWORD RESET / EMAIL OTP (smtp | resend | mock [local dev only])
     EMAIL_PROVIDER: str = "smtp"
     SMTP_HOST: str = ""
     SMTP_PORT: int = 587
@@ -65,6 +65,8 @@ class Settings(BaseSettings):
     SMTP_USER: str = ""
     SMTP_PASSWORD: str = ""
     SMTP_FROM_NAME: str = "AgriVision"
+    RESEND_API_KEY: str = ""
+    RESEND_FROM_EMAIL: str = ""
     EMAILS_FROM_EMAIL: str = "noreply@agrivision.com"
     EMAILS_FROM_NAME: str = "AgriVision Support"
 

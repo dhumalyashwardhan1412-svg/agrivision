@@ -28,8 +28,11 @@ from app.models.user import (
     UserRole,
 )
 from app.services.email_service import (
+    MockTestEmailProvider,
+    ResendEmailProvider,
     SMTPEmailProvider,
     clear_test_captured_email_otps,
+    get_email_provider,
     get_test_captured_email_otp,
 )
 from app.services.registration_otp_service import (
@@ -916,3 +919,129 @@ def test_fast2sms_provider_mocked_no_external_calls():
          patch("requests.post", return_value=mock_err_resp):
         ok, err = Fast2SMSSMSProvider().send_otp("9876543210", "654321")
         assert ok is False and "minimum recharge" in err.lower()
+
+
+def test_resend_email_provider_and_registration_flow(caplog):
+    """Tests ResendEmailProvider configuration, HTTPS delivery, error handling, secret hygiene, and registration OTP flow."""
+    # 1. Factory preserves smtp/mock and selects ResendEmailProvider for resend
+    with patch.object(settings, "EMAIL_PROVIDER", "resend"):
+        assert isinstance(get_email_provider(), ResendEmailProvider)
+    with patch.object(settings, "EMAIL_PROVIDER", "smtp"):
+        assert isinstance(get_email_provider(), SMTPEmailProvider)
+    with patch.object(settings, "APP_ENV", "development"), patch.object(settings, "EMAIL_PROVIDER", "mock"):
+        assert isinstance(get_email_provider(), MockTestEmailProvider)
+
+    # 2. Missing and placeholder credentials fail explicitly without network calls
+    with patch.object(settings, "RESEND_API_KEY", ""), patch.object(settings, "RESEND_FROM_EMAIL", ""):
+        ok, err = ResendEmailProvider().send_otp("farmer@gmail.com", "Ramesh Patil", "482910", 5)
+        assert ok is False and "not configured" in err.lower()
+
+    with patch.object(settings, "RESEND_API_KEY", "re_your_api_key"), \
+         patch.object(settings, "RESEND_FROM_EMAIL", "your_email@domain.com"):
+        ok_ph, err_ph = ResendEmailProvider().send_otp("farmer@gmail.com", "Ramesh Patil", "482910", 5)
+        assert ok_ph is False and "placeholder" in err_ph.lower()
+
+    # 3. Successful Resend HTTPS API call uses branded AgriVision HTML template & redacts secrets from logs
+    fake_api_key = "re_test_secret_abc123456789"
+    mock_ok_resp = MagicMock(status_code=200, text='{"id": "email_123"}')
+    mock_ok_resp.json.return_value = {"id": "email_123"}
+
+    with caplog.at_level(logging.INFO, logger="app.services.email_service"), \
+         patch.object(settings, "RESEND_API_KEY", fake_api_key), \
+         patch.object(settings, "RESEND_FROM_EMAIL", "onboarding@resend.dev"), \
+         patch.object(settings, "SMTP_FROM_NAME", "AgriVision"), \
+         patch("requests.post", return_value=mock_ok_resp) as post_mock:
+        caplog.clear()
+        ok, err = ResendEmailProvider().send_otp("farmer.patil@gmail.com", "Ramesh Patil", "739204", 5)
+        assert ok is True and err is None
+        post_mock.assert_called_once()
+        call_url = post_mock.call_args[0][0]
+        call_kwargs = post_mock.call_args[1]
+        assert call_url == "https://api.resend.com/emails"
+        assert call_kwargs["timeout"] == 15
+        assert call_kwargs["headers"]["Authorization"] == f"Bearer {fake_api_key}"
+        assert call_kwargs["headers"]["Content-Type"] == "application/json"
+        assert call_kwargs["headers"].get("User-Agent")
+        assert call_kwargs["json"]["from"] == "AgriVision <onboarding@resend.dev>"
+        assert call_kwargs["json"]["to"] == ["farmer.patil@gmail.com"]
+        assert "AgriVision" in call_kwargs["json"]["subject"]
+        assert "739204" in call_kwargs["json"]["html"]
+        assert "Ramesh Patil" in call_kwargs["json"]["html"]
+        assert "739204" in call_kwargs["json"]["text"]
+        assert fake_api_key not in caplog.text
+        assert "739204" not in caplog.text
+
+    # 4. API error handling (403 testing-mode restriction + secret token scrubbing + timeout)
+    mock_forbidden = MagicMock(status_code=403, text='{"message": "You can only send testing emails"}')
+    mock_forbidden.json.return_value = {
+        "statusCode": 403,
+        "message": f"API key {fake_api_key} can only send testing emails to your own email address.",
+        "name": "validation_error",
+    }
+    with patch.object(settings, "RESEND_API_KEY", fake_api_key), \
+         patch.object(settings, "RESEND_FROM_EMAIL", "AgriVision <onboarding@resend.dev>"), \
+         patch("requests.post", return_value=mock_forbidden):
+        ok_403, err_403 = ResendEmailProvider().send_otp("other@gmail.com", "Test", "111222", 5)
+        assert ok_403 is False
+        assert "403" in err_403 and "authorization failed" in err_403.lower()
+        assert fake_api_key not in err_403
+
+    import requests as req_lib
+    with patch.object(settings, "RESEND_API_KEY", fake_api_key), \
+         patch.object(settings, "RESEND_FROM_EMAIL", "onboarding@resend.dev"), \
+         patch("requests.post", side_effect=req_lib.Timeout("timed out")):
+        ok_to, err_to = ResendEmailProvider().send_otp("farmer@gmail.com", "Test", "111222", 5)
+        assert ok_to is False and "timed out" in err_to.lower()
+
+    # 5. End-to-end registration -> Email OTP captured from Resend HTTP payload -> Verify -> Login
+    captured_payloads = []
+
+    def _capture_resend_post(url, json=None, headers=None, timeout=15):
+        captured_payloads.append(json)
+        resp = MagicMock(status_code=200, text='{"id": "email_e2e_1"}')
+        resp.json.return_value = {"id": "email_e2e_1"}
+        return resp
+
+    import re as _re
+    unique_email = f"resend_farmer_{uuid.uuid4().hex[:8]}@gmail.com"
+    unique_phone = _unique_phone("97")
+
+    with patch.object(settings, "EMAIL_PROVIDER", "resend"), \
+         patch.object(settings, "RESEND_API_KEY", fake_api_key), \
+         patch.object(settings, "RESEND_FROM_EMAIL", "onboarding@resend.dev"), \
+         patch("requests.post", side_effect=_capture_resend_post):
+        reg_res = client.post(
+            "/api/v1/auth/register",
+            json={
+                "email": unique_email,
+                "password": "Password@123",
+                "confirm_password": "Password@123",
+                "full_name": "Resend Test Farmer",
+                "phone_number": unique_phone,
+                "role": "FARMER",
+                "state": "Maharashtra",
+                "district": "Pune",
+                "total_land_area": 3.5,
+            },
+        )
+        assert reg_res.status_code == 200, reg_res.text
+        reg_data = reg_res.json()
+        assert reg_data["requires_verification"] is True
+        assert len(captured_payloads) == 1
+        assert captured_payloads[0]["to"] == [unique_email]
+        otp_match = _re.search(r"Your verification code:\s*(\d{6})", captured_payloads[0]["text"])
+        assert otp_match is not None
+        otp_code = otp_match.group(1)
+
+        verify_res = client.post(
+            "/api/v1/auth/register/verify-email",
+            json={"session_id": reg_data["session_id"], "otp": otp_code},
+        )
+        assert verify_res.status_code == 200, verify_res.text
+        assert verify_res.json()["account_activated"] is True
+
+    login_res = client.post(
+        "/api/v1/auth/login",
+        json={"email": unique_email, "password": "Password@123", "role": "FARMER"},
+    )
+    assert login_res.status_code == 200, login_res.text
