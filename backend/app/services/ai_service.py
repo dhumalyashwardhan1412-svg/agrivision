@@ -13,8 +13,8 @@ logger = logging.getLogger("agrivision.ai")
 
 
 class AIService:
-    MODEL = "gemini-2.5-flash"
-    REQUEST_TIMEOUT_MS = 30000
+    MODEL = "gemini-3.1-flash-lite"
+    REQUEST_TIMEOUT_MS = 45000
 
     @staticmethod
     def normalize_language(language: str = "en") -> str:
@@ -181,6 +181,9 @@ class AIService:
                 config=types.GenerateContentConfig(
                     system_instruction=system_prompt,
                     max_output_tokens=4096,
+                    automatic_function_calling=types.AutomaticFunctionCallingConfig(
+                        disable=True
+                    ),
                 ),
             )
 
