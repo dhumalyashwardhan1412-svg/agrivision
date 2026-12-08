@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { Suspense, lazy, useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Sprout,
@@ -20,15 +20,27 @@ import { WeatherWidget } from '../../components/dashboard/WeatherWidget';
 import { Card, CardHeader, CardTitle, CardDescription } from '../../components/ui/Card';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { StatCardSkeleton, CardSkeleton } from '../../components/ui/Skeleton';
+import { DataTable } from '../../components/ui/DataTable';
+import { ErrorAlert } from '../../components/ui/ErrorAlert';
+import { EmptyState } from '../../components/ui/EmptyState';
 import { MotionPage, MotionGrid, MotionCard, MotionItem } from '../../components/common/MotionWrapper';
 import { farmApi } from '../../services/farmApi';
 import { soilApi } from '../../services/soilApi';
 import { cropApi } from '../../services/cropApi';
 import { marketApi } from '../../services/marketApi';
+import { marketplaceApi } from '../../services/marketplaceApi';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
-import { Farm, SoilTest, CropRecommendation, MarketPrice } from '../../types';
+import { Farm, SoilTest, CropRecommendation, MarketPrice, Order, CropListing, EquipmentRental } from '../../types';
 import { formatINR } from '../../utils/formatters';
+
+const FarmerAnalyticsSection = lazy(() =>
+  import('../../components/analytics/FarmerAnalyticsSection').then((m) => ({
+    default: m.FarmerAnalyticsSection,
+  }))
+);
 
 export const FarmerDashboard: React.FC = () => {
   const { user } = useAuth();
@@ -38,45 +50,59 @@ export const FarmerDashboard: React.FC = () => {
   const [latestSoil, setLatestSoil] = useState<SoilTest | null>(null);
   const [recommendations, setRecommendations] = useState<CropRecommendation[]>([]);
   const [recentPrices, setRecentPrices] = useState<MarketPrice[]>([]);
+  const [farmerOrders, setFarmerOrders] = useState<Order[]>([]);
+  const [farmerListings, setFarmerListings] = useState<CropListing[]>([]);
+  const [farmerRentals, setFarmerRentals] = useState<EquipmentRental[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    const loadDashboardData = async () => {
-      setIsLoading(true);
-      try {
-        const farmList = await farmApi.getMyFarms();
-        setFarms(farmList);
-        if (farmList.length > 0) {
-          const selected = farmList[0];
-          setActiveFarm(selected);
+  const loadDashboardData = async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const farmList = await farmApi.getMyFarms();
+      setFarms(farmList);
+      if (farmList.length > 0) {
+        const selected = farmList[0];
+        setActiveFarm(selected);
 
-          // Load soil tests
-          try {
-            const soils = await soilApi.getSoilRecords(selected.id);
-            if (soils.length > 0) setLatestSoil(soils[0]);
-          } catch (e) {
-            console.warn('Could not load soil records', e);
-          }
-
-          // Load recommendations
-          try {
-            const recs = await cropApi.getRecommendationsForFarm(selected.id);
-            setRecommendations(recs);
-          } catch (e) {
-            console.warn('Could not load recommendations', e);
-          }
+        // Load soil tests
+        try {
+          const soils = await soilApi.getSoilRecords(selected.id);
+          if (soils.length > 0) setLatestSoil(soils[0]);
+        } catch (e) {
+          console.warn('Could not load soil records', e);
         }
 
-        // Load prices
-        const prices = await marketApi.getPrices();
-        setRecentPrices(prices.slice(0, 4));
-      } catch (err) {
-        console.error('Error loading farmer dashboard', err);
-      } finally {
-        setIsLoading(false);
+        // Load recommendations
+        try {
+          const recs = await cropApi.getRecommendationsForFarm(selected.id);
+          setRecommendations(recs);
+        } catch (e) {
+          console.warn('Could not load recommendations', e);
+        }
       }
-    };
 
+      // Load prices, direct orders, listings, and equipment rentals
+      const [prices, myOrders, myListings, myRentals] = await Promise.all([
+        marketApi.getPrices(),
+        marketplaceApi.getFarmerOrders().catch(() => []),
+        marketplaceApi.getMyListings().catch(() => []),
+        marketApi.getMyRentals().catch(() => []),
+      ]);
+      setRecentPrices(prices.slice(0, 6));
+      setFarmerOrders(myOrders);
+      setFarmerListings(myListings);
+      setFarmerRentals(myRentals);
+    } catch (err) {
+      console.error('Error loading farmer dashboard', err);
+      setError('Unable to load your farm dashboard right now. Please check your connection and try again.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
     loadDashboardData();
   }, [user]);
 
@@ -114,56 +140,52 @@ export const FarmerDashboard: React.FC = () => {
 
   if (isLoading) {
     return (
-      <div className="space-y-6 animate-pulse">
-        <div className="h-44 bg-slate-200 dark:bg-slate-800 rounded-3xl" />
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-28 bg-slate-200 dark:bg-slate-800 rounded-2xl" />
-          ))}
-        </div>
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="h-72 bg-slate-200 dark:bg-slate-800 rounded-2xl lg:col-span-1" />
-          <div className="h-72 bg-slate-200 dark:bg-slate-800 rounded-2xl lg:col-span-2" />
-        </div>
+      <div className="space-y-6">
+        <div className="h-44 bg-slate-200/80 rounded-3xl animate-pulse motion-reduce:animate-none" aria-hidden="true" />
+        <StatCardSkeleton count={4} />
+        <CardSkeleton count={2} columns="grid-cols-1 lg:grid-cols-2 gap-6" />
       </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <ErrorAlert
+        variant="card"
+        title="Dashboard Unavailable"
+        message={error}
+        onRetry={loadDashboardData}
+      />
     );
   }
 
   return (
     <MotionPage className="space-y-6">
       {/* Welcome Banner */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-gradient-to-r from-agri-800 to-emerald-700 text-white rounded-3xl p-6 sm:p-8 shadow-lg dashboard-card-hover">
-        <div>
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-white/20 text-white flex items-center gap-1.5 backdrop-blur-sm">
-              <span className="w-2 h-2 rounded-full bg-emerald-300 status-dot-pulse" />
-              <span>🌾 {t('farmer.activeFarm', 'ACTIVE FARM')}</span>
-            </span>
-            <span className="text-xs text-emerald-200">
-              {displayLocation}
-            </span>
+      <PageHeader
+        variant="farmer"
+        badge={t('farmer.activeFarm', 'ACTIVE FARM')}
+        badgeIcon={Sprout}
+        meta={
+          <div className="flex items-center gap-2 flex-wrap text-xs">
+            <span className="text-emerald-200">{displayLocation}</span>
             {user?.full_name && (
-              <span className="text-xs text-emerald-300 font-medium">
-                • {t('farmer.farmerLabel', 'Farmer')}: {user.full_name}
+              <span className="text-emerald-300 font-medium">
+                &middot; {t('farmer.farmerLabel', 'Farmer')}: {user.full_name}
               </span>
             )}
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold mt-2 tracking-tight">
-            {displayFarmName}
-          </h1>
-          <p className="text-xs sm:text-sm text-emerald-100 mt-1 max-w-xl">
-            {displayAcreage} {t('common.acres', 'Acres')} • {displaySoil} • {displayIrrigation}
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2.5">
+        }
+        title={displayFarmName}
+        subtitle={`${displayAcreage} ${t('common.acres', 'Acres')} · ${displaySoil} · ${displayIrrigation}`}
+        actions={
           <Link to="/farmer/report">
-            <Button size="sm" className="bg-white text-agri-900 hover:bg-slate-100 font-bold active:scale-95 transition-all" icon={FileText}>
+            <Button size="sm" className="bg-white text-agri-900 hover:bg-slate-100 font-bold" icon={FileText}>
               {t('farmer.downloadPdf', 'Download PDF Report')}
             </Button>
           </Link>
-        </div>
-      </div>
+        }
+      />
 
       {/* KPI Stats Grid with Staggered Entrance */}
       <MotionGrid className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" staggerDelay={0.07}>
@@ -303,9 +325,12 @@ export const FarmerDashboard: React.FC = () => {
                   </div>
 
                   {topRec.ai_explanation && (
-                    <p className="text-xs text-slate-600 leading-relaxed bg-emerald-50/50 p-3 rounded-xl border border-emerald-100/60">
-                      💡 <strong>{t('farmer.aiInsight', 'AI Agronomy Insight')}:</strong> {topRec.ai_explanation}
-                    </p>
+                    <div className="text-xs text-slate-600 leading-relaxed bg-emerald-50/50 p-3 rounded-xl border border-emerald-100/60 flex items-start gap-2">
+                      <Sparkles className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" aria-hidden="true" />
+                      <p>
+                        <strong>{t('farmer.aiInsight', 'AI Agronomy Insight')}:</strong> {topRec.ai_explanation}
+                      </p>
+                    </div>
                   )}
                 </div>
               ) : (
@@ -374,6 +399,20 @@ export const FarmerDashboard: React.FC = () => {
         </MotionCard>
       </MotionGrid>
 
+      {/* Farm Performance, Sales & Activity Analytics */}
+      <MotionItem>
+        <Suspense fallback={<CardSkeleton count={2} columns="grid-cols-1 lg:grid-cols-2 gap-6" />}>
+          <FarmerAnalyticsSection
+            farms={farms}
+            recommendations={recommendations}
+            prices={recentPrices}
+            orders={farmerOrders}
+            listings={farmerListings}
+            rentals={farmerRentals}
+          />
+        </Suspense>
+      </MotionItem>
+
       {/* Mandi Intelligence Overview */}
       <MotionItem>
         <Card className="dashboard-card-hover">
@@ -390,41 +429,91 @@ export const FarmerDashboard: React.FC = () => {
             </Link>
           </CardHeader>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left">
-              <thead className="bg-slate-50 text-slate-500 font-bold border-b border-slate-100 uppercase text-[10px]">
-                <tr>
-                  <th className="py-3 px-4">{t('farmer.commodity', 'Commodity')}</th>
-                  <th className="py-3 px-4">{t('farmer.mandiMarket', 'Mandi / Market')}</th>
-                  <th className="py-3 px-4">{t('farmer.modalPrice', 'Modal Price (₹/Qtl)')}</th>
-                  <th className="py-3 px-4">{t('farmer.priceKg', 'Price / kg')}</th>
-                  <th className="py-3 px-4">{t('farmer.change7d', '7-Day Change')}</th>
-                  <th className="py-3 px-4">{t('farmer.dataType', 'Data Type')}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
-                {recentPrices.map((p) => (
-                  <tr key={p.id} className="dashboard-table-row">
-                    <td className="py-3 px-4 font-bold text-slate-900">{p.commodity}</td>
-                    <td className="py-3 px-4">{p.market_name} ({p.state})</td>
-                    <td className="py-3 px-4 font-mono font-bold">₹{p.modal_price_per_quintal}</td>
-                    <td className="py-3 px-4 font-mono text-emerald-700 font-bold">₹{p.price_per_kg}/kg</td>
-                    <td className="py-3 px-4">
-                      <span className={`font-bold inline-flex items-center gap-0.5 ${p.price_change_7d_percent >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+          {recentPrices.length === 0 ? (
+            <EmptyState
+              icon={TrendingUp}
+              title="No Spot Price Feeds Available"
+              description="Refresh or open Full Market Intelligence to browse regional mandi rates."
+              actionLabel="Open Market Intelligence"
+              actionTo="/farmer/market"
+              className="border-0 shadow-none p-6"
+            />
+          ) : (
+            <DataTable
+              data={recentPrices}
+              keyExtractor={(p) => p.id}
+              columns={[
+                {
+                  key: 'commodity',
+                  header: t('farmer.commodity', 'Commodity'),
+                  render: (p) => <span className="font-bold text-slate-900">{p.commodity}</span>,
+                },
+                {
+                  key: 'market',
+                  header: t('farmer.mandiMarket', 'Mandi / Market'),
+                  render: (p) => <span>{p.market_name} ({p.state})</span>,
+                },
+                {
+                  key: 'modal',
+                  header: t('farmer.modalPrice', 'Modal Price (₹/Qtl)'),
+                  render: (p) => <span className="font-mono font-bold">₹{p.modal_price_per_quintal}</span>,
+                },
+                {
+                  key: 'priceKg',
+                  header: t('farmer.priceKg', 'Price / kg'),
+                  render: (p) => <span className="font-mono text-emerald-700 font-bold">₹{p.price_per_kg}/kg</span>,
+                },
+                {
+                  key: 'trend',
+                  header: t('farmer.change7d', '7-Day Change'),
+                  render: (p) => (
+                    <span className={`font-bold inline-flex items-center gap-0.5 ${p.price_change_7d_percent >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                      {p.price_change_7d_percent >= 0 ? '+' : ''}{p.price_change_7d_percent}%
+                    </span>
+                  ),
+                },
+                {
+                  key: 'type',
+                  header: t('farmer.dataType', 'Data Type'),
+                  render: (p) => (
+                    <Badge variant={p.data_type === 'LIVE' ? 'green' : 'slate'} size="sm">
+                      {p.data_type === 'LIVE' && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 status-dot-pulse mr-1" />}
+                      {p.data_type}
+                    </Badge>
+                  ),
+                },
+              ]}
+              renderMobileCard={(p) => (
+                <div className="space-y-2 text-xs">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="font-bold text-slate-900 text-sm">{p.commodity}</div>
+                      <div className="text-slate-500">{p.market_name} ({p.state})</div>
+                    </div>
+                    <Badge variant={p.data_type === 'LIVE' ? 'green' : 'slate'} size="sm">
+                      {p.data_type}
+                    </Badge>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 pt-1 border-t border-slate-100">
+                    <div>
+                      <span className="text-[10px] text-slate-400 block">Modal/Qtl</span>
+                      <span className="font-mono font-bold text-slate-900">₹{p.modal_price_per_quintal}</span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-slate-400 block">Per kg</span>
+                      <span className="font-mono font-bold text-emerald-700">₹{p.price_per_kg}/kg</span>
+                    </div>
+                    <div className="text-right">
+                      <span className="text-[10px] text-slate-400 block">7D Trend</span>
+                      <span className={`font-bold ${p.price_change_7d_percent >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
                         {p.price_change_7d_percent >= 0 ? '+' : ''}{p.price_change_7d_percent}%
                       </span>
-                    </td>
-                    <td className="py-3 px-4">
-                      <Badge variant={p.data_type === 'LIVE' ? 'green' : 'slate'} size="sm">
-                        {p.data_type === 'LIVE' && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 status-dot-pulse mr-1" />}
-                        {p.data_type}
-                      </Badge>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+            />
+          )}
         </Card>
       </MotionItem>
     </MotionPage>

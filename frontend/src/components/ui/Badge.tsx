@@ -1,15 +1,18 @@
 import React from 'react';
 import clsx from 'clsx';
+import { LucideIcon } from 'lucide-react';
 
 interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
   variant?: 'green' | 'amber' | 'blue' | 'purple' | 'red' | 'slate' | 'demo';
   size?: 'sm' | 'md';
+  icon?: LucideIcon;
 }
 
 export const Badge: React.FC<BadgeProps> = ({
   children,
   variant = 'green',
   size = 'md',
+  icon: Icon,
   className,
   ...props
 }) => {
@@ -20,12 +23,12 @@ export const Badge: React.FC<BadgeProps> = ({
     purple: 'bg-purple-50 text-purple-700 border-purple-200/80',
     red: 'bg-red-50 text-red-700 border-red-200/80',
     slate: 'bg-slate-100 text-slate-700 border-slate-200',
-    demo: 'bg-rose-50 text-rose-700 border-rose-200 font-bold animate-pulse',
+    demo: 'bg-rose-50 text-rose-700 border-rose-200 font-bold animate-pulse motion-reduce:animate-none',
   };
 
   const sizes = {
-    sm: 'text-[10px] px-2 py-0.5',
-    md: 'text-xs px-2.5 py-0.5 font-medium',
+    sm: 'text-[10px] px-2 py-0.5 gap-1',
+    md: 'text-xs px-2.5 py-0.5 font-medium gap-1.5',
   };
 
   return (
@@ -38,6 +41,7 @@ export const Badge: React.FC<BadgeProps> = ({
       )}
       {...props}
     >
+      {Icon && <Icon aria-hidden="true" className={size === 'sm' ? 'w-3 h-3 shrink-0' : 'w-3.5 h-3.5 shrink-0'} />}
       {children}
     </span>
   );

@@ -18,6 +18,8 @@ import { Card, CardHeader, CardTitle, CardDescription } from '../../components/u
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
 import { Tabs } from '../../components/ui/Tabs';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { useToast } from '../../components/ui/Toast';
 import { cropApi } from '../../services/cropApi';
 import { farmApi } from '../../services/farmApi';
 import { Crop, Farm, FarmingPlan, FarmingMethodology } from '../../types';
@@ -26,6 +28,7 @@ import { formatINR } from '../../utils/formatters';
 export const FarmingPlanDetail: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
+  const toast = useToast();
   const stateData = location.state as { cropId?: number; cropName?: string } | undefined;
 
   const [farms, setFarms] = useState<Farm[]>([]);
@@ -69,7 +72,7 @@ export const FarmingPlanDetail: React.FC = () => {
       setMethodology(method);
     } catch (err) {
       console.error('Failed to generate plan', err);
-      alert('Error generating farming plan.');
+      toast.error('Error generating farming plan.');
     } finally {
       setIsLoading(false);
     }
@@ -84,37 +87,33 @@ export const FarmingPlanDetail: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="bg-gradient-to-r from-agri-900 to-slate-900 text-white rounded-3xl p-6 sm:p-8 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <Badge variant="green" size="sm">PRECISION AGRONOMIC PROTOCOL</Badge>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight mt-2">
-            Multi-Stage Farming Schedule & Operations
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-300 mt-1">
-            Tailored stage-by-stage instructions from field preparation to post-harvest cold storage.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-3">
+      <PageHeader
+        variant="farmer"
+        badge="PRECISION AGRONOMIC PROTOCOL"
+        badgeIcon={BookOpen}
+        title="Multi-Stage Farming Schedule & Operations"
+        subtitle="Tailored stage-by-stage instructions from field preparation to post-harvest cold storage."
+        actions={
           <select
+            aria-label="Select crop schedule"
             value={selectedCropId}
             onChange={(e) => setSelectedCropId(parseInt(e.target.value))}
-            className="rounded-xl border border-slate-700 bg-slate-800 text-white px-3 py-2 text-xs font-bold"
+            className="rounded-xl border border-slate-700 bg-slate-800 text-white px-3 py-2 text-xs font-bold focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
           >
             {crops.map((c) => (
               <option key={c.id} value={c.id}>{c.name}</option>
             ))}
           </select>
-        </div>
-      </div>
+        }
+      />
 
       {/* Methodology Tabs */}
       <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
         <Tabs
           tabs={[
-            { id: 'MODERN', label: '🚀 Modern Precision Agriculture', icon: Sparkles },
-            { id: 'ORGANIC', label: '🌱 Certified Organic & Natural Farming', icon: Sprout },
-            { id: 'CONVENTIONAL', label: '🌾 Conventional Intensive System', icon: Layers },
+            { id: 'MODERN', label: 'Modern Precision Agriculture', icon: Sparkles },
+            { id: 'ORGANIC', label: 'Certified Organic & Natural Farming', icon: Sprout },
+            { id: 'CONVENTIONAL', label: 'Conventional Intensive System', icon: Layers },
           ]}
           activeTab={methodology}
           onChange={(id) => handleGeneratePlan(id as FarmingMethodology)}

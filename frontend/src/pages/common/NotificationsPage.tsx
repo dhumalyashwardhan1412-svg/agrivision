@@ -23,15 +23,25 @@ import {
 import { notificationsApi } from '../../services/notificationsApi';
 import { NotificationItem, NotificationPriority } from '../../types';
 import { useAuth } from '../../context/AuthContext';
+import { PageHeader, PageHeaderVariant } from '../../components/ui/PageHeader';
+import { Button } from '../../components/ui/Button';
+import { CardSkeleton } from '../../components/ui/Skeleton';
+import { ErrorAlert } from '../../components/ui/ErrorAlert';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { useToast } from '../../components/ui/Toast';
+import { useConfirm } from '../../components/ui/ConfirmModal';
 import { cacheDataItems, getCachedDataItems } from '../../utils/offlineStorage';
 
 export const NotificationsPage: React.FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const toast = useToast();
+  const confirmAction = useConfirm();
 
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [refreshing, setRefreshing] = useState<boolean>(false);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
   const [unreadOnly, setUnreadOnly] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -53,6 +63,7 @@ export const NotificationsPage: React.FC = () => {
   const fetchNotifications = async (showLoading = true) => {
     if (showLoading) setLoading(true);
     else setRefreshing(true);
+    setFetchError(null);
 
     try {
       if (navigator.onLine) {
@@ -75,9 +86,13 @@ export const NotificationsPage: React.FC = () => {
       console.warn('Network fetch failed, falling back to cache:', err);
       try {
         const cached = await getCachedDataItems<NotificationItem>('notifications');
-        setNotifications(cached.items || []);
+        const items = cached.items || [];
+        setNotifications(items);
+        if (items.length === 0) {
+          setFetchError('Unable to load notifications right now. Please try again.');
+        }
       } catch {
-        // fallback empty
+        setFetchError('Unable to load notifications right now. Please try again.');
       }
     } finally {
       setLoading(false);
@@ -112,12 +127,20 @@ export const NotificationsPage: React.FC = () => {
   };
 
   const handleDelete = async (id: number) => {
-    if (!window.confirm('Delete this notification?')) return;
+    const confirmed = await confirmAction({
+      title: 'Delete Notification',
+      message: 'Delete this notification?',
+      confirmLabel: 'Delete',
+      variant: 'danger',
+    });
+    if (!confirmed) return;
     try {
       await notificationsApi.deleteNotification(id);
       setNotifications((prev) => prev.filter((n) => n.id !== id));
+      toast.success('Notification deleted.');
     } catch (err) {
       console.error('Failed to delete notification:', err);
+      toast.error('Failed to delete notification.');
     }
   };
 
@@ -204,49 +227,50 @@ export const NotificationsPage: React.FC = () => {
 
   const unreadCount = notifications.filter((n) => !n.is_read).length;
 
+  const headerVariant: PageHeaderVariant =
+    user?.role === 'ADMIN'
+      ? 'admin'
+      : user?.role === 'SHOPKEEPER'
+      ? 'dealer'
+      : user?.role === 'CUSTOMER'
+      ? 'buyer'
+      : 'farmer';
+
   return (
     <div className="space-y-6 max-w-5xl mx-auto pb-12">
       {/* Header Banner */}
-      <div className="bg-gradient-to-r from-emerald-950 via-slate-900 to-agri-950 text-white rounded-3xl p-6 sm:p-8 shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="space-y-1.5">
-          <div className="flex items-center gap-2">
-            <div className="p-2 bg-emerald-500/20 rounded-xl border border-emerald-500/30 text-emerald-400">
-              <Bell className="w-5 h-5" />
-            </div>
-            <span className="text-xs font-bold uppercase tracking-wider text-emerald-400">
-              Communications Center
-            </span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-            Notification Center
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-300 max-w-xl">
-            Real-time trade updates, purchase offers, inventory warnings, verified ratings, and system alerts.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {unreadCount > 0 && (
-            <button
-              onClick={handleMarkAllAsRead}
-              className="flex items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-sm transition"
+      <PageHeader
+        variant={headerVariant}
+        badge="Communications Center"
+        badgeIcon={Bell}
+        title="Notification Center"
+        subtitle="Real-time trade updates, purchase offers, inventory warnings, verified ratings, and system alerts."
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            {unreadCount > 0 && (
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={CheckCheck}
+                onClick={handleMarkAllAsRead}
+              >
+                Mark All as Read ({unreadCount})
+              </Button>
+            )}
+            <Button
+              variant="outline"
+              size="sm"
+              icon={RefreshCw}
+              onClick={() => fetchNotifications(false)}
+              disabled={refreshing}
+              isLoading={refreshing}
+              className="bg-white/10 text-white border-white/20 hover:bg-white/20 hover:border-white/30"
             >
-              <CheckCheck className="w-4 h-4" />
-              <span>Mark All as Read ({unreadCount})</span>
-            </button>
-          )}
-
-          <button
-            onClick={() => fetchNotifications(false)}
-            disabled={refreshing}
-            className="flex items-center gap-1.5 px-3.5 py-2 bg-white/10 hover:bg-white/20 text-white text-xs font-bold rounded-xl border border-white/10 transition"
-            title="Refresh notifications"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
-            <span>Refresh</span>
-          </button>
-        </div>
-      </div>
+              Refresh
+            </Button>
+          </div>
+        }
+      />
 
       {/* Offline Alert Banner */}
       {isOffline && (
@@ -302,7 +326,7 @@ export const NotificationsPage: React.FC = () => {
               onClick={() => setSelectedCategory(cat.id)}
               className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition ${
                 selectedCategory === cat.id
-                  ? 'bg-slate-900 text-white shadow-xs'
+                  ? 'bg-slate-900 text-white shadow-sm'
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
               }`}
             >
@@ -314,20 +338,34 @@ export const NotificationsPage: React.FC = () => {
 
       {/* Notifications List */}
       {loading ? (
-        <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center text-slate-400 space-y-3 shadow-sm">
-          <div className="w-6 h-6 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin mx-auto" />
-          <p className="text-xs font-medium">Loading your notification feed...</p>
-        </div>
+        <CardSkeleton count={4} columns="grid-cols-1 gap-3" />
+      ) : fetchError ? (
+        <ErrorAlert
+          variant="card"
+          title="Could Not Load Notifications"
+          message={fetchError}
+          onRetry={() => fetchNotifications(true)}
+        />
       ) : filteredNotifications.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center text-slate-400 space-y-3 shadow-sm">
-          <Inbox className="w-12 h-12 text-slate-200 mx-auto stroke-1" />
-          <h3 className="text-base font-bold text-slate-700">No notifications found</h3>
-          <p className="text-xs text-slate-500 max-w-sm mx-auto">
-            {unreadOnly
-              ? 'You have caught up with all notifications!'
-              : 'There are no notifications matching your current filter criteria.'}
-          </p>
-        </div>
+        <EmptyState
+          icon={Inbox}
+          title="No Notifications Found"
+          description={
+            unreadOnly
+              ? 'You are completely caught up on unread notifications.'
+              : 'There are no notifications matching your active filters.'
+          }
+          actionLabel={unreadOnly || selectedCategory !== 'ALL' || searchQuery ? 'Show All Notifications' : 'Refresh'}
+          onAction={() => {
+            if (unreadOnly || selectedCategory !== 'ALL' || searchQuery) {
+              setUnreadOnly(false);
+              setSelectedCategory('ALL');
+              setSearchQuery('');
+            } else {
+              fetchNotifications(true);
+            }
+          }}
+        />
       ) : (
         <div className="space-y-3">
           {filteredNotifications.map((notif) => (
@@ -335,7 +373,7 @@ export const NotificationsPage: React.FC = () => {
               key={notif.id}
               className={`p-4 sm:p-5 rounded-2xl border transition-all duration-150 ${
                 notif.is_read
-                  ? 'bg-white border-slate-200 shadow-xs opacity-90 hover:opacity-100'
+                  ? 'bg-white border-slate-200 shadow-sm opacity-90 hover:opacity-100'
                   : 'bg-emerald-50/30 border-emerald-200/80 shadow-sm'
               }`}
             >
@@ -345,7 +383,7 @@ export const NotificationsPage: React.FC = () => {
                   className={`p-2.5 rounded-xl flex-shrink-0 mt-0.5 ${
                     notif.is_read
                       ? 'bg-slate-100 text-slate-600'
-                      : 'bg-white shadow-xs border border-emerald-200 text-emerald-700'
+                      : 'bg-white shadow-sm border border-emerald-200 text-emerald-700'
                   }`}
                 >
                   {getNotificationIcon(notif.notification_type, notif.category)}
@@ -405,7 +443,7 @@ export const NotificationsPage: React.FC = () => {
                               else navigate(url);
                             }
                           }}
-                          className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-xs transition"
+                          className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-sm transition"
                         >
                           <span>Open & Take Action</span>
                           <ExternalLink className="w-3.5 h-3.5" />

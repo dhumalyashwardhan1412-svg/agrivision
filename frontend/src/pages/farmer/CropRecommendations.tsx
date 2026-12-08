@@ -1,10 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Sparkles, Calculator, BookOpen, TrendingUp, ShieldAlert, CheckCircle2, Droplets, FlaskConical, ArrowRight } from 'lucide-react';
-import { Card, CardHeader, CardTitle, CardDescription } from '../../components/ui/Card';
+import { Sprout, Sparkles, Calculator, BookOpen, ShieldAlert, CheckCircle2, Droplets, Clock, Sun, Tag, BarChart3 } from 'lucide-react';
+import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
+import { PageHeader } from '../../components/ui/PageHeader';
 import { Progress } from '../../components/ui/Progress';
+import { CardSkeleton } from '../../components/ui/Skeleton';
+import { ErrorAlert } from '../../components/ui/ErrorAlert';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { ChartCard } from '../../components/charts/chartUtils';
+import { YieldChart } from '../../components/charts/YieldChart';
 import { cropApi } from '../../services/cropApi';
 import { farmApi } from '../../services/farmApi';
 import { CropRecommendation, Farm } from '../../types';
@@ -16,82 +22,136 @@ export const CropRecommendations: React.FC = () => {
   const [selectedFarm, setSelectedFarm] = useState<Farm | null>(null);
   const [recommendations, setRecommendations] = useState<CropRecommendation[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   const loadRecommendations = async (farmId: number) => {
     setIsLoading(true);
+    setError(null);
     try {
       const recs = await cropApi.getRecommendationsForFarm(farmId);
       setRecommendations(recs);
     } catch (err) {
       console.error('Failed to load crop recommendations', err);
+      setError('Unable to calculate crop recommendations right now. Please try again.');
     } finally {
       setIsLoading(false);
     }
   };
 
-  useEffect(() => {
-    const init = async () => {
-      try {
-        const myFarms = await farmApi.getMyFarms();
-        setFarms(myFarms);
-        if (myFarms.length > 0) {
-          setSelectedFarm(myFarms[0]);
-          await loadRecommendations(myFarms[0].id);
-        }
-      } catch (err) {
-        console.error(err);
+  const loadFarmsAndRecommendations = async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const myFarms = await farmApi.getMyFarms();
+      setFarms(myFarms);
+      if (myFarms.length > 0) {
+        setSelectedFarm(myFarms[0]);
+        await loadRecommendations(myFarms[0].id);
+      } else {
+        setSelectedFarm(null);
+        setRecommendations([]);
+        setIsLoading(false);
       }
-    };
-    init();
+    } catch (err) {
+      console.error('Failed to load farms for recommendations', err);
+      setError('Unable to load your farm profiles. Please try again.');
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadFarmsAndRecommendations();
   }, []);
 
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <div className="bg-gradient-to-r from-agri-900 to-slate-900 text-white rounded-3xl p-6 sm:p-8 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <Badge variant="green" size="sm">HYBRID MULTI-CRITERIA DECISION SYSTEM</Badge>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight mt-2">
-            Top Recommended Crops for {selectedFarm?.name || 'Your Farm'}
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-300 mt-1 max-w-2xl">
-            Calculated by cross-referencing soil NPK & pH, irrigation availability, APMC price momentum, cost of cultivation, and climate season.
-          </p>
-        </div>
+      <PageHeader
+        variant="farmer"
+        badge="HYBRID MULTI-CRITERIA DECISION SYSTEM"
+        badgeIcon={Sparkles}
+        title={`Top Recommended Crops for ${selectedFarm?.name || 'Your Farm'}`}
+        subtitle="Calculated by cross-referencing soil NPK & pH, irrigation availability, APMC price momentum, cost of cultivation, and climate season."
+        actions={
+          <div className="flex flex-wrap items-center gap-3">
+            {farms.length > 1 && (
+              <select
+                aria-label="Select farm"
+                value={selectedFarm?.id || ''}
+                onChange={(e) => {
+                  const f = farms.find((farm) => farm.id === parseInt(e.target.value));
+                  if (f) {
+                    setSelectedFarm(f);
+                    loadRecommendations(f.id);
+                  }
+                }}
+                className="rounded-xl border border-slate-700 bg-slate-800 text-white px-3 py-2 text-xs font-bold focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+              >
+                {farms.map((f) => (
+                  <option key={f.id} value={f.id}>{f.name}</option>
+                ))}
+              </select>
+            )}
 
-        <div className="flex items-center gap-3">
-          {farms.length > 1 && (
-            <select
-              value={selectedFarm?.id || ''}
-              onChange={(e) => {
-                const f = farms.find((farm) => farm.id === parseInt(e.target.value));
-                if (f) {
-                  setSelectedFarm(f);
-                  loadRecommendations(f.id);
-                }
-              }}
-              className="rounded-xl border border-slate-700 bg-slate-800 text-white px-3 py-2 text-xs font-bold"
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={Sparkles}
+              disabled={!selectedFarm || isLoading}
+              onClick={() => selectedFarm && loadRecommendations(selectedFarm.id)}
+              isLoading={isLoading}
             >
-              {farms.map((f) => (
-                <option key={f.id} value={f.id}>{f.name}</option>
-              ))}
-            </select>
-          )}
+              Re-calculate Scores
+            </Button>
+          </div>
+        }
+      />
 
-          <Button
-            variant="secondary"
-            size="sm"
-            icon={Sparkles}
-            onClick={() => selectedFarm && loadRecommendations(selectedFarm.id)}
-            isLoading={isLoading}
-          >
-            Re-calculate Scores
-          </Button>
-        </div>
-      </div>
-
-      {/* Ranked Crop Recommendation Cards */}
+      {/* Loading / Error / Empty / Ranked Crop Recommendation Cards */}
+      {isLoading ? (
+        <CardSkeleton count={3} columns="grid-cols-1 gap-5" />
+      ) : error ? (
+        <ErrorAlert
+          variant="card"
+          title="Could Not Load Recommendations"
+          message={error}
+          onRetry={() => (selectedFarm ? loadRecommendations(selectedFarm.id) : loadFarmsAndRecommendations())}
+        />
+      ) : farms.length === 0 ? (
+        <EmptyState
+          icon={Sprout}
+          title="No Farm Profile Yet"
+          description="Add a farm with soil, water source, and location details to receive personalized AI crop recommendations."
+          actionLabel="Add Farm Profile"
+          actionTo="/farmer/farms"
+        />
+      ) : recommendations.length === 0 ? (
+        <EmptyState
+          icon={Sparkles}
+          title="No Crop Recommendations Generated"
+          description="Run our multi-criteria agronomic scoring engine to rank the best crops for this farm."
+          actionLabel="Calculate Crop Scores"
+          onAction={() => selectedFarm && loadRecommendations(selectedFarm.id)}
+        />
+      ) : (
       <div className="space-y-6">
+        <ChartCard
+          badge="ROI & COST COMPARISON"
+          badgeVariant="green"
+          icon={BarChart3}
+          title="Recommended Crop Performance Comparison"
+          subtitle={`Estimated net profit vs cultivation input cost per season for ${selectedFarm?.name || 'your farm'}`}
+        >
+          <YieldChart
+            data={recommendations.slice(0, 6).map((rec) => ({
+              crop: rec.crop.name,
+              suitability: rec.overall_suitability_score,
+              estimated_profit: rec.estimated_profit_inr,
+              cost: rec.estimated_cost_inr,
+            }))}
+          />
+        </ChartCard>
+
         {recommendations.map((rec, index) => (
           <Card key={rec.id} className="p-6 sm:p-8 border-2 border-slate-200/90 shadow-md hover:border-agri-500 transition-all">
             <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-6 pb-6 border-b border-slate-100">
@@ -119,10 +179,22 @@ export const CropRecommendations: React.FC = () => {
                   </p>
 
                   <div className="mt-3 flex flex-wrap gap-4 text-xs font-semibold text-slate-600">
-                    <span>⏳ Duration: <strong>{rec.crop.duration_days} Days</strong></span>
-                    <span>🌤️ Season: <strong>{rec.crop.growing_season}</strong></span>
-                    <span>💧 Water: <strong>{rec.crop.water_need_level}</strong></span>
-                    <span>🏷️ Mandi Benchmark: <strong>₹{rec.crop.benchmark_market_price_per_kg}/kg</strong></span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <Clock className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
+                      <span>Duration: <strong>{rec.crop.duration_days} Days</strong></span>
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <Sun className="w-3.5 h-3.5 text-amber-500" aria-hidden="true" />
+                      <span>Season: <strong>{rec.crop.growing_season}</strong></span>
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <Droplets className="w-3.5 h-3.5 text-sky-500" aria-hidden="true" />
+                      <span>Water: <strong>{rec.crop.water_need_level}</strong></span>
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <Tag className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
+                      <span>Mandi Benchmark: <strong>₹{rec.crop.benchmark_market_price_per_kg}/kg</strong></span>
+                    </span>
                   </div>
                 </div>
               </div>
@@ -209,8 +281,9 @@ export const CropRecommendations: React.FC = () => {
             {/* AI Explanation & Advantages */}
             {rec.ai_explanation && (
               <div className="mt-4 p-4 bg-emerald-50/60 rounded-2xl border border-emerald-100 text-xs text-slate-700 space-y-2">
-                <p className="leading-relaxed">
-                  💡 <strong>AI Recommendation Rationale:</strong> {rec.ai_explanation}
+                <p className="leading-relaxed flex items-start gap-2">
+                  <Sparkles className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" aria-hidden="true" />
+                  <span><strong>AI Recommendation Rationale:</strong> {rec.ai_explanation}</span>
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
                   <div className="flex items-start gap-1.5 text-emerald-800 font-medium">
@@ -247,6 +320,7 @@ export const CropRecommendations: React.FC = () => {
           </Card>
         ))}
       </div>
+      )}
     </div>
   );
 };

@@ -37,18 +37,21 @@ async def chat_with_agri_guide(
     disease management, soil nutrient advice and market strategies.
     """
 
-    context = req.context_data or {}
+    context = dict(req.context_data or {})
 
     if current_user:
         context["user_name"] = current_user.full_name
         context["user_state"] = current_user.state
         context["user_district"] = current_user.district
+        context["user_preferred_language"] = current_user.preferred_language
+
+    effective_language = req.language or (current_user.preferred_language if current_user else None) or "en"
 
     res = await ai_service.chat(
         query=req.message,
         farm_id=req.farm_id,
         context_data=context,
-        language=req.language or "en",
+        language=effective_language,
     )
 
     # Save chat history if user is logged in

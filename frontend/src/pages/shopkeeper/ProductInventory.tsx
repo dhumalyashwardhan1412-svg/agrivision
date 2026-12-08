@@ -1,19 +1,28 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { PackageCheck, Plus, Search, Tag, CheckCircle2, AlertCircle, RefreshCw, X } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardDescription } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { TableSkeleton } from '../../components/ui/Skeleton';
+import { ErrorAlert } from '../../components/ui/ErrorAlert';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { DataTable } from '../../components/ui/DataTable';
+import { useDialogAccessibility } from '../../hooks/useDialogAccessibility';
 import { dealerV3Api, DealerProduct, CreateDealerProductInput } from '../../services/dealerV3Api';
 import { formatINR } from '../../utils/formatters';
 
 export const ProductInventory: React.FC = () => {
   const [products, setProducts] = useState<DealerProduct[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
 
   // Add Product Modal
   const [showAddModal, setShowAddModal] = useState<boolean>(false);
+  const addModalRef = useRef<HTMLDivElement | null>(null);
+  useDialogAccessibility(showAddModal, () => setShowAddModal(false), addModalRef);
   const [newProduct, setNewProduct] = useState<CreateDealerProductInput>({
     name: '',
     category: 'Fertilizer',
@@ -31,11 +40,13 @@ export const ProductInventory: React.FC = () => {
 
   const fetchProducts = async () => {
     setLoading(true);
+    setFetchError(null);
     try {
       const data = await dealerV3Api.getProducts();
       setProducts(data);
     } catch (err) {
       console.error('Failed to load dealer catalog:', err);
+      setFetchError('Unable to load your product catalog right now. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -104,27 +115,26 @@ export const ProductInventory: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-            Agricultural Store Product Catalog
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Maintain stock levels, retail pricing, and supplier brands for local farmer lookup.
-          </p>
-        </div>
-
-        <button
-          onClick={() => {
-            setModalError(null);
-            setShowAddModal(true);
-          }}
-          className="inline-flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition shadow-sm self-start sm:self-auto"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Add New Product</span>
-        </button>
-      </div>
+      <PageHeader
+        variant="dealer"
+        badge="STORE INVENTORY"
+        badgeIcon={PackageCheck}
+        title="Agricultural Store Product Catalog"
+        subtitle="Maintain stock levels, retail pricing, and supplier brands for local farmer lookup."
+        actions={
+          <Button
+            variant="primary"
+            size="sm"
+            icon={Plus}
+            onClick={() => {
+              setModalError(null);
+              setShowAddModal(true);
+            }}
+          >
+            Add New Product
+          </Button>
+        }
+      />
 
       {successToast && (
         <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs font-bold flex items-center justify-between gap-2 shadow-sm animate-fade-in">
@@ -132,8 +142,13 @@ export const ProductInventory: React.FC = () => {
             <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
             <span>{successToast}</span>
           </div>
-          <button onClick={() => setSuccessToast(null)} className="text-emerald-700 hover:text-emerald-900 font-black">
-            ✕
+          <button
+            type="button"
+            onClick={() => setSuccessToast(null)}
+            aria-label="Dismiss notification"
+            className="text-emerald-700 hover:text-emerald-900 p-1 rounded-lg hover:bg-emerald-100/80 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+          >
+            <X className="w-4 h-4" />
           </button>
         </div>
       )}
@@ -169,82 +184,146 @@ export const ProductInventory: React.FC = () => {
 
       <Card className="p-6">
         {loading ? (
-          <div className="text-center py-12 space-y-3">
-            <RefreshCw className="w-7 h-7 mx-auto text-emerald-600 animate-spin" />
-            <p className="text-xs font-semibold text-slate-600">Loading your store catalog...</p>
-          </div>
+          <TableSkeleton rows={5} cols={6} />
+        ) : fetchError ? (
+          <ErrorAlert
+            variant="card"
+            title="Could Not Load Catalog"
+            message={fetchError}
+            onRetry={fetchProducts}
+          />
         ) : products.length === 0 ? (
-          <div className="text-center py-12 space-y-3">
-            <PackageCheck className="w-10 h-10 mx-auto text-slate-300" />
-            <h3 className="text-sm font-bold text-slate-800">Your Product Catalog is Empty</h3>
-            <p className="text-xs text-slate-500 max-w-sm mx-auto">
-              Add your seeds, fertilizers, pesticides, and tools to make them visible to local farmers and create promotional discount offers.
-            </p>
-            <button
-              onClick={() => {
-                setModalError(null);
-                setShowAddModal(true);
-              }}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition shadow-sm"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Add Your First Product</span>
-            </button>
-          </div>
+          <EmptyState
+            icon={PackageCheck}
+            title="Your Product Catalog is Empty"
+            description="Add seeds, fertilizers, pesticides, and farm tools so local farmers can discover your store."
+            actionLabel="Add Your First Product"
+            onAction={() => {
+              setModalError(null);
+              setShowAddModal(true);
+            }}
+            className="border-0 shadow-none p-6"
+          />
         ) : filtered.length === 0 ? (
-          <div className="text-center py-12 space-y-2">
-            <p className="text-xs font-semibold text-slate-500">No products match your search or filter.</p>
-          </div>
+          <EmptyState
+            icon={Search}
+            title="No Matching Products"
+            description="No products match your search or selected category."
+            actionLabel="Clear Filters"
+            onAction={() => {
+              setSearchQuery('');
+              setSelectedCategory('ALL');
+            }}
+            className="border-0 shadow-none p-6"
+          />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left">
-              <thead className="bg-slate-50 text-slate-500 font-bold border-b border-slate-100 uppercase text-[10px]">
-                <tr>
-                  <th className="py-3 px-4">Item Name</th>
-                  <th className="py-3 px-4">Category</th>
-                  <th className="py-3 px-4">Brand</th>
-                  <th className="py-3 px-4">Price</th>
-                  <th className="py-3 px-4">Pack Unit</th>
-                  <th className="py-3 px-4">Stock on Hand</th>
-                  <th className="py-3 px-4">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
-                {filtered.map((p) => (
-                  <tr key={p.id} className="hover:bg-slate-50/80 transition">
-                    <td className="py-3.5 px-4 font-bold text-slate-900">
+          <DataTable
+            data={filtered}
+            keyExtractor={(p) => p.id}
+            columns={[
+              {
+                key: 'name',
+                header: 'Item Name',
+                render: (p) => (
+                  <span className="font-bold text-slate-900">
+                    {p.name}
+                    {p.is_organic && (
+                      <span className="ml-2 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                        Organic
+                      </span>
+                    )}
+                  </span>
+                ),
+              },
+              { key: 'category', header: 'Category', render: (p) => p.category },
+              {
+                key: 'brand',
+                header: 'Brand',
+                render: (p) => <span className="font-semibold text-slate-600">{p.brand || '—'}</span>,
+              },
+              {
+                key: 'price',
+                header: 'Price',
+                render: (p) => <span className="font-mono font-bold text-slate-900">{formatINR(p.price)}</span>,
+              },
+              { key: 'unit', header: 'Pack Unit', render: (p) => p.unit },
+              {
+                key: 'stock',
+                header: 'Stock on Hand',
+                render: (p) => <span className="font-bold text-slate-800">{p.stock_quantity} Units</span>,
+              },
+              {
+                key: 'status',
+                header: 'Status',
+                render: (p) => (
+                  <Badge variant={p.stock_quantity > 0 ? 'green' : 'red'} size="sm">
+                    {p.stock_quantity > 0 ? 'IN STOCK' : 'OUT OF STOCK'}
+                  </Badge>
+                ),
+              },
+            ]}
+            renderMobileCard={(p) => (
+              <div className="space-y-2 text-xs">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="font-bold text-slate-900 text-sm">
                       {p.name}
                       {p.is_organic && (
-                        <span className="ml-2 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                        <span className="ml-1.5 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">
                           Organic
                         </span>
                       )}
-                    </td>
-                    <td className="py-3.5 px-4">{p.category}</td>
-                    <td className="py-3.5 px-4 font-semibold text-slate-600">{p.brand || '—'}</td>
-                    <td className="py-3.5 px-4 font-mono font-bold text-slate-900">{formatINR(p.price)}</td>
-                    <td className="py-3.5 px-4">{p.unit}</td>
-                    <td className="py-3.5 px-4 font-bold text-slate-800">{p.stock_quantity} Units</td>
-                    <td className="py-3.5 px-4">
-                      <Badge variant={p.stock_quantity > 0 ? 'green' : 'red'} size="sm">
-                        {p.stock_quantity > 0 ? 'IN STOCK' : 'OUT OF STOCK'}
-                      </Badge>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                    </div>
+                    <div className="text-slate-500">{p.category} · {p.brand || 'Standard'}</div>
+                  </div>
+                  <Badge variant={p.stock_quantity > 0 ? 'green' : 'red'} size="sm">
+                    {p.stock_quantity > 0 ? 'IN STOCK' : 'OUT OF STOCK'}
+                  </Badge>
+                </div>
+                <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100">
+                  <div>
+                    <span className="text-[10px] text-slate-400 block">Price</span>
+                    <span className="font-mono font-bold text-slate-900">{formatINR(p.price)}</span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-slate-400 block">Unit</span>
+                    <span className="font-medium text-slate-700">{p.unit}</span>
+                  </div>
+                  <div className="text-right">
+                    <span className="text-[10px] text-slate-400 block">Stock</span>
+                    <span className="font-bold text-slate-900">{p.stock_quantity} Units</span>
+                  </div>
+                </div>
+              </div>
+            )}
+          />
         )}
       </Card>
 
       {/* Add Product Modal */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-slate-100 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-sm"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowAddModal(false);
+          }}
+        >
+          <div
+            ref={addModalRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Add Product to Store Catalog"
+            tabIndex={-1}
+            className="bg-white rounded-2xl max-w-md w-full p-4 sm:p-6 space-y-4 shadow-2xl border border-slate-100 max-h-[90vh] overflow-y-auto focus:outline-none"
+          >
+            <div className="flex items-center justify-between gap-2">
               <h3 className="font-bold text-base text-slate-800">Add Product to Store Catalog</h3>
-              <button onClick={() => setShowAddModal(false)} className="text-slate-400 hover:text-slate-600">
+              <button
+                type="button"
+                aria-label="Close add product modal"
+                onClick={() => setShowAddModal(false)}
+                className="min-w-[40px] min-h-[40px] p-2 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition"
+              >
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -269,7 +348,7 @@ export const ProductInventory: React.FC = () => {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <label className="block text-xs font-bold text-slate-700">Category</label>
                   <select
@@ -300,7 +379,7 @@ export const ProductInventory: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <label className="block text-xs font-bold text-slate-700">Retail Price (₹)</label>
                   <input

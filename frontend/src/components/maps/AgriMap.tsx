@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
-import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
+import React, { useEffect, useRef, useState } from 'react';
+import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
 import L from 'leaflet';
-import { Shop, Equipment } from '../../types';
-import { MapPin, Phone, Clock, Star, ShieldCheck, Wrench, Sprout } from 'lucide-react';
-import { Button } from '../ui/Button';
+import { useReducedMotion } from 'framer-motion';
+import { Shop } from '../../types';
+import { Phone, Clock, Star, ShieldCheck, Wrench, Sprout, Crosshair } from 'lucide-react';
+import { shouldAnimate } from '../../utils/animationConfig';
 
 // Custom Leaflet DivIcon factories
 const createCustomIcon = (color: string) => {
@@ -42,6 +43,57 @@ const shopIcon = createCustomIcon('#0284c7'); // Blue for Shops
 const machineryIcon = createCustomIcon('#d97706'); // Amber for Machinery
 const labIcon = createCustomIcon('#7c3aed'); // Purple for Soil Lab
 
+interface MapRecenterControllerProps {
+  centerLat: number;
+  centerLng: number;
+  animate: boolean;
+  onMapReady: (map: L.Map) => void;
+  onViewChange?: (lat: number, lng: number) => void;
+}
+
+const MapRecenterController: React.FC<MapRecenterControllerProps> = ({
+  centerLat,
+  centerLng,
+  animate,
+  onMapReady,
+  onViewChange,
+}) => {
+  const map = useMap();
+  const prevCenterRef = useRef<[number, number] | null>(null);
+
+  useEffect(() => {
+    onMapReady(map);
+  }, [map, onMapReady]);
+
+  useEffect(() => {
+    if (!Number.isFinite(centerLat) || !Number.isFinite(centerLng)) return;
+    const prev = prevCenterRef.current;
+    if (
+      !prev ||
+      Math.abs(prev[0] - centerLat) > 1e-6 ||
+      Math.abs(prev[1] - centerLng) > 1e-6
+    ) {
+      map.setView([centerLat, centerLng], map.getZoom(), { animate });
+      prevCenterRef.current = [centerLat, centerLng];
+      onViewChange?.(centerLat, centerLng);
+    }
+  }, [map, centerLat, centerLng, animate, onViewChange]);
+
+  useEffect(() => {
+    if (!onViewChange) return;
+    const handleMoveEnd = () => {
+      const c = map.getCenter();
+      onViewChange(c.lat, c.lng);
+    };
+    map.on('moveend', handleMoveEnd);
+    return () => {
+      map.off('moveend', handleMoveEnd);
+    };
+  }, [map, onViewChange]);
+
+  return null;
+};
+
 interface AgriMapProps {
   centerLat?: number;
   centerLng?: number;
@@ -62,47 +114,77 @@ export const AgriMap: React.FC<AgriMapProps> = ({
   onSelectShop,
 }) => {
   const [filter, setFilter] = useState<string>('ALL');
+  const [viewCenter, setViewCenter] = useState<[number, number]>([centerLat, centerLng]);
+  const mapInstanceRef = useRef<L.Map | null>(null);
+  const initialCenterRef = useRef<[number, number]>([centerLat, centerLng]);
+  const prefersReduced = useReducedMotion();
+  const animate = !prefersReduced && shouldAnimate();
+
+  const handleMapReady = useRef((map: L.Map) => {
+    mapInstanceRef.current = map;
+  }).current;
+
+  const handleViewChange = useRef((lat: number, lng: number) => {
+    setViewCenter([lat, lng]);
+  }).current;
+
+  const handleRecenter = () => {
+    const targetLat = Number.isFinite(farmLat) ? farmLat : centerLat;
+    const targetLng = Number.isFinite(farmLng) ? farmLng : centerLng;
+    if (mapInstanceRef.current && Number.isFinite(targetLat) && Number.isFinite(targetLng)) {
+      mapInstanceRef.current.setView([targetLat, targetLng], mapInstanceRef.current.getZoom(), { animate });
+      setViewCenter([targetLat, targetLng]);
+    }
+  };
 
   const filteredShops = shops.filter((s) => {
     if (filter === 'ALL') return true;
-    if (filter === 'MACHINERY') return s.shop_type.toLowerCase().includes('machinery') || s.shop_type.toLowerCase().includes('drone');
-    if (filter === 'INPUTS') return s.shop_type.toLowerCase().includes('seed') || s.shop_type.toLowerCase().includes('fertilizer');
-    if (filter === 'SOIL') return s.shop_type.toLowerCase().includes('soil') || s.shop_type.toLowerCase().includes('clinic');
+    const type = s.shop_type.toLowerCase();
+    if (filter === 'MACHINERY') return type.includes('machinery') || type.includes('drone');
+    if (filter === 'INPUTS') return type.includes('seed') || type.includes('fertilizer');
+    if (filter === 'SOIL') return type.includes('soil') || type.includes('clinic');
     return true;
   });
 
   return (
-    <div className="w-full h-full min-h-[460px] flex flex-col rounded-3xl overflow-hidden border border-slate-200 shadow-sm bg-white">
+    <div
+      className="w-full h-full min-h-[460px] flex flex-col rounded-3xl overflow-hidden border border-slate-200 shadow-sm bg-white"
+      data-map-center={`${viewCenter[0].toFixed(4)},${viewCenter[1].toFixed(4)}`}
+    >
       {/* Map Control Toolbar */}
-      <div className="p-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2 overflow-x-auto">
-        <div className="flex items-center gap-1.5">
+      <div className="p-3 sm:p-3.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
+            type="button"
             onClick={() => setFilter('ALL')}
-            className={`px-3 py-1.5 text-xs font-semibold rounded-xl transition ${
+            className={`px-3 py-1.5 text-xs font-semibold rounded-xl transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
               filter === 'ALL' ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 hover:bg-slate-200'
             }`}
           >
             All Locations ({shops.length + 1})
           </button>
           <button
+            type="button"
             onClick={() => setFilter('MACHINERY')}
-            className={`px-3 py-1.5 text-xs font-semibold rounded-xl transition flex items-center gap-1 ${
+            className={`px-3 py-1.5 text-xs font-semibold rounded-xl transition flex items-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 ${
               filter === 'MACHINERY' ? 'bg-amber-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-200'
             }`}
           >
             <Wrench className="w-3 h-3" /> Machinery & Rentals
           </button>
           <button
+            type="button"
             onClick={() => setFilter('INPUTS')}
-            className={`px-3 py-1.5 text-xs font-semibold rounded-xl transition flex items-center gap-1 ${
+            className={`px-3 py-1.5 text-xs font-semibold rounded-xl transition flex items-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${
               filter === 'INPUTS' ? 'bg-sky-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-200'
             }`}
           >
             <Sprout className="w-3 h-3" /> Seeds & Nutrients
           </button>
           <button
+            type="button"
             onClick={() => setFilter('SOIL')}
-            className={`px-3 py-1.5 text-xs font-semibold rounded-xl transition flex items-center gap-1 ${
+            className={`px-3 py-1.5 text-xs font-semibold rounded-xl transition flex items-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 ${
               filter === 'SOIL' ? 'bg-purple-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-200'
             }`}
           >
@@ -110,28 +192,46 @@ export const AgriMap: React.FC<AgriMapProps> = ({
           </button>
         </div>
 
-        <div className="hidden sm:flex items-center gap-3 text-xs text-slate-500 font-medium">
-          <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-emerald-700"></span> Your Farm</span>
-          <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-sky-600"></span> Supply Store</span>
-          <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-amber-600"></span> Machinery Hub</span>
+        <div className="flex items-center gap-3">
+          <div className="hidden lg:flex items-center gap-3 text-xs text-slate-500 font-medium">
+            <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-emerald-700" /> Your Farm</span>
+            <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-sky-600" /> Supply Store</span>
+            <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-amber-600" /> Machinery Hub</span>
+          </div>
+          <button
+            type="button"
+            onClick={handleRecenter}
+            aria-label="Recenter map on farm"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+          >
+            <Crosshair className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Recenter</span>
+          </button>
         </div>
       </div>
 
       {/* Leaflet Map Frame */}
       <div className="flex-1 w-full relative min-h-[400px]">
         <MapContainer
-          center={[centerLat, centerLng]}
+          center={initialCenterRef.current}
           zoom={13}
           scrollWheelZoom={false}
           className="w-full h-full"
         >
+          <MapRecenterController
+            centerLat={centerLat}
+            centerLng={centerLng}
+            animate={animate}
+            onMapReady={handleMapReady}
+            onViewChange={handleViewChange}
+          />
           <TileLayer
             attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
           />
 
           {/* Farmer Farm Marker */}
-          {farmLat && farmLng && (
+          {Number.isFinite(farmLat) && Number.isFinite(farmLng) && (
             <Marker position={[farmLat, farmLng]} icon={farmIcon}>
               <Popup>
                 <div className="p-1 max-w-[200px]">
@@ -147,10 +247,11 @@ export const AgriMap: React.FC<AgriMapProps> = ({
 
           {/* Shop / Hub Markers */}
           {filteredShops.map((shop) => {
+            const type = shop.shop_type.toLowerCase();
             let iconToUse = shopIcon;
-            if (shop.shop_type.toLowerCase().includes('machinery') || shop.shop_type.toLowerCase().includes('drone')) {
+            if (type.includes('machinery') || type.includes('drone')) {
               iconToUse = machineryIcon;
-            } else if (shop.shop_type.toLowerCase().includes('soil')) {
+            } else if (type.includes('soil')) {
               iconToUse = labIcon;
             }
 
@@ -195,6 +296,7 @@ export const AgriMap: React.FC<AgriMapProps> = ({
                       </a>
                       {onSelectShop && (
                         <button
+                          type="button"
                           onClick={() => onSelectShop(shop)}
                           className="flex-1 inline-flex items-center justify-center text-xs font-semibold py-1.5 rounded-lg bg-agri-100 text-agri-800 hover:bg-agri-200"
                         >

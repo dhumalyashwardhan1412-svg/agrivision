@@ -147,6 +147,13 @@ def run_safe_schema_migrations():
                     )
                 )
 
+            if "village" not in existing_cols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN village VARCHAR(120)"))
+            if "city" not in existing_cols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN city VARCHAR(120)"))
+            if "pincode" not in existing_cols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN pincode VARCHAR(20)"))
+
     # =========================================================
             # Dual registration OTP columns follow below
     # =========================================================
@@ -356,5 +363,43 @@ def run_safe_schema_migrations():
                 # strictly enforced, so no destructive migration
                 # is required here.
                 pass
+
+    # =========================================================
+    # FARMER PROFILES & ORDERS PAYMENT COLUMNS
+    # =========================================================
+
+    if "farmer_profiles" in table_names:
+        fp_cols = {col["name"] for col in inspector.get_columns("farmer_profiles")}
+        with engine.begin() as conn:
+            if "farm_name" not in fp_cols:
+                conn.execute(text("ALTER TABLE farmer_profiles ADD COLUMN farm_name VARCHAR(255)"))
+            if "farm_location" not in fp_cols:
+                conn.execute(text("ALTER TABLE farmer_profiles ADD COLUMN farm_location VARCHAR(255)"))
+            if "upi_id" not in fp_cols:
+                conn.execute(text("ALTER TABLE farmer_profiles ADD COLUMN upi_id VARCHAR(120)"))
+            if "upi_qr_url" not in fp_cols:
+                conn.execute(text("ALTER TABLE farmer_profiles ADD COLUMN upi_qr_url VARCHAR(500)"))
+            if "bank_account_holder" not in fp_cols:
+                conn.execute(text("ALTER TABLE farmer_profiles ADD COLUMN bank_account_holder VARCHAR(255)"))
+            if "bank_name" not in fp_cols:
+                conn.execute(text("ALTER TABLE farmer_profiles ADD COLUMN bank_name VARCHAR(255)"))
+            if "bank_account_number" not in fp_cols:
+                conn.execute(text("ALTER TABLE farmer_profiles ADD COLUMN bank_account_number VARCHAR(100)"))
+            if "bank_ifsc_code" not in fp_cols:
+                conn.execute(text("ALTER TABLE farmer_profiles ADD COLUMN bank_ifsc_code VARCHAR(30)"))
+
+    if "orders" in table_names:
+        ord_cols = {col["name"] for col in inspector.get_columns("orders")}
+        with engine.begin() as conn:
+            if "payment_reference" not in ord_cols:
+                conn.execute(text("ALTER TABLE orders ADD COLUMN payment_reference VARCHAR(120)"))
+            if "payment_mode" not in ord_cols:
+                conn.execute(text("ALTER TABLE orders ADD COLUMN payment_mode VARCHAR(40) DEFAULT 'STANDARD'"))
+            if "paid_at" not in ord_cols:
+                conn.execute(text(f"ALTER TABLE orders ADD COLUMN paid_at {datetime_type}"))
+            if "payment_notes" not in ord_cols:
+                conn.execute(text("ALTER TABLE orders ADD COLUMN payment_notes TEXT"))
+            if "client_request_id" not in ord_cols:
+                conn.execute(text("ALTER TABLE orders ADD COLUMN client_request_id VARCHAR(120)"))
 
     print("Database migrations completed successfully.")

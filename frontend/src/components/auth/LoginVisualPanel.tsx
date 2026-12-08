@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Sprout, ShieldCheck, Sparkles, TrendingUp, Handshake } from 'lucide-react';
+import { Sprout, ShieldCheck, Sparkles, TrendingUp, Handshake, Building2, Tractor } from 'lucide-react';
 
 export const LoginVisualPanel: React.FC = () => {
   return (
@@ -49,28 +49,28 @@ export const LoginVisualPanel: React.FC = () => {
               initial={{ scale: 0 }}
               animate={{ scale: 1 }}
               transition={{ delay: 0.45 }}
-              className="inline-block h-8 w-8 rounded-full ring-2 ring-emerald-500 bg-gradient-to-tr from-amber-600 to-amber-400 flex items-center justify-center text-xs font-bold text-white shadow-xs"
+              className="inline-flex h-8 w-8 rounded-full ring-2 ring-emerald-500 bg-gradient-to-tr from-amber-600 to-amber-400 items-center justify-center text-white shadow-sm"
               title="Verified Farmer"
             >
-              🌾
+              <Sprout className="w-4 h-4" aria-hidden="true" />
             </motion.div>
             <motion.div
               initial={{ scale: 0 }}
               animate={{ scale: 1 }}
               transition={{ delay: 0.55 }}
-              className="inline-block h-8 w-8 rounded-full ring-2 ring-lime-400 bg-gradient-to-tr from-emerald-700 to-teal-500 flex items-center justify-center text-xs font-bold text-white shadow-xs"
+              className="inline-flex h-8 w-8 rounded-full ring-2 ring-lime-400 bg-gradient-to-tr from-emerald-700 to-teal-500 items-center justify-center text-white shadow-sm"
               title="Verified Buyer"
             >
-              🏢
+              <Building2 className="w-4 h-4" aria-hidden="true" />
             </motion.div>
             <motion.div
               initial={{ scale: 0 }}
               animate={{ scale: 1 }}
               transition={{ delay: 0.65 }}
-              className="inline-block h-8 w-8 rounded-full ring-2 ring-emerald-300 bg-gradient-to-tr from-lime-600 to-emerald-800 flex items-center justify-center text-xs font-bold text-white shadow-xs"
+              className="inline-flex h-8 w-8 rounded-full ring-2 ring-emerald-300 bg-gradient-to-tr from-lime-600 to-emerald-800 items-center justify-center text-white shadow-sm"
               title="Agri-Input Dealer"
             >
-              🚜
+              <Tractor className="w-4 h-4" aria-hidden="true" />
             </motion.div>
           </div>
           <div className="text-xs font-semibold text-white/90 tracking-wide flex items-center gap-1.5">

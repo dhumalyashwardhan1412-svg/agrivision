@@ -731,6 +731,11 @@ export const VerifyOTP: React.FC = () => {
   const handleVerifyEmail = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!sessionId || verifyingEmail || resendingEmail) return;
+    if (isExpired) {
+      setEmailError('Your verification OTP has expired. Request a new code below.');
+      triggerErrorFeedback();
+      return;
+    }
     if (!/^\d{6}$/.test(emailOtp)) {
       setEmailError('Please enter the 6-digit verification code sent to your email.');
       triggerErrorFeedback();
@@ -797,7 +802,8 @@ export const VerifyOTP: React.FC = () => {
   };
 
   const isBusy = verifyingEmail || resendingEmail;
-  const canSubmit = !isBusy && emailOtp.length === 6;
+  const isExpired = !loadingSession && !emailVerified && emailExpires <= 0;
+  const canSubmit = !isBusy && !isExpired && emailOtp.length === 6;
   const isExpiringSoon = emailExpires > 0 && emailExpires <= 60;
 
   return (

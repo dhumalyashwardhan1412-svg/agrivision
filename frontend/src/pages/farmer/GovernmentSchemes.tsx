@@ -11,18 +11,28 @@ import {
   FileText,
   Filter,
   RefreshCw,
-  Info
+  Info,
+  Check,
+  Landmark
 } from 'lucide-react';
 import { schemesApi } from '../../services/schemesApi';
-import { GovernmentScheme, SchemeEligibilityResult, SchemeCategory, GovernmentType } from '../../types';
+import { GovernmentScheme, SchemeEligibilityResult } from '../../types';
 import { SchemeEligibilityModal } from '../../components/common/SchemeEligibilityModal';
 import { ConnectivityBadge } from '../../components/common/ConnectivityBadge';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { Button } from '../../components/ui/Button';
+import { CardSkeleton } from '../../components/ui/Skeleton';
+import { ErrorAlert } from '../../components/ui/ErrorAlert';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { useToast } from '../../components/ui/Toast';
 import { cacheDataItems, getCachedDataItems, enqueueOfflineMutation } from '../../utils/offlineStorage';
 
 export const GovernmentSchemes: React.FC = () => {
+  const toast = useToast();
   const [schemes, setSchemes] = useState<GovernmentScheme[]>([]);
   const [recommended, setRecommended] = useState<GovernmentScheme[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [cachedTime, setCachedTime] = useState<string | null>(null);
 
   // Filters
@@ -34,11 +44,13 @@ export const GovernmentSchemes: React.FC = () => {
   // Modal state
   const [selectedScheme, setSelectedScheme] = useState<GovernmentScheme | null>(null);
   const [eligibilityResult, setEligibilityResult] = useState<SchemeEligibilityResult | null>(null);
+  const [eligibilityError, setEligibilityError] = useState<string | null>(null);
   const [modalLoading, setModalLoading] = useState<boolean>(false);
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
 
   const fetchSchemes = async () => {
     setLoading(true);
+    setFetchError(null);
     try {
       if (navigator.onLine) {
         const [allSchemes, recSchemes] = await Promise.all([
@@ -58,9 +70,16 @@ export const GovernmentSchemes: React.FC = () => {
       }
     } catch (err) {
       console.warn('Network fetch failed, loading offline schemes cache:', err);
-      const cached = await getCachedDataItems<GovernmentScheme>('schemes');
-      setSchemes(cached.items);
-      setCachedTime(cached.lastUpdated);
+      try {
+        const cached = await getCachedDataItems<GovernmentScheme>('schemes');
+        setSchemes(cached.items);
+        setCachedTime(cached.lastUpdated);
+        if (!cached.items || cached.items.length === 0) {
+          setFetchError('Unable to load government schemes right now. Please try again.');
+        }
+      } catch {
+        setFetchError('Unable to load government schemes right now. Please try again.');
+      }
     } finally {
       setLoading(false);
     }
@@ -71,21 +90,27 @@ export const GovernmentSchemes: React.FC = () => {
   }, []);
 
   const handleToggleSave = async (scheme: GovernmentScheme) => {
-    const isCurrentlySaved = scheme.is_saved;
+    const isCurrentlySaved = Boolean(scheme.is_saved);
+    const applySavedState = (saved: boolean) => {
+      setSchemes((prev) =>
+        prev.map((s) => (s.id === scheme.id ? { ...s, is_saved: saved } : s))
+      );
+      setRecommended((prev) =>
+        prev.map((s) => (s.id === scheme.id ? { ...s, is_saved: saved } : s))
+      );
+    };
+
     // Optimistic UI update
-    setSchemes((prev) =>
-      prev.map((s) => (s.id === scheme.id ? { ...s, is_saved: !isCurrentlySaved } : s))
-    );
-    setRecommended((prev) =>
-      prev.map((s) => (s.id === scheme.id ? { ...s, is_saved: !isCurrentlySaved } : s))
-    );
+    applySavedState(!isCurrentlySaved);
 
     try {
       if (navigator.onLine) {
         if (isCurrentlySaved) {
           await schemesApi.unsaveScheme(scheme.id);
+          toast.info(`Removed "${scheme.name}" from saved schemes.`);
         } else {
           await schemesApi.saveScheme(scheme.id);
+          toast.success(`Saved "${scheme.name}" for quick access.`);
         }
       } else {
         // Enqueue offline mutation
@@ -93,14 +118,20 @@ export const GovernmentSchemes: React.FC = () => {
           isCurrentlySaved ? 'UNSAVE_SCHEME' : 'SAVE_SCHEME',
           { scheme_id: scheme.id }
         );
+        toast.info('Saved change queued for sync when you reconnect.');
       }
     } catch (err) {
       console.error('Failed to toggle save state:', err);
+      // Revert optimistic update on failure
+      applySavedState(isCurrentlySaved);
+      toast.error('Could not update saved scheme status. Changes were reverted.');
     }
   };
 
   const handleOpenEligibility = async (scheme: GovernmentScheme) => {
     setSelectedScheme(scheme);
+    setEligibilityResult(null);
+    setEligibilityError(null);
     setIsModalOpen(true);
     setModalLoading(true);
 
@@ -125,6 +156,7 @@ export const GovernmentSchemes: React.FC = () => {
       }
     } catch (err) {
       console.error('Eligibility check failed:', err);
+      setEligibilityError('Unable to evaluate eligibility for this scheme right now. Please try again.');
     } finally {
       setModalLoading(false);
     }
@@ -159,29 +191,26 @@ export const GovernmentSchemes: React.FC = () => {
   return (
     <div className="space-y-6 pb-12">
       {/* Top Banner */}
-      <div className="flex flex-wrap items-center justify-between gap-4 bg-gradient-to-r from-emerald-800 to-emerald-950 text-white p-6 rounded-2xl shadow-lg">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-full bg-emerald-700/80 text-[11px] font-bold tracking-wide uppercase">
-              AgriVision V3 Ecosystem
-            </span>
-            <ConnectivityBadge cachedTimestamp={cachedTime} />
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-black">Government Scheme Finder & Eligibility Matcher</h1>
-          <p className="text-xs sm:text-sm text-emerald-100/90 max-w-2xl">
-            Match verified Central & State agricultural subsidies, credit incentives, and insurance tailored to your registered land area, soil, and crop profile.
-          </p>
-        </div>
-
-        <button
-          onClick={fetchSchemes}
-          disabled={loading}
-          className="flex items-center gap-2 px-4 py-2 bg-emerald-700 hover:bg-emerald-600 text-white rounded-xl text-xs font-bold transition shadow-sm"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-          <span>Refresh Schemes</span>
-        </button>
-      </div>
+      <PageHeader
+        variant="farmer"
+        badge="AgriVision V3 Ecosystem"
+        badgeIcon={Landmark}
+        meta={<ConnectivityBadge cachedTimestamp={cachedTime} />}
+        title="Government Scheme Finder & Eligibility Matcher"
+        subtitle="Match verified Central & State agricultural subsidies, credit incentives, and insurance tailored to your registered land area, soil, and crop profile."
+        actions={
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={RefreshCw}
+            onClick={fetchSchemes}
+            disabled={loading}
+            isLoading={loading}
+          >
+            Refresh Schemes
+          </Button>
+        }
+      />
 
       {/* Recommended For You Section */}
       {recommended.length > 0 && !searchQuery && selectedCategory === 'ALL' && (
@@ -209,8 +238,11 @@ export const GovernmentSchemes: React.FC = () => {
                     <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">
                       {rec.category}
                     </span>
-                    <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                      {rec.eligibility_status === 'ELIGIBLE' ? '✓ High Match' : 'Possible Match'}
+                    <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200 inline-flex items-center gap-1">
+                      {rec.eligibility_status === 'ELIGIBLE' && (
+                        <Check className="w-3 h-3 text-emerald-600" aria-hidden="true" />
+                      )}
+                      <span>{rec.eligibility_status === 'ELIGIBLE' ? 'High Match' : 'Possible Match'}</span>
                     </span>
                   </div>
                   <h4 className="font-bold text-sm text-slate-800 line-clamp-2">{rec.name}</h4>
@@ -306,18 +338,35 @@ export const GovernmentSchemes: React.FC = () => {
 
       {/* Schemes Grid */}
       {loading ? (
-        <div className="text-center py-16 space-y-3">
-          <RefreshCw className="w-8 h-8 mx-auto text-emerald-600 animate-spin" />
-          <p className="text-sm font-semibold text-slate-600">Loading verified agricultural schemes...</p>
-        </div>
+        <CardSkeleton count={6} columns="grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5" />
+      ) : fetchError ? (
+        <ErrorAlert
+          variant="card"
+          title="Unable to Load Schemes"
+          message={fetchError}
+          onRetry={fetchSchemes}
+        />
       ) : filteredSchemes.length === 0 ? (
-        <div className="text-center py-16 bg-white border border-slate-200 rounded-2xl p-8 space-y-3">
-          <FileText className="w-12 h-12 mx-auto text-slate-300" />
-          <h3 className="text-base font-bold text-slate-700">No schemes found</h3>
-          <p className="text-xs text-slate-500 max-w-md mx-auto">
-            No government schemes match your active search filters. Try clearing the search query or switching categories.
-          </p>
-        </div>
+        <EmptyState
+          icon={FileText}
+          title="No Matching Schemes Found"
+          description="No government schemes match your active search filters. Clear filters or browse all available schemes."
+          actionLabel={
+            searchQuery || selectedCategory !== 'ALL' || selectedType !== 'ALL' || showSavedOnly
+              ? 'Reset Filters'
+              : 'Refresh Schemes'
+          }
+          onAction={() => {
+            if (searchQuery || selectedCategory !== 'ALL' || selectedType !== 'ALL' || showSavedOnly) {
+              setSearchQuery('');
+              setSelectedCategory('ALL');
+              setSelectedType('ALL');
+              setShowSavedOnly(false);
+            } else {
+              fetchSchemes();
+            }
+          }}
+        />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {filteredSchemes.map((scheme) => (
@@ -414,7 +463,14 @@ export const GovernmentSchemes: React.FC = () => {
           scheme={selectedScheme}
           result={eligibilityResult}
           isOpen={isModalOpen}
-          onClose={() => setIsModalOpen(false)}
+          isLoading={modalLoading}
+          error={eligibilityError}
+          onRetry={() => handleOpenEligibility(selectedScheme)}
+          onClose={() => {
+            setIsModalOpen(false);
+            setEligibilityResult(null);
+            setEligibilityError(null);
+          }}
         />
       )}
     </div>

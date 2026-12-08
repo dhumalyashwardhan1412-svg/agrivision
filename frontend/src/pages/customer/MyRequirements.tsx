@@ -17,11 +17,21 @@ import { requirementsApi } from '../../services/requirementsApi';
 import { offersApi } from '../../services/offersApi';
 import { BuyerRequirement, MatchedFarmerItem } from '../../types';
 import { MatchingFarmersModal } from '../../components/common/MatchingFarmersModal';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { Button } from '../../components/ui/Button';
+import { CardSkeleton } from '../../components/ui/Skeleton';
+import { ErrorAlert } from '../../components/ui/ErrorAlert';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { useToast } from '../../components/ui/Toast';
+import { useConfirm } from '../../components/ui/ConfirmModal';
 
 export const MyRequirements: React.FC = () => {
   const navigate = useNavigate();
+  const toast = useToast();
+  const confirmAction = useConfirm();
   const [requirements, setRequirements] = useState<BuyerRequirement[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
 
   // Matching Modal state
   const [activeReq, setActiveReq] = useState<BuyerRequirement | null>(null);
@@ -31,11 +41,13 @@ export const MyRequirements: React.FC = () => {
 
   const fetchRequirements = async () => {
     setLoading(true);
+    setError(null);
     try {
       const data = await requirementsApi.listRequirements({ my_only: true });
       setRequirements(data);
     } catch (err) {
       console.error('Failed to load buyer requirements:', err);
+      setError('Unable to load your purchase requirements right now. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -60,12 +72,19 @@ export const MyRequirements: React.FC = () => {
   };
 
   const handleCloseRequirement = async (id: number) => {
-    if (!window.confirm('Are you sure you want to close this purchase requirement?')) return;
+    const confirmed = await confirmAction({
+      title: 'Close Requirement',
+      message: 'Are you sure you want to close this purchase requirement?',
+      confirmLabel: 'Close Requirement',
+      variant: 'danger',
+    });
+    if (!confirmed) return;
     try {
       const updated = await requirementsApi.closeRequirement(id);
       setRequirements((prev) => prev.map((r) => (r.id === id ? updated : r)));
+      toast.info('Purchase requirement closed.');
     } catch (err) {
-      alert('Failed to close requirement');
+      toast.error('Failed to close requirement');
     }
   };
 
@@ -83,58 +102,50 @@ export const MyRequirements: React.FC = () => {
         delivery_preference: activeReq.delivery_preference,
         message: `Direct proposal from requirement: ${activeReq.title}`
       });
-      alert(`Offer sent to ${match.farmer_name}!`);
+      toast.success(`Offer sent to ${match.farmer_name}!`);
       setIsMatchModalOpen(false);
       navigate('/customer/offers');
     } catch (err: any) {
-      alert(err.response?.data?.detail || 'Failed to send offer');
+      toast.error(err.response?.data?.detail || 'Failed to send offer');
     }
   };
 
   return (
     <div className="space-y-6 pb-12">
       {/* Top Banner */}
-      <div className="flex flex-wrap items-center justify-between gap-4 bg-gradient-to-r from-emerald-800 to-emerald-950 text-white p-6 rounded-2xl shadow-lg">
-        <div className="space-y-1">
-          <span className="px-2.5 py-0.5 rounded-full bg-emerald-700/80 text-[11px] font-bold tracking-wide uppercase">
-            Buyer Dashboard
-          </span>
-          <h1 className="text-2xl sm:text-3xl font-black">My Sourcing Requirements</h1>
-          <p className="text-xs sm:text-sm text-emerald-100/90 max-w-2xl">
-            Manage your open purchase orders, match verified regional farmer produce listings, and initiate direct negotiations.
-          </p>
-        </div>
-
-        <Link
-          to="/customer/post-requirement"
-          className="flex items-center gap-2 px-5 py-3 bg-emerald-500 hover:bg-emerald-400 text-white rounded-xl text-xs font-bold transition shadow-md shadow-emerald-950/30"
-        >
-          <FilePlus className="w-4 h-4" />
-          <span>Post New Requirement</span>
-        </Link>
-      </div>
+      <PageHeader
+        variant="buyer"
+        badge="Buyer Dashboard"
+        badgeIcon={FilePlus}
+        title="My Sourcing Requirements"
+        subtitle="Manage your open purchase orders, match verified regional farmer produce listings, and initiate direct negotiations."
+        actions={
+          <Link to="/customer/post-requirement">
+            <Button variant="secondary" size="sm" icon={FilePlus}>
+              Post New Requirement
+            </Button>
+          </Link>
+        }
+      />
 
       {/* Requirements List */}
       {loading ? (
-        <div className="text-center py-16 space-y-3">
-          <RefreshCw className="w-8 h-8 mx-auto text-emerald-600 animate-spin" />
-          <p className="text-sm font-semibold text-slate-600">Loading your purchase requirements...</p>
-        </div>
+        <CardSkeleton count={3} columns="grid-cols-1 gap-4" />
+      ) : error ? (
+        <ErrorAlert
+          variant="card"
+          title="Could Not Load Requirements"
+          message={error}
+          onRetry={fetchRequirements}
+        />
       ) : requirements.length === 0 ? (
-        <div className="text-center py-16 bg-white border border-slate-200 rounded-2xl p-8 space-y-4">
-          <Package className="w-12 h-12 mx-auto text-slate-300" />
-          <h3 className="text-base font-bold text-slate-700">No requirements posted yet</h3>
-          <p className="text-xs text-slate-500 max-w-md mx-auto">
-            Post your first commodity purchase requirement to automatically discover matched farmers and receive direct offers.
-          </p>
-          <Link
-            to="/customer/post-requirement"
-            className="inline-flex items-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-sm transition"
-          >
-            <FilePlus className="w-4 h-4" />
-            <span>Post Requirement Now</span>
-          </Link>
-        </div>
+        <EmptyState
+          icon={Package}
+          title="No Purchase Requirements Posted Yet"
+          description="Post your first commodity purchase requirement to discover matched farmers and receive direct offers."
+          actionLabel="Post Requirement Now"
+          actionTo="/customer/post-requirement"
+        />
       ) : (
         <div className="space-y-4">
           {requirements.map((req) => (

@@ -4,6 +4,12 @@ import { motion } from 'framer-motion';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { Input } from '../../components/ui/Input';
+import { StateSelector } from '../../components/common/StateSelector';
+import { PreferredLanguagePicker } from '../../components/common/PreferredLanguagePicker';
+import {
+  getPrimaryLanguageForState,
+  resolveStateRule,
+} from '../../utils/indianLanguages';
 import {
   Sprout,
   UserPlus,
@@ -28,7 +34,7 @@ type PublicRegistrationRole = 'FARMER' | 'CUSTOMER' | 'SHOPKEEPER';
 
 export const Register: React.FC = () => {
   const { register } = useAuth();
-  const { t } = useLanguage();
+  const { t, setLanguage } = useLanguage();
   const navigate = useNavigate();
 
   const [role, setRole] = useState<PublicRegistrationRole>('FARMER');
@@ -41,6 +47,7 @@ export const Register: React.FC = () => {
   const [phone, setPhone] = useState('');
   const [state, setState] = useState('');
   const [district, setDistrict] = useState('');
+  const [preferredLanguage, setPreferredLanguage] = useState('en');
   const [landArea, setLandArea] = useState('');
   const [irrigation, setIrrigation] = useState('');
 
@@ -49,13 +56,28 @@ export const Register: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
+  const handleStateChange = (nextState: string) => {
+    handleFieldChange('state', nextState, setState);
+    const matchedRule = resolveStateRule(nextState);
+    if (matchedRule) {
+      setPreferredLanguage(matchedRule.primaryLanguage);
+    } else if (!nextState.trim()) {
+      setPreferredLanguage('en');
+    }
+  };
+
   const handlePhoneChange = (val: string) => {
     const digitsOnly = val.replace(/\D/g, '').slice(0, 10);
     handleFieldChange('phone', digitsOnly, setPhone);
   };
 
 
-  const validateField = (field: string, value: any, currentRole = role): string | null => {
+  const validateField = (
+    field: string,
+    value: any,
+    currentRole = role,
+    currentPassword = password
+  ): string | null => {
     switch (field) {
       case 'fullName': {
         const v = (value || '').trim();
@@ -87,7 +109,7 @@ export const Register: React.FC = () => {
       }
       case 'confirmPassword': {
         if (!value) return t('validation.confirmPasswordRequired', 'Please confirm your password');
-        if (value !== password) return t('validation.passwordMismatch', 'Passwords do not match');
+        if (value !== currentPassword) return t('validation.passwordMismatch', 'Passwords do not match');
         return null;
       }
       case 'state': {
@@ -146,9 +168,26 @@ export const Register: React.FC = () => {
 
   const handleFieldChange = (field: string, value: string, setter: (val: string) => void) => {
     setter(value);
-    if (touched[field]) {
-      const err = validateField(field, value);
-      setFieldErrors(prev => ({ ...prev, [field]: err || '' }));
+    if (error) setError(null);
+
+    if (field === 'password') {
+      const nextPasswordErr = touched.password ? validateField('password', value, role, value) : undefined;
+      const shouldValidateConfirm = touched.confirmPassword || confirmPassword.length > 0;
+      const nextConfirmErr = shouldValidateConfirm
+        ? validateField('confirmPassword', confirmPassword, role, value)
+        : undefined;
+
+      setFieldErrors((prev) => ({
+        ...prev,
+        ...(touched.password ? { password: nextPasswordErr || '' } : {}),
+        ...(shouldValidateConfirm ? { confirmPassword: nextConfirmErr || '' } : {}),
+      }));
+      return;
+    }
+
+    if (touched[field] || (field === 'confirmPassword' && value.length > 0)) {
+      const err = validateField(field, value, role, password);
+      setFieldErrors((prev) => ({ ...prev, [field]: err || '' }));
     }
   };
 
@@ -208,12 +247,16 @@ export const Register: React.FC = () => {
     setIsLoading(true);
 
     try {
+      const resolvedLang = preferredLanguage || getPrimaryLanguageForState(state.trim());
+      setLanguage(resolvedLang, false);
+
       const res = await register({
         email: email.trim().toLowerCase(),
         password,
         full_name: fullName.trim(),
         phone_number: phone.trim(),
         role,
+        preferred_language: resolvedLang,
         state: state.trim(),
         district: district.trim(),
         total_land_area: role === 'FARMER' ? parseFloat(landArea) : undefined,
@@ -499,8 +542,8 @@ export const Register: React.FC = () => {
             {/* Registration Form with Sectioned Grouping */}
             <form onSubmit={handleSubmit} noValidate className="space-y-5 text-xs sm:text-sm">
               {error && (
-                <div className="p-3.5 bg-red-50 border border-red-200 rounded-2xl text-xs font-semibold text-red-700 flex items-center gap-2">
-                  <div className="w-2 h-2 rounded-full bg-red-600 shrink-0" />
+                <div role="alert" className="p-3.5 bg-red-50 border border-red-200 rounded-2xl text-xs font-semibold text-red-700 flex items-center gap-2">
+                  <div className="w-2 h-2 rounded-full bg-red-600 shrink-0" aria-hidden="true" />
                   <span>{error}</span>
                 </div>
               )}
@@ -569,11 +612,11 @@ export const Register: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setShowPassword(!showPassword)}
-                        className="text-slate-400 hover:text-slate-600 focus:outline-none p-1 transition-colors cursor-pointer"
-                        tabIndex={-1}
+                        className="text-slate-500 hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 p-1 rounded-lg transition-colors cursor-pointer"
+                        aria-pressed={showPassword}
                         aria-label={showPassword ? 'Hide password' : 'Show password'}
                       >
-                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        {showPassword ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
                       </button>
                     }
                     placeholder="••••••••"
@@ -591,11 +634,11 @@ export const Register: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                        className="text-slate-400 hover:text-slate-600 focus:outline-none p-1 transition-colors cursor-pointer"
-                        tabIndex={-1}
+                        className="text-slate-500 hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 p-1 rounded-lg transition-colors cursor-pointer"
+                        aria-pressed={showConfirmPassword}
                         aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
                       >
-                        {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        {showConfirmPassword ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
                       </button>
                     }
                     placeholder="••••••••"
@@ -611,15 +654,13 @@ export const Register: React.FC = () => {
                   <span>{role === 'FARMER' ? 'Farm & Location Details' : 'Location Details'}</span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                  <Input
+                  <StateSelector
                     label={t('auth.state', 'State')}
-                    icon={MapPin}
                     value={state}
-                    onChange={(e) => handleFieldChange('state', e.target.value, setState)}
+                    onChange={handleStateChange}
                     onBlur={() => handleBlur('state', state)}
                     error={touched.state ? fieldErrors.state : undefined}
                     placeholder="e.g. Maharashtra"
-                    maxLength={100}
                     required
                   />
                   <Input
@@ -632,6 +673,16 @@ export const Register: React.FC = () => {
                     placeholder="e.g. Pune"
                     maxLength={100}
                     required
+                  />
+                </div>
+
+                {/* State-Based Preferred Language Selection */}
+                <div className="p-3.5 bg-slate-50/90 border border-slate-200/80 rounded-2xl">
+                  <PreferredLanguagePicker
+                    stateValue={state}
+                    value={preferredLanguage}
+                    onChange={(code) => setPreferredLanguage(code)}
+                    label={t('auth.preferredLanguage', 'Preferred Language')}
                   />
                 </div>
 

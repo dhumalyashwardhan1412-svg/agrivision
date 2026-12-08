@@ -31,7 +31,7 @@ export const VoiceOutputControl: React.FC<VoiceOutputControlProps> = ({
       <button
         type="button"
         onClick={onSpeak}
-        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/80 transition-all active:scale-95 shadow-2xs ${className}`}
+        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/80 transition-all active:scale-95 shadow-sm ${className}`}
         title={t('agriGuide.listen', 'Listen to response')}
       >
         <Volume2 className="w-3.5 h-3.5 text-emerald-700" />

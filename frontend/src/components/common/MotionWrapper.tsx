@@ -1,6 +1,11 @@
 import React, { useEffect, useState, useRef } from 'react';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { shouldAnimate } from '../../utils/animationConfig';
+
+const useMotionEnabled = (): boolean => {
+  const prefersReduced = useReducedMotion();
+  return !prefersReduced && shouldAnimate();
+};
 
 interface MotionPageProps {
   children: React.ReactNode;
@@ -10,7 +15,8 @@ interface MotionPageProps {
 }
 
 export const MotionPage: React.FC<MotionPageProps> = ({ children, className = '', id, style }) => {
-  if (!shouldAnimate()) {
+  const animate = useMotionEnabled();
+  if (!animate) {
     return (
       <div id={id} style={style} className={className}>
         {children}
@@ -22,9 +28,9 @@ export const MotionPage: React.FC<MotionPageProps> = ({ children, className = ''
     <motion.div
       id={id}
       style={style}
-      initial={{ opacity: 0, y: 12 }}
+      initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35, ease: 'easeOut' }}
+      transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
       className={className}
     >
       {children}
@@ -43,11 +49,12 @@ interface MotionGridProps {
 export const MotionGrid: React.FC<MotionGridProps> = ({
   children,
   className = '',
-  staggerDelay = 0.05,
+  staggerDelay = 0.04,
   id,
   style,
 }) => {
-  if (!shouldAnimate()) {
+  const animate = useMotionEnabled();
+  if (!animate) {
     return (
       <div id={id} style={style} className={className}>
         {children}
@@ -91,7 +98,8 @@ export const MotionCard: React.FC<MotionCardProps> = ({
   id,
   style,
 }) => {
-  if (!shouldAnimate()) {
+  const animate = useMotionEnabled();
+  if (!animate) {
     return (
       <div id={id} style={style} className={className}>
         {children}
@@ -104,11 +112,11 @@ export const MotionCard: React.FC<MotionCardProps> = ({
       id={id}
       style={style}
       variants={{
-        hidden: { opacity: 0, y: 14 },
+        hidden: { opacity: 0, y: 10 },
         visible: {
           opacity: 1,
           y: 0,
-          transition: { duration: 0.3, ease: 'easeOut' },
+          transition: { duration: 0.24, ease: [0.22, 1, 0.36, 1] },
         },
       }}
       whileHover={hoverEffect ? { y: -2, transition: { duration: 0.18 } } : undefined}
@@ -127,7 +135,8 @@ interface MotionItemProps {
 }
 
 export const MotionItem: React.FC<MotionItemProps> = ({ children, className = '', id, style }) => {
-  if (!shouldAnimate()) {
+  const animate = useMotionEnabled();
+  if (!animate) {
     return (
       <div id={id} style={style} className={className}>
         {children}
@@ -167,9 +176,10 @@ interface AnimatedCounterProps {
 export const AnimatedCounter: React.FC<AnimatedCounterProps> = ({ value, durationMs = 800 }) => {
   const [displayValue, setDisplayValue] = useState<string | number>(value);
   const animFrameRef = useRef<number | null>(null);
+  const animate = useMotionEnabled();
 
   useEffect(() => {
-    if (!shouldAnimate() || typeof value === 'undefined' || value === null) {
+    if (!animate || typeof value === 'undefined' || value === null) {
       setDisplayValue(value);
       return;
     }
@@ -239,7 +249,7 @@ export const AnimatedCounter: React.FC<AnimatedCounterProps> = ({ value, duratio
         cancelAnimationFrame(animFrameRef.current);
       }
     };
-  }, [value, durationMs]);
+  }, [value, durationMs, animate]);
 
   return <span>{displayValue}</span>;
 };

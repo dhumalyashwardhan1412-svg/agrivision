@@ -1,47 +1,76 @@
 import React, { useState, useEffect } from 'react';
-import { ShoppingBag, Search, Filter, Sparkles, CheckCircle2, MapPin, Truck } from 'lucide-react';
-import { Card } from '../../components/ui/Card';
+import { ShoppingBag, Search, AlertCircle, Sprout } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { Badge } from '../../components/ui/Badge';
 import { Modal } from '../../components/ui/Modal';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { CardSkeleton } from '../../components/ui/Skeleton';
+import { ErrorAlert } from '../../components/ui/ErrorAlert';
+import { EmptyState } from '../../components/ui/EmptyState';
 import { ListingCard } from '../../components/marketplace/ListingCard';
+import { OrderPaymentModal } from '../../components/marketplace/OrderPaymentModal';
 import { marketplaceApi } from '../../services/marketplaceApi';
+import { useAuth } from '../../context/AuthContext';
 import { CropListing } from '../../types';
 import { formatINR } from '../../utils/formatters';
 import { useLanguage } from '../../context/LanguageContext';
 
 export const MarketplaceBrowse: React.FC = () => {
   const { t } = useLanguage();
+  const { user } = useAuth();
   const [listings, setListings] = useState<CropListing[]>([]);
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState<string>('ALL');
   const [organicOnly, setOrganicOnly] = useState<boolean>(false);
+  const [isLoadingListings, setIsLoadingListings] = useState<boolean>(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedListing, setSelectedListing] = useState<CropListing | null>(null);
   const [isBuyModalOpen, setIsBuyModalOpen] = useState(false);
 
+  // Payment screen state
+  const [paymentOrderId, setPaymentOrderId] = useState<number | null>(null);
+  const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
+
   // Order form state
   const [orderQuantity, setOrderQuantity] = useState('25');
-  const [contactName, setContactName] = useState('Pooja Sharma');
-  const [contactPhone, setContactPhone] = useState('+91 98123 45678');
-  const [address, setAddress] = useState('Flat 402, Green Avenue Heights');
-  const [city, setCity] = useState('Chandigarh');
-  const [pincode, setPincode] = useState('160017');
+  const [contactName, setContactName] = useState(user?.full_name || 'Pooja Sharma');
+  const [contactPhone, setContactPhone] = useState(user?.phone_number || '+91 98123 45678');
+  const [address, setAddress] = useState(user?.address || 'Flat 402, Green Avenue Heights');
+  const [city, setCity] = useState(user?.city || user?.district || 'Chandigarh');
+  const [pincode, setPincode] = useState(user?.pincode || '160017');
   const [paymentMethod, setPaymentMethod] = useState('UPI');
   const [isPlacingOrder, setIsPlacingOrder] = useState(false);
+  const [orderError, setOrderError] = useState<string | null>(null);
+  const [clientRequestId, setClientRequestId] = useState<string>('');
 
   const loadListings = async () => {
+    setIsLoadingListings(true);
+    setLoadError(null);
     try {
       const data = await marketplaceApi.getListings();
       setListings(data);
     } catch (err) {
       console.error('Failed to load listings', err);
+      setLoadError('Unable to load marketplace produce listings right now. Please try again.');
+    } finally {
+      setIsLoadingListings(false);
     }
   };
 
   useEffect(() => {
     loadListings();
   }, []);
+
+  useEffect(() => {
+    if (user) {
+      if (user.full_name) setContactName(user.full_name);
+      if (user.phone_number) setContactPhone(user.phone_number);
+      if (user.address) setAddress(user.address);
+      if (user.city || user.district) setCity(user.city || user.district || 'Chandigarh');
+      if (user.pincode) setPincode(user.pincode);
+    }
+  }, [user]);
 
   const filteredListings = listings.filter((l) => {
     const matchesSearch =
@@ -56,22 +85,36 @@ export const MarketplaceBrowse: React.FC = () => {
   const handleOpenBuy = (item: CropListing) => {
     setSelectedListing(item);
     setOrderQuantity(item.min_order_quantity.toString());
+    setOrderError(null);
+    setClientRequestId(`ord_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`);
     setIsBuyModalOpen(true);
   };
 
   const handlePlaceOrder = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedListing) return;
+    if (!selectedListing || isPlacingOrder) return;
+    setOrderError(null);
+
+    const qty = parseFloat(orderQuantity);
+    if (!Number.isFinite(qty) || qty <= 0) {
+      setOrderError('Please enter a valid positive quantity.');
+      return;
+    }
+    if (qty > selectedListing.quantity_available) {
+      setOrderError(`Requested quantity exceeds available stock (${selectedListing.quantity_available} ${selectedListing.unit}).`);
+      return;
+    }
+
     setIsPlacingOrder(true);
     try {
-      const qty = parseFloat(orderQuantity) || selectedListing.min_order_quantity;
-      await marketplaceApi.createOrder({
+      const createdOrder = await marketplaceApi.createOrder({
         delivery_address: address,
         delivery_city: city,
         delivery_pincode: pincode,
         delivery_contact_name: contactName,
         delivery_contact_phone: contactPhone,
         payment_method: paymentMethod,
+        client_request_id: clientRequestId,
         items: [
           {
             listing_id: selectedListing.id,
@@ -80,11 +123,13 @@ export const MarketplaceBrowse: React.FC = () => {
         ],
       });
       setIsBuyModalOpen(false);
-      alert(`🎉 Order Placed Successfully! Your fresh produce order of ${qty} ${selectedListing.unit} has been routed directly to the farmer.`);
+      setPaymentOrderId(createdOrder.id);
+      setIsPaymentModalOpen(true);
       await loadListings();
-    } catch (err) {
+    } catch (err: any) {
       console.error('Order placement failure', err);
-      alert('Failed to place order. Please try again.');
+      const detail = err?.response?.data?.detail;
+      setOrderError(typeof detail === 'string' ? detail : 'Failed to create order. Please sign in as a buyer and try again.');
     } finally {
       setIsPlacingOrder(false);
     }
@@ -99,20 +144,16 @@ export const MarketplaceBrowse: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="bg-gradient-to-r from-emerald-950 via-slate-900 to-agri-950 text-white rounded-3xl p-6 sm:p-8 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <Badge variant="green" size="sm">0% MIDDLEMAN COMMISSION</Badge>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight mt-2">
-            {t('marketplace.title', 'Direct Farm Produce Marketplace')}
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-300 mt-1">
-            {t('marketplace.subtitle', 'Buy grade-A farm-fresh vegetables, grains, pulses, and fruits directly from verified farmers.')}
-          </p>
-        </div>
-      </div>
+      <PageHeader
+        variant="buyer"
+        badge="0% MIDDLEMAN COMMISSION"
+        badgeIcon={ShoppingBag}
+        title={t('marketplace.title', 'Direct Farm Produce Marketplace')}
+        subtitle={t('marketplace.subtitle', 'Buy grade-A farm-fresh vegetables, grains, pulses, and fruits directly from verified farmers.')}
+      />
 
       {/* Filter & Search Bar */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs">
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-white p-4 rounded-2xl border border-slate-200/90 shadow-sm">
         <div className="w-full sm:w-80">
           <Input
             icon={Search}
@@ -135,7 +176,7 @@ export const MarketplaceBrowse: React.FC = () => {
               onClick={() => setCategory(cat.id)}
               className={`px-3 py-1.5 text-xs font-bold rounded-xl transition ${
                 category === cat.id
-                  ? 'bg-emerald-700 text-white shadow-2xs'
+                  ? 'bg-emerald-700 text-white shadow-sm'
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
               }`}
             >
@@ -144,51 +185,95 @@ export const MarketplaceBrowse: React.FC = () => {
           ))}
 
           <button
+            type="button"
             onClick={() => setOrganicOnly(!organicOnly)}
-            className={`px-3 py-1.5 text-xs font-bold rounded-xl transition flex items-center gap-1 ${
+            className={`px-3 py-1.5 text-xs font-bold rounded-xl transition inline-flex items-center gap-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-agri-500 ${
               organicOnly
                 ? 'bg-agri-700 text-white'
                 : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
             }`}
           >
-            🌱 {t('recommendations.organicReady', 'Organic Only')}
+            <Sprout className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>{t('recommendations.organicReady', 'Organic Only')}</span>
           </button>
         </div>
       </div>
 
       {/* Listings Grid */}
+      {isLoadingListings ? (
+        <CardSkeleton count={6} columns="grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6" />
+      ) : loadError ? (
+        <ErrorAlert
+          variant="card"
+          title="Marketplace Unavailable"
+          message={loadError}
+          onRetry={loadListings}
+        />
+      ) : filteredListings.length === 0 ? (
+        <EmptyState
+          icon={ShoppingBag}
+          title={listings.length === 0 ? 'No Produce Listings Live Yet' : 'No Matching Produce Found'}
+          description={
+            listings.length === 0
+              ? 'Check back shortly as farmers publish fresh harvest lots across India.'
+              : 'Try clearing your search or switching category filters.'
+          }
+          actionLabel={search || category !== 'ALL' || organicOnly ? 'Clear Filters' : 'Refresh Listings'}
+          onAction={() => {
+            if (search || category !== 'ALL' || organicOnly) {
+              setSearch('');
+              setCategory('ALL');
+              setOrganicOnly(false);
+            } else {
+              loadListings();
+            }
+          }}
+        />
+      ) : (
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
         {filteredListings.map((item) => (
           <ListingCard key={item.id} listing={item} onBuyNow={handleOpenBuy} />
         ))}
       </div>
+      )}
 
       {/* Buy Order Modal */}
       {selectedListing && (
         <Modal
           isOpen={isBuyModalOpen}
-          onClose={() => setIsBuyModalOpen(false)}
+          onClose={() => !isPlacingOrder && setIsBuyModalOpen(false)}
           title={`Order Fresh ${selectedListing.title}`}
-          description={`Direct harvest fulfillment by verified farmer in ${selectedListing.location_city}.`}
+          description={`Direct harvest fulfillment by ${selectedListing.farmer_name || 'verified farmer'} in ${selectedListing.location_city}.`}
           maxWidth="lg"
         >
           <form onSubmit={handlePlaceOrder} className="space-y-4 text-xs sm:text-sm">
-            <div className="p-4 bg-emerald-50/70 rounded-2xl border border-emerald-200 flex items-center justify-between">
+            <div className="p-3.5 sm:p-4 bg-emerald-50/70 rounded-2xl border border-emerald-200 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <span className="text-[10px] uppercase font-bold text-emerald-800 block">Unit Price</span>
-                <span className="font-extrabold text-lg text-emerald-950">{formatINR(selectedListing.price_per_unit)} / {selectedListing.unit}</span>
+                <span className="font-extrabold text-base sm:text-lg text-emerald-950">{formatINR(selectedListing.price_per_unit)} / {selectedListing.unit}</span>
                 <span className="text-xs text-emerald-800 block">Available: {selectedListing.quantity_available} {selectedListing.unit}</span>
               </div>
-              <div className="text-right">
+              <div className="sm:text-right">
                 <span className="text-[10px] uppercase font-bold text-emerald-800 block">Total Order Payable</span>
-                <span className="font-extrabold text-2xl text-emerald-900">{formatINR(calcTotalAmount())}</span>
+                <span className="font-extrabold text-xl sm:text-2xl text-emerald-900">{formatINR(calcTotalAmount())}</span>
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            {orderError && (
+              <div
+                role="alert"
+                className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-medium text-rose-700 flex items-start gap-2"
+              >
+                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                <span>{orderError}</span>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Input
                 label={`Quantity (${selectedListing.unit})`}
                 type="number"
+                step="any"
                 min={selectedListing.min_order_quantity}
                 max={selectedListing.quantity_available}
                 value={orderQuantity}
@@ -203,7 +288,7 @@ export const MarketplaceBrowse: React.FC = () => {
                   onChange={(e) => setPaymentMethod(e.target.value)}
                   className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-agri-600/30"
                 >
-                  <option value="UPI">UPI / Instant Bank Transfer</option>
+                  <option value="UPI">UPI / Instant QR Payment</option>
                   <option value="CARD">Credit / Debit Card</option>
                   <option value="NETBANKING">Net Banking</option>
                   <option value="COD">Cash on Delivery (Farm Escrow)</option>
@@ -211,7 +296,7 @@ export const MarketplaceBrowse: React.FC = () => {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Input
                 label="Full Name"
                 value={contactName}
@@ -250,6 +335,19 @@ export const MarketplaceBrowse: React.FC = () => {
           </form>
         </Modal>
       )}
+
+      {/* Dedicated Buyer Payment Interface */}
+      <OrderPaymentModal
+        isOpen={isPaymentModalOpen}
+        orderId={paymentOrderId}
+        onClose={() => {
+          setIsPaymentModalOpen(false);
+          loadListings();
+        }}
+        onOrderUpdated={() => {
+          loadListings();
+        }}
+      />
     </div>
   );
 };

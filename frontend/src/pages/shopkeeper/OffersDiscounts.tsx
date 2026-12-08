@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Tag,
@@ -12,19 +12,33 @@ import {
   AlertCircle,
   CheckCircle2,
   RefreshCw,
-  ExternalLink
+  ExternalLink,
+  X
 } from 'lucide-react';
 import { dealerV3Api, CreateDiscountInput, DealerProduct } from '../../services/dealerV3Api';
 import { DealerDiscount, DiscountType } from '../../types';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { Button } from '../../components/ui/Button';
+import { CardSkeleton } from '../../components/ui/Skeleton';
+import { ErrorAlert } from '../../components/ui/ErrorAlert';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { useToast } from '../../components/ui/Toast';
+import { useConfirm } from '../../components/ui/ConfirmModal';
+import { useDialogAccessibility } from '../../hooks/useDialogAccessibility';
 
 export const OffersDiscounts: React.FC = () => {
   const [discounts, setDiscounts] = useState<DealerDiscount[]>([]);
+  const [fetchError, setFetchError] = useState<string | null>(null);
+  const toast = useToast();
+  const confirmAction = useConfirm();
   const [catalogProducts, setCatalogProducts] = useState<DealerProduct[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [successToast, setSuccessToast] = useState<string | null>(null);
 
   // New Discount Form State
   const [showCreateModal, setShowCreateModal] = useState<boolean>(false);
+  const createModalRef = useRef<HTMLDivElement | null>(null);
+  useDialogAccessibility(showCreateModal, () => setShowCreateModal(false), createModalRef);
   const [formData, setFormData] = useState<CreateDiscountInput>({
     product_id: 0,
     title: '',
@@ -43,10 +57,11 @@ export const OffersDiscounts: React.FC = () => {
 
   const fetchData = async () => {
     setLoading(true);
+    setFetchError(null);
     try {
       const [discList, prodList] = await Promise.all([
-        dealerV3Api.getDiscounts().catch(() => []),
-        dealerV3Api.getProducts().catch(() => [])
+        dealerV3Api.getDiscounts(),
+        dealerV3Api.getProducts()
       ]);
       setDiscounts(discList);
       setCatalogProducts(prodList);
@@ -55,6 +70,7 @@ export const OffersDiscounts: React.FC = () => {
       }
     } catch (err) {
       console.error('Failed to load dealer discount data:', err);
+      setFetchError('Unable to load promotional discounts right now. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -70,17 +86,24 @@ export const OffersDiscounts: React.FC = () => {
       const updated = await dealerV3Api.toggleDiscount(id);
       setDiscounts((prev) => prev.map((d) => (d.id === id ? updated : d)));
     } catch (err) {
-      alert('Failed to toggle discount state');
+      toast.error('Failed to toggle discount state');
     }
   };
 
   const handleDelete = async (id: number) => {
-    if (!window.confirm('Delete this promotional discount?')) return;
+    const confirmed = await confirmAction({
+      title: 'Delete Discount',
+      message: 'Delete this promotional discount?',
+      confirmLabel: 'Delete',
+      variant: 'danger',
+    });
+    if (!confirmed) return;
     try {
       await dealerV3Api.deleteDiscount(id);
       setDiscounts((prev) => prev.filter((d) => d.id !== id));
+      toast.success('Promotional discount deleted.');
     } catch (err) {
-      alert('Failed to delete discount');
+      toast.error('Failed to delete discount');
     }
   };
 
@@ -164,26 +187,23 @@ export const OffersDiscounts: React.FC = () => {
 
   return (
     <div className="space-y-6 pb-12">
-      {/* Top Banner */}
-      <div className="flex flex-wrap items-center justify-between gap-4 bg-gradient-to-r from-emerald-800 to-emerald-950 text-white p-6 rounded-2xl shadow-lg">
-        <div className="space-y-1">
-          <span className="px-2.5 py-0.5 rounded-full bg-emerald-700/80 text-[11px] font-bold tracking-wide uppercase">
-            Dealer Growth Suite
-          </span>
-          <h1 className="text-2xl sm:text-3xl font-black">Promotional Offers & Discounts</h1>
-          <p className="text-xs sm:text-sm text-emerald-100/90 max-w-2xl">
-            Create seasonal discounts for seeds, fertilizers, and equipment. Products on sale display verified badges on the farmer marketplace with transparent pricing rules.
-          </p>
-        </div>
-
-        <button
-          onClick={openCreateModal}
-          className="flex items-center gap-2 px-5 py-3 bg-emerald-500 hover:bg-emerald-400 text-white rounded-xl text-xs font-bold transition shadow-md shadow-emerald-950/30"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Create New Offer</span>
-        </button>
-      </div>
+      <PageHeader
+        variant="dealer"
+        badge="DEALER GROWTH SUITE"
+        badgeIcon={Tag}
+        title="Promotional Offers & Discounts"
+        subtitle="Create seasonal discounts for seeds, fertilizers, and equipment. Products on sale display verified badges on the farmer marketplace with transparent pricing rules."
+        actions={
+          <Button
+            onClick={openCreateModal}
+            variant="primary"
+            size="sm"
+            icon={Plus}
+          >
+            Create New Offer
+          </Button>
+        }
+      />
 
       {/* Success Toast */}
       {successToast && (
@@ -193,35 +213,34 @@ export const OffersDiscounts: React.FC = () => {
             <span>{successToast}</span>
           </div>
           <button
+            type="button"
             onClick={() => setSuccessToast(null)}
-            className="text-emerald-700 hover:text-emerald-900 font-black px-1.5 py-0.5 rounded"
+            aria-label="Dismiss notification"
+            className="text-emerald-700 hover:text-emerald-900 p-1 rounded-lg hover:bg-emerald-100/80 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
           >
-            ✕
+            <X className="w-4 h-4" />
           </button>
         </div>
       )}
 
       {/* Discounts List */}
       {loading ? (
-        <div className="text-center py-16 space-y-3">
-          <RefreshCw className="w-8 h-8 mx-auto text-emerald-600 animate-spin" />
-          <p className="text-sm font-semibold text-slate-600">Loading store promotions...</p>
-        </div>
+        <CardSkeleton count={3} columns="grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5" />
+      ) : fetchError ? (
+        <ErrorAlert
+          variant="card"
+          title="Could Not Load Discounts"
+          message={fetchError}
+          onRetry={fetchData}
+        />
       ) : discounts.length === 0 ? (
-        <div className="text-center py-16 bg-white border border-slate-200 rounded-2xl p-8 space-y-4">
-          <Tag className="w-12 h-12 mx-auto text-slate-300" />
-          <h3 className="text-base font-bold text-slate-700">No promotional offers active</h3>
-          <p className="text-xs text-slate-500 max-w-md mx-auto">
-            Create seasonal offers for high-demand agricultural inputs to attract local farmers during sowing season.
-          </p>
-          <button
-            onClick={openCreateModal}
-            className="inline-flex items-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-sm transition"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Create Promotional Discount</span>
-          </button>
-        </div>
+        <EmptyState
+          icon={Tag}
+          title="No Promotional Offers Active"
+          description="Create seasonal offers for high-demand agricultural inputs to attract local farmers during sowing season."
+          actionLabel="Create Promotional Discount"
+          onAction={openCreateModal}
+        />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {discounts.map((disc) => (
@@ -312,14 +331,38 @@ export const OffersDiscounts: React.FC = () => {
 
       {/* Create Modal */}
       {showCreateModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-2xl border border-slate-100 max-h-[90vh] overflow-y-auto">
-            <h3 className="font-bold text-lg text-slate-800">
-              Create Promotional Offer
-            </h3>
-            <p className="text-xs text-slate-500">
-              Configure discounted prices for products in your store catalog.
-            </p>
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-sm"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowCreateModal(false);
+          }}
+        >
+          <div
+            ref={createModalRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Create Promotional Offer"
+            tabIndex={-1}
+            className="bg-white rounded-2xl max-w-lg w-full p-4 sm:p-6 space-y-4 shadow-2xl border border-slate-100 max-h-[90vh] overflow-y-auto focus:outline-none"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h3 className="font-bold text-lg text-slate-800">
+                  Create Promotional Offer
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Configure discounted prices for products in your store catalog.
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close offer modal"
+                onClick={() => setShowCreateModal(false)}
+                className="min-w-[40px] min-h-[40px] p-2 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition shrink-0"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
 
             {errorMsg && (
               <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl text-xs font-semibold flex items-center gap-2">

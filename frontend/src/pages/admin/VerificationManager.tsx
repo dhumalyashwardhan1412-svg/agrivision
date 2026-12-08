@@ -17,7 +17,13 @@ import { useAuth } from '../../context/AuthContext';
 import { Card, CardHeader, CardTitle, CardDescription } from '../../components/ui/Card';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
+import { PageHeader } from '../../components/ui/PageHeader';
 import { Modal } from '../../components/ui/Modal';
+import { TableSkeleton } from '../../components/ui/Skeleton';
+import { ErrorAlert } from '../../components/ui/ErrorAlert';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { DataTable } from '../../components/ui/DataTable';
+import { useToast } from '../../components/ui/Toast';
 import { adminV3Api } from '../../services/adminV3Api';
 import {
   AdminUserItem,
@@ -54,6 +60,7 @@ export const VerificationManager: React.FC = () => {
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const [actionLoading, setActionLoading] = useState(false);
+  const toast = useToast();
 
   const fetchUsers = async () => {
     try {
@@ -84,9 +91,10 @@ export const VerificationManager: React.FC = () => {
       await adminV3Api.verifyUser(selectedUser.id, verifyNotes);
       setVerifyModalOpen(false);
       setVerifyNotes('');
+      toast.success('User verified successfully.');
       await fetchUsers();
     } catch (err: any) {
-      alert(err.response?.data?.detail || 'Failed to verify user.');
+      toast.error(err.response?.data?.detail || 'Failed to verify user.');
     } finally {
       setActionLoading(false);
     }
@@ -95,7 +103,7 @@ export const VerificationManager: React.FC = () => {
   const handleReject = async () => {
     if (!selectedUser) return;
     if (!rejectReason.trim()) {
-      alert('Please enter a rejection reason.');
+      toast.warning('Please enter a rejection reason.');
       return;
     }
     try {
@@ -103,9 +111,10 @@ export const VerificationManager: React.FC = () => {
       await adminV3Api.rejectVerification(selectedUser.id, rejectReason);
       setRejectModalOpen(false);
       setRejectReason('');
+      toast.info('User verification rejected.');
       await fetchUsers();
     } catch (err: any) {
-      alert(err.response?.data?.detail || 'Failed to reject verification.');
+      toast.error(err.response?.data?.detail || 'Failed to reject verification.');
     } finally {
       setActionLoading(false);
     }
@@ -114,7 +123,7 @@ export const VerificationManager: React.FC = () => {
   const handleSuspend = async () => {
     if (!selectedUser) return;
     if (!suspendReason.trim()) {
-      alert('Please enter a reason for suspension.');
+      toast.warning('Please enter a reason for suspension.');
       return;
     }
     try {
@@ -122,9 +131,10 @@ export const VerificationManager: React.FC = () => {
       await adminV3Api.suspendUser(selectedUser.id, suspendReason, suspendDays);
       setSuspendModalOpen(false);
       setSuspendReason('');
+      toast.warning('User account suspended.');
       await fetchUsers();
     } catch (err: any) {
-      alert(err.response?.data?.detail || 'Failed to suspend user.');
+      toast.error(err.response?.data?.detail || 'Failed to suspend user.');
     } finally {
       setActionLoading(false);
     }
@@ -134,9 +144,10 @@ export const VerificationManager: React.FC = () => {
     try {
       setActionLoading(true);
       await adminV3Api.activateUser(userId);
+      toast.success('User account activated.');
       await fetchUsers();
     } catch (err: any) {
-      alert(err.response?.data?.detail || 'Failed to activate user.');
+      toast.error(err.response?.data?.detail || 'Failed to activate user.');
     } finally {
       setActionLoading(false);
     }
@@ -200,30 +211,25 @@ export const VerificationManager: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-              User Verification & Moderation
-            </h1>
-            <Badge variant="purple" size="sm">Admin V3 Governance</Badge>
-          </div>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Review applicant identities, manage role verification badges, and govern network accounts.
-          </p>
-        </div>
-
-        <Button
-          onClick={fetchUsers}
-          disabled={loading}
-          variant="outline"
-          className="self-start sm:self-auto gap-2"
-        >
-          <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-          <span>Refresh Directory</span>
-        </Button>
-      </div>
+      <PageHeader
+        variant="admin"
+        badge="ADMIN V3 GOVERNANCE"
+        badgeIcon={ShieldCheck}
+        title="User Verification & Moderation"
+        subtitle="Review applicant identities, manage role verification badges, and govern network accounts."
+        actions={
+          <Button
+            onClick={fetchUsers}
+            disabled={loading}
+            variant="secondary"
+            size="sm"
+            className="gap-2 bg-white/10 text-white border-white/20 hover:bg-white/20"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            <span>Refresh Directory</span>
+          </Button>
+        }
+      />
 
       {successNotice && (
         <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl text-emerald-800 text-xs font-semibold flex items-center justify-between gap-3">
@@ -242,9 +248,12 @@ export const VerificationManager: React.FC = () => {
       )}
 
       {error && (
-        <div className="p-4 bg-rose-50 border border-rose-200 rounded-2xl text-rose-800 text-xs font-semibold">
-          {error}
-        </div>
+        <ErrorAlert
+          variant="card"
+          title="Could Not Load Users"
+          message={error}
+          onRetry={fetchUsers}
+        />
       )}
 
       {/* Filter Bar */}
@@ -303,127 +312,219 @@ export const VerificationManager: React.FC = () => {
         </CardHeader>
 
         {loading ? (
-          <div className="py-12 text-center text-slate-400 text-xs">
-            <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-slate-400" />
-            Loading registered accounts...
-          </div>
+          <TableSkeleton rows={5} cols={6} />
         ) : users.length === 0 ? (
-          <div className="py-12 text-center text-slate-400 text-xs">
-            No accounts found matching the filter criteria.
-          </div>
+          <EmptyState
+            icon={Users}
+            title="No Matching Accounts Found"
+            description="No accounts match the selected role, verification filter, or search query."
+            actionLabel={selectedRole !== 'ALL' || selectedVerification !== 'ALL' || searchQuery ? 'Reset Filters' : 'Refresh Directory'}
+            onAction={() => {
+              if (selectedRole !== 'ALL' || selectedVerification !== 'ALL' || searchQuery) {
+                setSelectedRole('ALL');
+                setSelectedVerification('ALL');
+                setSearchQuery('');
+              } else {
+                fetchUsers();
+              }
+            }}
+            className="border-0 shadow-none p-6"
+          />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left">
-              <thead className="bg-slate-50 text-slate-500 font-bold border-b border-slate-100 uppercase text-[10px]">
-                <tr>
-                  <th className="py-3 px-4">User</th>
-                  <th className="py-3 px-4">Role</th>
-                  <th className="py-3 px-4">Location</th>
-                  <th className="py-3 px-4">Verification</th>
-                  <th className="py-3 px-4">Account Status</th>
-                  <th className="py-3 px-4 text-right">Moderation Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
-                {users.map((u) => (
-                  <tr key={u.id} className="hover:bg-slate-50/70 transition">
-                    <td className="py-3.5 px-4">
-                      <div>
-                        <div className="font-bold text-slate-900 text-sm">{u.full_name}</div>
-                        <div className="text-[11px] text-slate-400 font-mono">{u.email}</div>
+          <DataTable
+            data={users}
+            keyExtractor={(u) => u.id}
+            columns={[
+              {
+                key: 'user',
+                header: 'User',
+                render: (u) => (
+                  <div>
+                    <div className="font-bold text-slate-900 text-sm">{u.full_name}</div>
+                    <div className="text-[11px] text-slate-400 font-mono">{u.email}</div>
+                  </div>
+                ),
+              },
+              { key: 'role', header: 'Role', render: (u) => getRoleBadge(u.role) },
+              {
+                key: 'location',
+                header: 'Location',
+                render: (u) => <span className="text-slate-600">{u.district ? `${u.district}, ${u.state}` : u.state || 'India'}</span>,
+              },
+              {
+                key: 'verification',
+                header: 'Verification',
+                render: (u) => (
+                  <div>
+                    {getVerificationBadge(u.verification_status)}
+                    {u.verified_at && (
+                      <div className="text-[10px] text-slate-400 mt-0.5">
+                        {new Date(u.verified_at).toLocaleDateString()}
                       </div>
-                    </td>
-                    <td className="py-3.5 px-4">
-                      {getRoleBadge(u.role)}
-                    </td>
-                    <td className="py-3.5 px-4 text-slate-600">
-                      {u.district ? `${u.district}, ${u.state}` : u.state || 'India'}
-                    </td>
-                    <td className="py-3.5 px-4">
-                      {getVerificationBadge(u.verification_status)}
-                      {u.verified_at && (
-                        <div className="text-[10px] text-slate-400 mt-0.5">
-                          {new Date(u.verified_at).toLocaleDateString()}
-                        </div>
-                      )}
-                    </td>
-                    <td className="py-3.5 px-4">
-                      <span className={`text-[11px] font-bold ${u.status === 'ACTIVE' ? 'text-emerald-700' : 'text-rose-600'}`}>
-                        {u.status}
-                      </span>
-                    </td>
-                    <td className="py-3.5 px-4 text-right">
-                      <div className="flex items-center justify-end gap-1.5">
-                        {u.verification_status !== 'VERIFIED' && (
-                          <Button
-                            size="sm"
-                            onClick={() => {
-                              setSelectedUser(u);
-                              setVerifyModalOpen(true);
-                            }}
-                            className="h-7 px-2 text-[11px] bg-emerald-700 hover:bg-emerald-800 text-white gap-1"
-                          >
-                            <CheckCircle className="w-3 h-3" />
-                            <span>Verify</span>
-                          </Button>
-                        )}
-
-                        {u.verification_status === 'PENDING' && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => {
-                              setSelectedUser(u);
-                              setRejectModalOpen(true);
-                            }}
-                            className="h-7 px-2 text-[11px] text-rose-600 border-rose-200 hover:bg-rose-50 gap-1"
-                          >
-                            <XCircle className="w-3 h-3" />
-                            <span>Reject</span>
-                          </Button>
-                        )}
-
-                        {u.status === 'ACTIVE' ? (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => {
-                              setSelectedUser(u);
-                              setSuspendModalOpen(true);
-                            }}
-                            className="h-7 px-2 text-[11px] text-amber-600 border-amber-200 hover:bg-amber-50"
-                          >
-                            Suspend
-                          </Button>
-                        ) : (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => handleActivate(u.id)}
-                            className="h-7 px-2 text-[11px] text-emerald-700 border-emerald-200 hover:bg-emerald-50"
-                          >
-                            Reactivate
-                          </Button>
-                        )}
-
-                        {u.role !== 'ADMIN' && u.id !== currentUser?.id && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => openDeleteModal(u)}
-                            className="h-7 px-2 text-[11px] text-rose-700 border-rose-300 bg-rose-50/70 hover:bg-rose-600 hover:text-white hover:border-rose-600 gap-1 transition-colors"
-                          >
-                            <Trash2 className="w-3 h-3" />
-                            <span>Delete</span>
-                          </Button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                    )}
+                  </div>
+                ),
+              },
+              {
+                key: 'status',
+                header: 'Account Status',
+                render: (u) => (
+                  <span className={`text-[11px] font-bold ${u.status === 'ACTIVE' ? 'text-emerald-700' : 'text-rose-600'}`}>
+                    {u.status}
+                  </span>
+                ),
+              },
+              {
+                key: 'actions',
+                header: 'Moderation Actions',
+                align: 'right',
+                render: (u) => (
+                  <div className="flex items-center justify-end gap-1.5">
+                    {u.verification_status !== 'VERIFIED' && (
+                      <Button
+                        size="sm"
+                        onClick={() => {
+                          setSelectedUser(u);
+                          setVerifyModalOpen(true);
+                        }}
+                        className="px-2.5 text-[11px] bg-emerald-700 hover:bg-emerald-800 text-white gap-1"
+                      >
+                        <CheckCircle className="w-3 h-3" />
+                        <span>Verify</span>
+                      </Button>
+                    )}
+                    {u.verification_status === 'PENDING' && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setSelectedUser(u);
+                          setRejectModalOpen(true);
+                        }}
+                        className="px-2.5 text-[11px] text-rose-600 border-rose-200 hover:bg-rose-50 gap-1"
+                      >
+                        <XCircle className="w-3 h-3" />
+                        <span>Reject</span>
+                      </Button>
+                    )}
+                    {u.status === 'ACTIVE' ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setSelectedUser(u);
+                          setSuspendModalOpen(true);
+                        }}
+                        className="px-2.5 text-[11px] text-amber-600 border-amber-200 hover:bg-amber-50"
+                      >
+                        Suspend
+                      </Button>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleActivate(u.id)}
+                        className="px-2.5 text-[11px] text-emerald-700 border-emerald-200 hover:bg-emerald-50"
+                      >
+                        Reactivate
+                      </Button>
+                    )}
+                    {u.role !== 'ADMIN' && u.id !== currentUser?.id && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => openDeleteModal(u)}
+                        className="px-2.5 text-[11px] text-rose-700 border-rose-300 bg-rose-50/70 hover:bg-rose-600 hover:text-white hover:border-rose-600 gap-1 transition-colors"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                        <span>Delete</span>
+                      </Button>
+                    )}
+                  </div>
+                ),
+              },
+            ]}
+            renderMobileCard={(u) => (
+              <div className="space-y-3 text-xs">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="font-bold text-slate-900 text-sm truncate">{u.full_name}</div>
+                    <div className="text-[11px] text-slate-500 font-mono break-all">{u.email}</div>
+                    <div className="text-slate-500 mt-0.5">{u.district ? `${u.district}, ${u.state}` : u.state || 'India'}</div>
+                  </div>
+                  {getRoleBadge(u.role)}
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                  {getVerificationBadge(u.verification_status)}
+                  <span className={`text-[11px] font-bold ${u.status === 'ACTIVE' ? 'text-emerald-700' : 'text-rose-600'}`}>
+                    {u.status}
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {u.verification_status !== 'VERIFIED' && (
+                    <Button
+                      size="sm"
+                      onClick={() => {
+                        setSelectedUser(u);
+                        setVerifyModalOpen(true);
+                      }}
+                      className="bg-emerald-700 hover:bg-emerald-800 text-white gap-1"
+                    >
+                      <CheckCircle className="w-3.5 h-3.5" />
+                      <span>Verify</span>
+                    </Button>
+                  )}
+                  {u.verification_status === 'PENDING' && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setSelectedUser(u);
+                        setRejectModalOpen(true);
+                      }}
+                      className="text-rose-600 border-rose-200 hover:bg-rose-50 gap-1"
+                    >
+                      <XCircle className="w-3.5 h-3.5" />
+                      <span>Reject</span>
+                    </Button>
+                  )}
+                  {u.status === 'ACTIVE' ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setSelectedUser(u);
+                        setSuspendModalOpen(true);
+                      }}
+                      className="text-amber-600 border-amber-200 hover:bg-amber-50"
+                    >
+                      Suspend
+                    </Button>
+                  ) : (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleActivate(u.id)}
+                      className="text-emerald-700 border-emerald-200 hover:bg-emerald-50"
+                    >
+                      Reactivate
+                    </Button>
+                  )}
+                  {u.role !== 'ADMIN' && u.id !== currentUser?.id && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => openDeleteModal(u)}
+                      className="text-rose-700 border-rose-300 bg-rose-50/70 hover:bg-rose-600 hover:text-white gap-1"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Delete</span>
+                    </Button>
+                  )}
+                </div>
+              </div>
+            )}
+          />
         )}
       </Card>
 

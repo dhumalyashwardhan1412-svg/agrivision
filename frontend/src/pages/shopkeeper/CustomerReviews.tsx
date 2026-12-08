@@ -12,6 +12,10 @@ import {
 import { Card, CardHeader, CardTitle, CardDescription } from '../../components/ui/Card';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { CardSkeleton } from '../../components/ui/Skeleton';
+import { ErrorAlert } from '../../components/ui/ErrorAlert';
+import { EmptyState } from '../../components/ui/EmptyState';
 import { StarRating } from '../../components/common/StarRating';
 import { reviewsApi } from '../../services/reviewsApi';
 import { useAuth } from '../../context/AuthContext';
@@ -66,35 +70,33 @@ export const CustomerReviews: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-              Verified Customer Reviews & Ratings
-            </h1>
-            <Badge variant="blue" size="sm">Verified Orders Only</Badge>
-          </div>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Real buyer feedback tied directly to completed fertilizer, seed, and equipment purchases. Non-erasable by dealers to ensure trust.
-          </p>
-        </div>
-
-        <Button
-          onClick={fetchReviews}
-          disabled={loading}
-          variant="outline"
-          className="self-start sm:self-auto gap-2"
-        >
-          <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-          <span>Refresh Feedback</span>
-        </Button>
-      </div>
+      <PageHeader
+        variant="dealer"
+        badge="VERIFIED ORDERS ONLY"
+        badgeIcon={ShieldCheck}
+        title="Verified Customer Reviews & Ratings"
+        subtitle="Real buyer feedback tied directly to completed fertilizer, seed, and equipment purchases. Non-erasable by dealers to ensure trust."
+        actions={
+          <Button
+            onClick={fetchReviews}
+            disabled={loading}
+            variant="secondary"
+            size="sm"
+            className="gap-2 bg-white/10 text-white border-white/20 hover:bg-white/20"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            <span>Refresh Feedback</span>
+          </Button>
+        }
+      />
 
       {error && (
-        <div className="p-4 bg-rose-50 border border-rose-200 rounded-2xl text-rose-800 text-xs font-semibold">
-          {error}
-        </div>
+        <ErrorAlert
+          variant="card"
+          title="Could Not Load Reviews"
+          message={error}
+          onRetry={fetchReviews}
+        />
       )}
 
       {/* Overview Cards */}
@@ -209,15 +211,15 @@ export const CustomerReviews: React.FC = () => {
       {/* Reviews List */}
       <div className="space-y-4">
         {loading ? (
-          <div className="py-12 text-center text-slate-400 text-xs">
-            <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-slate-400" />
-            Loading customer feedback...
-          </div>
+          <CardSkeleton count={3} columns="grid-cols-1 gap-4" />
         ) : filteredReviews.length === 0 ? (
-          <Card className="p-12 text-center text-slate-400 text-xs">
-            <MessageSquare className="w-8 h-8 mx-auto mb-2 text-slate-300" />
-            No customer reviews found matching this filter.
-          </Card>
+          <EmptyState
+            icon={MessageSquare}
+            title="No Customer Reviews Found"
+            description="Customer feedback tied to verified orders will appear here."
+            actionLabel={starFilter !== 'ALL' ? 'Show All Ratings' : 'Refresh Feedback'}
+            onAction={() => (starFilter !== 'ALL' ? setStarFilter('ALL') : fetchReviews())}
+          />
         ) : (
           filteredReviews.map((rev) => (
             <Card key={rev.id} className="p-5 hover:border-slate-300 transition">

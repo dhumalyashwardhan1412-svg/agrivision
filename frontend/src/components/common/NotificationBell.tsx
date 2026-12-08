@@ -18,7 +18,11 @@ import { NotificationItem, NotificationPriority } from '../../types';
 import { useAuth } from '../../context/AuthContext';
 import { cacheDataItems } from '../../utils/offlineStorage';
 
-export const NotificationBell: React.FC = () => {
+interface NotificationBellProps {
+  variant?: 'light' | 'dark';
+}
+
+export const NotificationBell: React.FC<NotificationBellProps> = ({ variant = 'light' }) => {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [unreadCount, setUnreadCount] = useState<number>(0);
@@ -58,10 +62,14 @@ export const NotificationBell: React.FC = () => {
     }
   };
 
-  // Initial fetch and 30s poll
+  // Initial fetch and 30s poll (skipped while tab is hidden)
   useEffect(() => {
     fetchUnreadCount();
-    const interval = setInterval(fetchUnreadCount, 30000);
+    const interval = setInterval(() => {
+      if (typeof document === 'undefined' || !document.hidden) {
+        fetchUnreadCount();
+      }
+    }, 30000);
     return () => clearInterval(interval);
   }, [user]);
 
@@ -73,17 +81,26 @@ export const NotificationBell: React.FC = () => {
     }
   }, [isOpen]);
 
-  // Click outside to close
+  // Click outside or Escape key to close
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
         setIsOpen(false);
       }
     };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsOpen(false);
+      }
+    };
     if (isOpen) {
       document.addEventListener('mousedown', handleClickOutside);
+      document.addEventListener('keydown', handleKeyDown);
     }
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
   }, [isOpen]);
 
   const handleMarkAllAsRead = async (e: React.MouseEvent) => {
@@ -113,7 +130,7 @@ export const NotificationBell: React.FC = () => {
     const targetUrl = notif.action_url || notif.link_url;
     if (targetUrl) {
       if (targetUrl.startsWith('http://') || targetUrl.startsWith('https://')) {
-        window.open(targetUrl, '_blank');
+        window.open(targetUrl, '_blank', 'noopener,noreferrer');
       } else {
         navigate(targetUrl);
       }
@@ -170,18 +187,33 @@ export const NotificationBell: React.FC = () => {
     return '/notifications';
   };
 
+  const isDark = variant === 'dark';
+
   return (
     <div className="relative" ref={dropdownRef}>
       {/* Bell Button */}
       <button
+        type="button"
         onClick={() => setIsOpen((prev) => !prev)}
-        className="relative p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+        className={`relative p-2 rounded-xl transition-colors focus:outline-none focus-visible:ring-2 ${
+          isDark
+            ? 'text-slate-100 hover:text-white hover:bg-white/10 focus-visible:ring-emerald-400/50'
+            : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 focus-visible:ring-emerald-500/40'
+        }`}
         title="Notifications"
-        aria-label="Notifications"
+        aria-label={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : 'Notifications'}
+        aria-expanded={isOpen}
+        aria-haspopup="true"
       >
-        <Bell className="w-5 h-5" />
+        <Bell className="w-5 h-5" aria-hidden="true" />
         {unreadCount > 0 && (
-          <span className="absolute top-1 right-1 min-w-[18px] h-[18px] px-1 bg-emerald-600 text-white text-[10px] font-extrabold rounded-full flex items-center justify-center ring-2 ring-white animate-pulse">
+          <span
+            className={`absolute top-1 right-1 min-w-[18px] h-[18px] px-1 text-[10px] font-extrabold rounded-full flex items-center justify-center ring-2 animate-pulse motion-reduce:animate-none ${
+              isDark
+                ? 'bg-emerald-500 text-slate-950 ring-[#07130F]'
+                : 'bg-emerald-600 text-white ring-white'
+            }`}
+          >
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>
         )}
@@ -189,7 +221,7 @@ export const NotificationBell: React.FC = () => {
 
       {/* Popover Dropdown */}
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl shadow-2xl border border-slate-100 z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-150">
+        <div className="absolute right-0 mt-2 w-[min(calc(100vw-1.5rem),24rem)] bg-white text-slate-900 rounded-2xl shadow-2xl border border-slate-100 z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-150">
           {/* Header */}
           <div className="px-4 py-3 bg-gradient-to-r from-slate-900 via-slate-800 to-emerald-950 text-white flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -229,16 +261,17 @@ export const NotificationBell: React.FC = () => {
               </div>
             ) : (
               notifications.map((n) => (
-                <div
+                <button
+                  type="button"
                   key={n.id}
                   onClick={() => handleNotificationClick(n)}
-                  className={`p-3.5 flex gap-3 items-start cursor-pointer transition-colors ${
+                  className={`w-full text-left p-3.5 flex gap-3 items-start cursor-pointer transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600 ${
                     n.is_read ? 'bg-white hover:bg-slate-50' : 'bg-emerald-50/40 hover:bg-emerald-50/70'
                   }`}
                 >
                   {/* Icon Box */}
                   <div className={`p-2 rounded-xl flex-shrink-0 mt-0.5 ${
-                    n.is_read ? 'bg-slate-100 text-slate-600' : 'bg-white shadow-xs border border-emerald-100'
+                    n.is_read ? 'bg-slate-100 text-slate-600' : 'bg-white shadow-sm border border-emerald-100'
                   }`}>
                     {getNotificationIcon(n.notification_type, n.category)}
                   </div>
@@ -268,12 +301,12 @@ export const NotificationBell: React.FC = () => {
                       </span>
                       {(n.action_url || n.link_url) && (
                         <span className="text-emerald-600 font-semibold flex items-center gap-0.5">
-                          View <ExternalLink className="w-2.5 h-2.5" />
+                          View <ExternalLink className="w-2.5 h-2.5" aria-hidden="true" />
                         </span>
                       )}
                     </div>
                   </div>
-                </div>
+                </button>
               ))
             )}
           </div>

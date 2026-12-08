@@ -26,6 +26,7 @@ export interface RegisterPayload {
   phone_number?: string;
   phone_verification_token?: string;
   role: UserRole;
+  preferred_language?: string;
   state?: string;
   district?: string;
   address?: string;

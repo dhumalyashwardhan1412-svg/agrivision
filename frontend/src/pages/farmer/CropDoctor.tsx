@@ -3,8 +3,13 @@ import { Stethoscope, Camera, ShieldCheck, Sparkles, RefreshCw, AlertCircle, Inf
 import { Card, CardHeader, CardTitle, CardDescription } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { SkeletonText } from '../../components/ui/Skeleton';
+import { ErrorAlert } from '../../components/ui/ErrorAlert';
+import { EmptyState } from '../../components/ui/EmptyState';
 import { CameraDropzone } from '../../components/camera/CameraDropzone';
 import { DiagnosisResultCard } from '../../components/ai/DiagnosisResultCard';
+import { useToast } from '../../components/ui/Toast';
 import { aiApi } from '../../services/aiApi';
 import { CropDiagnosis } from '../../types';
 
@@ -12,15 +17,20 @@ export const CropDoctor: React.FC = () => {
   const [cropHint, setCropHint] = useState<string>('Tomato');
   const [diagnosis, setDiagnosis] = useState<CropDiagnosis | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [diagnosisError, setDiagnosisError] = useState<string | null>(null);
+  const toast = useToast();
 
   const handleImageAnalysis = async (file: File) => {
     setIsLoading(true);
+    setDiagnosisError(null);
     try {
       const result = await aiApi.analyzeCropLeaf(file, cropHint);
       setDiagnosis(result);
     } catch (err) {
       console.error('Diagnosis failure', err);
-      alert('Failed to analyze image. Please try again.');
+      const msg = 'Failed to analyze leaf photo. Please try a clearer image.';
+      setDiagnosisError(msg);
+      toast.error(msg);
     } finally {
       setIsLoading(false);
     }
@@ -29,33 +39,31 @@ export const CropDoctor: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="bg-gradient-to-r from-purple-950 via-slate-900 to-agri-950 text-white rounded-3xl p-6 sm:p-8 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <Badge variant="purple" size="sm">AI COMPUTER VISION DIAGNOSTIC CLINIC</Badge>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight mt-2">
-            Crop Doctor & Disease Identification
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-300 mt-1">
-            Capture or upload a photo of infected crop leaves to receive immediate pathogen identification, organic bio-treatments, and chemical spray dosages.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <label className="text-xs font-semibold text-slate-300">Crop Focus:</label>
-          <select
-            value={cropHint}
-            onChange={(e) => setCropHint(e.target.value)}
-            className="rounded-xl border border-purple-800 bg-purple-900/80 text-white px-3 py-2 text-xs font-bold"
-          >
-            <option value="Tomato">Tomato</option>
-            <option value="Wheat">Wheat</option>
-            <option value="Rice">Rice / Paddy</option>
-            <option value="Cotton">Cotton</option>
-            <option value="Potato">Potato</option>
-            <option value="Other">Other Field Crop</option>
-          </select>
-        </div>
-      </div>
+      <PageHeader
+        variant="farmer"
+        badge="AI COMPUTER VISION DIAGNOSTIC CLINIC"
+        badgeIcon={Stethoscope}
+        title="Crop Doctor & Disease Identification"
+        subtitle="Capture or upload a photo of infected crop leaves to receive immediate pathogen identification, organic bio-treatments, and chemical spray dosages."
+        actions={
+          <div className="flex items-center gap-2">
+            <label htmlFor="crop-focus-select" className="text-xs font-semibold text-slate-300">Crop Focus:</label>
+            <select
+              id="crop-focus-select"
+              value={cropHint}
+              onChange={(e) => setCropHint(e.target.value)}
+              className="rounded-xl border border-emerald-700/60 bg-slate-800/90 text-white px-3 py-2 text-xs font-bold focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+            >
+              <option value="Tomato">Tomato</option>
+              <option value="Wheat">Wheat</option>
+              <option value="Rice">Rice / Paddy</option>
+              <option value="Cotton">Cotton</option>
+              <option value="Potato">Potato</option>
+              <option value="Other">Other Field Crop</option>
+            </select>
+          </div>
+        }
+      />
 
       {/* Main Grid: Upload vs Result */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -90,23 +98,33 @@ export const CropDoctor: React.FC = () => {
         {/* Diagnostic Output */}
         <div className="lg:col-span-7">
           {isLoading ? (
-            <Card className="p-12 text-center flex flex-col items-center justify-center space-y-3 min-h-[400px]">
-              <RefreshCw className="w-10 h-10 animate-spin text-purple-600" />
-              <h4 className="font-bold text-slate-800">Processing Foliar Pathology...</h4>
-              <p className="text-xs text-slate-500 max-w-xs">
-                Analyzing leaf pigmentation, lesion geometry, and fungal spot patterns against Indian agricultural pathology databases.
-              </p>
+            <Card className="p-6 sm:p-8 space-y-5 min-h-[360px]">
+              <div className="space-y-1">
+                <span className="text-xs font-bold text-purple-700 uppercase tracking-wider">
+                  Analyzing Leaf Specimen...
+                </span>
+                <p className="text-xs text-slate-500">
+                  Inspecting pigmentation, lesions, and foliar pathology against Indian agronomic benchmarks.
+                </p>
+              </div>
+              <SkeletonText lines={6} />
             </Card>
+          ) : diagnosisError ? (
+            <ErrorAlert
+              variant="card"
+              title="Diagnosis Failed"
+              message={diagnosisError}
+              onDismiss={() => setDiagnosisError(null)}
+            />
           ) : diagnosis ? (
             <DiagnosisResultCard diagnosis={diagnosis} />
           ) : (
-            <Card className="p-12 text-center text-slate-400 space-y-3 flex flex-col items-center justify-center min-h-[400px]">
-              <Stethoscope className="w-12 h-12 text-slate-300" />
-              <h4 className="font-bold text-slate-700">Awaiting Crop Snapshot</h4>
-              <p className="text-xs text-slate-500 max-w-sm">
-                Take or upload a photo on the left to initiate the Computer Vision & Gemini Agronomy Diagnostic Engine.
-              </p>
-            </Card>
+            <EmptyState
+              icon={Stethoscope}
+              title="Awaiting Crop Snapshot"
+              description="Take or upload a clear close-up photo on the left to initiate the Vision & Agronomy Diagnostic Engine."
+              className="min-h-[360px]"
+            />
           )}
         </div>
       </div>

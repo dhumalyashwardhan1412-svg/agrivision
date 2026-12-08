@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { X, CheckCircle2, MapPin, Tag, Package, Send, Star } from 'lucide-react';
 import { MatchedFarmerItem, BuyerRequirement } from '../../types';
+import { useDialogAccessibility } from '../../hooks/useDialogAccessibility';
 
 interface MatchingFarmersModalProps {
   requirement: BuyerRequirement;
@@ -17,18 +18,33 @@ export const MatchingFarmersModal: React.FC<MatchingFarmersModalProps> = ({
   onClose,
   onSendOffer
 }) => {
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  useDialogAccessibility(isOpen, onClose, dialogRef);
+
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="bg-white rounded-2xl max-w-3xl w-full max-h-[85vh] overflow-y-auto shadow-2xl border border-slate-100 p-6 space-y-5">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Matching Farmers for ${requirement.title}`}
+        tabIndex={-1}
+        className="bg-white rounded-2xl max-w-3xl w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-100 p-4 sm:p-6 space-y-5 focus:outline-none"
+      >
         {/* Header */}
-        <div className="flex items-start justify-between pb-4 border-b border-slate-100">
-          <div>
+        <div className="flex items-start justify-between gap-3 pb-4 border-b border-slate-100">
+          <div className="min-w-0">
             <span className="text-xs font-semibold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">
               Target Requirement Match
             </span>
-            <h2 className="text-xl font-bold text-slate-800 mt-1">
+            <h2 className="text-lg sm:text-xl font-bold text-slate-800 mt-1 break-words">
               Matching Farmers for: {requirement.title}
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
@@ -36,8 +52,10 @@ export const MatchingFarmersModal: React.FC<MatchingFarmersModalProps> = ({
             </p>
           </div>
           <button
+            type="button"
+            aria-label="Close matching farmers modal"
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition"
+            className="min-w-[40px] min-h-[40px] p-2 inline-flex items-center justify-center text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition shrink-0"
           >
             <X className="w-5 h-5" />
           </button>

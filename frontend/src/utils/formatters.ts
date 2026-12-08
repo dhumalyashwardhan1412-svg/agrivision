@@ -25,3 +25,13 @@ export const formatDate = (dateString: string): string => {
     return dateString;
   }
 };
+
+export const resolveMediaUrl = (url?: string | null): string | undefined => {
+  if (!url) return undefined;
+  const clean = url.trim();
+  if (!clean) return undefined;
+  if (/^(https?:|data:image\/)/i.test(clean)) return clean;
+  const base = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+  if (!base) return clean;
+  return `${base}${clean.startsWith('/') ? '' : '/'}${clean}`;
+};

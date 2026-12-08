@@ -4,6 +4,9 @@ import { AuthProvider } from './context/AuthContext';
 import { LanguageProvider } from './context/LanguageContext';
 import { AppRoutes } from './routes/AppRoutes';
 import { StartupAnimation } from './components/startup/StartupAnimation';
+import { ToastProvider } from './components/ui/Toast';
+import { ConfirmProvider } from './components/ui/ConfirmModal';
+import { ErrorBoundary } from './components/common/ErrorBoundary';
 
 export function App() {
   const [showStartup, setShowStartup] = useState<boolean>(() => {
@@ -30,17 +33,23 @@ export function App() {
 
   return (
     <BrowserRouter>
-      <AuthProvider>
-        <LanguageProvider>
-          {/* Startup Intro Splash Animation */}
-          {showStartup && (
-            <StartupAnimation onComplete={handleStartupComplete} durationMs={3200} />
-          )}
+      <ToastProvider>
+        <ConfirmProvider>
+          <AuthProvider>
+            <LanguageProvider>
+              {/* Startup Intro Splash Animation */}
+              {showStartup && (
+                <StartupAnimation onComplete={handleStartupComplete} durationMs={3200} />
+              )}
 
-          {/* Main AgriVision Platform Application */}
-          <AppRoutes />
-        </LanguageProvider>
-      </AuthProvider>
+              {/* Main AgriVision Platform Application */}
+              <ErrorBoundary fallbackTitle="Something went wrong loading AgriVision">
+                <AppRoutes />
+              </ErrorBoundary>
+            </LanguageProvider>
+          </AuthProvider>
+        </ConfirmProvider>
+      </ToastProvider>
     </BrowserRouter>
   );
 }

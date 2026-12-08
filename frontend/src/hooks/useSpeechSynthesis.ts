@@ -1,4 +1,9 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
+import {
+  getLanguageMetadata,
+  getSpeechLocaleForLanguage,
+  normalizeLanguageCode,
+} from '../utils/indianLanguages';
 
 export interface UseSpeechSynthesisReturn {
   isSpeaking: boolean;
@@ -6,6 +11,7 @@ export interface UseSpeechSynthesisReturn {
   isSupported: boolean;
   currentSpeakingText: string | null;
   errorMessage: string | null;
+  voiceNotice: string | null;
   speak: (text: string, langCode?: string) => void;
   pause: () => void;
   resume: () => void;
@@ -17,6 +23,7 @@ export const useSpeechSynthesis = (): UseSpeechSynthesisReturn => {
   const [isPaused, setIsPaused] = useState<boolean>(false);
   const [currentSpeakingText, setCurrentSpeakingText] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
 
   const isSupported = typeof window !== 'undefined' && 'speechSynthesis' in window;
@@ -49,37 +56,44 @@ export const useSpeechSynthesis = (): UseSpeechSynthesisReturn => {
       .trim();
   };
 
-  const getBestVoice = (lang: string = 'en'): { voice: SpeechSynthesisVoice | null; langCode: string } => {
-    const langLower = lang.toLowerCase();
+  const getBestVoice = (
+    lang: string = 'en'
+  ): { voice: SpeechSynthesisVoice | null; langCode: string; isExactMatch: boolean } => {
+    const normalized = normalizeLanguageCode(lang, 'en');
+    const targetLocale = getSpeechLocaleForLanguage(normalized);
 
-    if (langLower.startsWith('hi')) {
-      const hiVoice = voices.find((v) => v.lang === 'hi-IN' || v.lang.startsWith('hi'));
-      if (hiVoice) return { voice: hiVoice, langCode: 'hi-IN' };
-      return { voice: null, langCode: 'hi-IN' };
+    const exactVoice = voices.find((v) => v.lang.toLowerCase() === targetLocale.toLowerCase());
+    if (exactVoice) return { voice: exactVoice, langCode: targetLocale, isExactMatch: true };
+
+    const prefixVoice = voices.find((v) =>
+      v.lang.toLowerCase().startsWith(normalized.toLowerCase())
+    );
+    if (prefixVoice) return { voice: prefixVoice, langCode: targetLocale, isExactMatch: true };
+
+    // Devanagari-script languages can cleanly fall back to a Hindi Indic voice when native voice is absent
+    const devanagariFallbacks = new Set(['mr', 'ne', 'kok', 'doi', 'brx']);
+    if (devanagariFallbacks.has(normalized)) {
+      const hiFallback = voices.find(
+        (v) => v.lang.toLowerCase() === 'hi-in' || v.lang.toLowerCase().startsWith('hi')
+      );
+      if (hiFallback) return { voice: hiFallback, langCode: targetLocale, isExactMatch: false };
     }
 
-    if (langLower.startsWith('mr')) {
-      const mrVoice = voices.find((v) => v.lang === 'mr-IN' || v.lang.startsWith('mr'));
-      if (mrVoice) return { voice: mrVoice, langCode: 'mr-IN' };
-      // Fallback to Hindi voice for Devanagari script phonetics if Marathi is missing
-      const hiFallback = voices.find((v) => v.lang === 'hi-IN' || v.lang.startsWith('hi'));
-      if (hiFallback) return { voice: hiFallback, langCode: 'mr-IN' };
-      return { voice: null, langCode: 'mr-IN' };
+    if (normalized === 'en') {
+      const anyEnVoice = voices.find((v) => v.lang.toLowerCase().startsWith('en'));
+      if (anyEnVoice) return { voice: anyEnVoice, langCode: targetLocale, isExactMatch: true };
     }
 
-    // Default English
-    const enInVoice = voices.find((v) => v.lang === 'en-IN');
-    if (enInVoice) return { voice: enInVoice, langCode: 'en-IN' };
-    const anyEnVoice = voices.find((v) => v.lang.startsWith('en'));
-    return { voice: anyEnVoice || null, langCode: 'en-IN' };
+    return { voice: null, langCode: targetLocale, isExactMatch: false };
   };
 
   const speak = useCallback(
     (text: string, langCode: string = 'en') => {
       setErrorMessage(null);
+      setVoiceNotice(null);
 
       if (!isSupported) {
-        setErrorMessage('Text-to-speech is not supported in this browser.');
+        setErrorMessage('Text-to-speech is not supported in this browser. You can still read responses normally.');
         return;
       }
 
@@ -89,11 +103,26 @@ export const useSpeechSynthesis = (): UseSpeechSynthesisReturn => {
       const cleanedText = cleanMarkdownForSpeech(text);
       if (!cleanedText) return;
 
+      const meta = getLanguageMetadata(langCode);
+      const { voice, langCode: selectedLang, isExactMatch } = getBestVoice(langCode);
+
+      if (!voice && voices.length > 0) {
+        setVoiceNotice(
+          `Native ${meta.name} (${meta.native}) voice is unavailable in this browser. Audio output was skipped; you can read the response above or switch to Hindi/English for spoken playback.`
+        );
+        return;
+      }
+
+      if (!isExactMatch && voice) {
+        setVoiceNotice(
+          `Native ${meta.name} voice is unavailable on this device; playing using ${voice.lang} fallback voice.`
+        );
+      }
+
       try {
         const utterance = new SpeechSynthesisUtterance(cleanedText);
         currentUtteranceRef.current = utterance;
 
-        const { voice, langCode: selectedLang } = getBestVoice(langCode);
         utterance.lang = selectedLang;
         if (voice) {
           utterance.voice = voice;
@@ -119,6 +148,9 @@ export const useSpeechSynthesis = (): UseSpeechSynthesisReturn => {
           setIsSpeaking(false);
           setIsPaused(false);
           setCurrentSpeakingText(null);
+          setErrorMessage(
+            `Unable to play ${meta.name} voice audio in this browser. Written responses remain available.`
+          );
         };
 
         utterance.onpause = () => {
@@ -156,10 +188,10 @@ export const useSpeechSynthesis = (): UseSpeechSynthesisReturn => {
   const stop = useCallback(() => {
     if (isSupported) {
       window.speechSynthesis.cancel();
-      setIsSpeaking(false);
-      setIsPaused(false);
-      setCurrentSpeakingText(null);
     }
+    setIsSpeaking(false);
+    setIsPaused(false);
+    setCurrentSpeakingText(null);
   }, [isSupported]);
 
   useEffect(() => {
@@ -176,9 +208,10 @@ export const useSpeechSynthesis = (): UseSpeechSynthesisReturn => {
     isSupported,
     currentSpeakingText,
     errorMessage,
+    voiceNotice,
     speak,
     pause,
     resume,
-    stop
+    stop,
   };
 };

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   ResponsiveContainer,
   PieChart,
@@ -7,7 +7,15 @@ import {
   Tooltip,
   Legend,
 } from 'recharts';
+import { PieChart as PieIcon } from 'lucide-react';
 import { CostBreakdown } from '../../types';
+import { EmptyState } from '../ui/EmptyState';
+import { formatINR } from '../../utils/formatters';
+import {
+  CHART_TOOLTIP_STYLE,
+  CHART_TOOLTIP_ITEM_STYLE,
+  useChartAnimation,
+} from './chartUtils';
 
 interface CostPieChartProps {
   costBreakdown: CostBreakdown;
@@ -24,48 +32,86 @@ const COLORS = [
   '#475569', // Transport & Packaging
 ];
 
-export const CostPieChart: React.FC<CostPieChartProps> = ({ costBreakdown }) => {
-  const data = [
-    { name: 'Seeds & Seedlings', value: costBreakdown.seed_cost_inr },
-    { name: 'Fertilizers & Nutrients', value: costBreakdown.fertilizer_cost_inr },
-    { name: 'Labour Operations', value: costBreakdown.labour_cost_inr },
-    { name: 'Irrigation', value: costBreakdown.irrigation_cost_inr },
-    { name: 'Equipment & Rental', value: costBreakdown.equipment_cost_inr },
-    { name: 'Electricity & Fuel', value: costBreakdown.electricity_fuel_cost_inr },
-    { name: 'Crop Protection', value: costBreakdown.crop_protection_cost_inr },
-    { name: 'Post-Harvest & Mandi', value: costBreakdown.transportation_cost_inr + costBreakdown.packaging_cost_inr + costBreakdown.other_costs_inr },
-  ].filter((d) => d.value > 0);
+export const CostPieChart: React.FC<CostPieChartProps> = React.memo(({ costBreakdown }) => {
+  const animate = useChartAnimation();
+
+  const { data, total } = useMemo(() => {
+    const items = [
+      { name: 'Seeds', value: costBreakdown.seed_cost_inr },
+      { name: 'Fertilizers', value: costBreakdown.fertilizer_cost_inr },
+      { name: 'Labour', value: costBreakdown.labour_cost_inr },
+      { name: 'Irrigation', value: costBreakdown.irrigation_cost_inr },
+      { name: 'Equipment', value: costBreakdown.equipment_cost_inr },
+      { name: 'Fuel & Power', value: costBreakdown.electricity_fuel_cost_inr },
+      { name: 'Crop Care', value: costBreakdown.crop_protection_cost_inr },
+      {
+        name: 'Post-Harvest',
+        value:
+          costBreakdown.transportation_cost_inr +
+          costBreakdown.packaging_cost_inr +
+          costBreakdown.other_costs_inr,
+      },
+    ].filter((d) => Number(d.value) > 0);
+    const sum = items.reduce((acc, item) => acc + item.value, 0);
+    return { data: items, total: sum };
+  }, [costBreakdown]);
+
+  if (data.length === 0 || total <= 0) {
+    return (
+      <EmptyState
+        icon={PieIcon}
+        title="No Cost Inputs Entered"
+        description="Add cultivation or post-harvest cost estimates to view your expense distribution."
+        className="border-0 shadow-none p-6"
+      />
+    );
+  }
 
   return (
-    <div className="w-full h-72">
+    <div className="w-full h-80 sm:h-72 min-w-0">
       <ResponsiveContainer width="100%" height="100%">
-        <PieChart>
+        <PieChart margin={{ top: 4, right: 8, bottom: 4, left: 8 }}>
           <Pie
             data={data}
             cx="50%"
-            cy="50%"
-            innerRadius={55}
-            outerRadius={85}
-            paddingAngle={3}
+            cy="44%"
+            innerRadius="48%"
+            outerRadius="72%"
+            paddingAngle={2.5}
             dataKey="value"
+            isAnimationActive={animate}
+            animationDuration={450}
           >
-            {data.map((_, index) => (
-              <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+            {data.map((entry, index) => (
+              <Cell
+                key={entry.name}
+                fill={COLORS[index % COLORS.length]}
+                stroke="#ffffff"
+                strokeWidth={2}
+              />
             ))}
           </Pie>
           <Tooltip
-            contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', borderRadius: '12px', color: '#fff', fontSize: '12px' }}
-            formatter={(value: any) => [`₹${Number(value).toLocaleString('en-IN')}`, 'Cost']}
+            contentStyle={CHART_TOOLTIP_STYLE}
+            itemStyle={CHART_TOOLTIP_ITEM_STYLE}
+            formatter={(value: any, name: any) => {
+              const num = Number(value) || 0;
+              const pct = total > 0 ? Math.round((num / total) * 100) : 0;
+              return [`${formatINR(num)} (${pct}%)`, String(name)];
+            }}
           />
           <Legend
             layout="horizontal"
             verticalAlign="bottom"
             align="center"
             iconType="circle"
-            wrapperStyle={{ fontSize: '10px', paddingTop: '10px' }}
+            iconSize={8}
+            wrapperStyle={{ fontSize: '11px', lineHeight: '16px', paddingTop: '6px' }}
           />
         </PieChart>
       </ResponsiveContainer>
     </div>
   );
-};
+});
+
+CostPieChart.displayName = 'CostPieChart';

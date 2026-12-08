@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
+import { useToast } from '../ui/Toast';
 import { marketplaceApi } from '../../services/marketplaceApi';
 import { CropListing } from '../../types';
 import { PlusCircle, Upload, Check } from 'lucide-react';
@@ -30,6 +31,7 @@ export const CreateListingModal: React.FC<CreateListingModalProps> = ({
   const [description, setDescription] = useState('Freshly harvested farm produce, crisp, organic certified and grade-A quality.');
   const [imageUrl, setImageUrl] = useState('https://images.unsplash.com/photo-1592924357228-91a4daadcfea?w=600&auto=format&fit=crop&q=80');
   const [isLoading, setIsLoading] = useState(false);
+  const toast = useToast();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -50,10 +52,11 @@ export const CreateListingModal: React.FC<CreateListingModalProps> = ({
         image_url: imageUrl,
       });
       onListingCreated(created);
+      toast.success('Your fresh produce listing is now live on the marketplace.');
       onClose();
     } catch (err) {
       console.error('Failed to create listing', err);
-      alert('Failed to post crop listing. Please try again.');
+      toast.error('Failed to post crop listing. Please try again.');
     } finally {
       setIsLoading(false);
     }
@@ -76,7 +79,7 @@ export const CreateListingModal: React.FC<CreateListingModalProps> = ({
           required
         />
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <Input
             label="Crop / Commodity Name"
             value={cropName}
@@ -101,7 +104,7 @@ export const CreateListingModal: React.FC<CreateListingModalProps> = ({
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <Input
             label="Available Quantity"
             type="number"
@@ -131,7 +134,7 @@ export const CreateListingModal: React.FC<CreateListingModalProps> = ({
           />
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <Input
             label="Mandi / Dispatch City"
             value={city}

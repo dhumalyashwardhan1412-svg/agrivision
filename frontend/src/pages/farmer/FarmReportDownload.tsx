@@ -3,15 +3,18 @@ import { FileText, Download, ShieldCheck, CheckCircle2, Sprout, Sparkles, Printe
 import { Card, CardHeader, CardTitle, CardDescription } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
+import { PageHeader } from '../../components/ui/PageHeader';
 import { reportApi } from '../../services/reportApi';
 import { farmApi } from '../../services/farmApi';
 import { cropApi } from '../../services/cropApi';
 import { Farm, CropRecommendation } from '../../types';
 import { formatINR } from '../../utils/formatters';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../components/ui/Toast';
 
 export const FarmReportDownload: React.FC = () => {
   const { user } = useAuth();
+  const toast = useToast();
   const [farms, setFarms] = useState<Farm[]>([]);
   const [selectedFarm, setSelectedFarm] = useState<Farm | null>(null);
   const [recommendations, setRecommendations] = useState<CropRecommendation[]>([]);
@@ -41,7 +44,7 @@ export const FarmReportDownload: React.FC = () => {
       await reportApi.downloadFarmReportPDF(selectedFarm.id);
     } catch (err) {
       console.error('Download err', err);
-      alert('Failed to generate PDF. Backend ReportLab service may be busy.');
+      toast.error('Failed to generate PDF. Backend ReportLab service may be busy.');
     } finally {
       setIsDownloading(false);
     }
@@ -52,27 +55,24 @@ export const FarmReportDownload: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="bg-gradient-to-r from-agri-900 to-slate-900 text-white rounded-3xl p-6 sm:p-8 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <Badge variant="green" size="sm">CERTIFIED AGRONOMIC INTELLIGENCE</Badge>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight mt-2">
-            Smart Farm Advisory & Soil Report
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-300 mt-1">
-            Generate and export official high-resolution PDF farm dossiers with ReportLab.
-          </p>
-        </div>
-
-        <Button
-          size="lg"
-          className="bg-white text-agri-900 hover:bg-slate-100 font-extrabold shadow-lg"
-          icon={Download}
-          onClick={handleDownloadPDF}
-          isLoading={isDownloading}
-        >
-          Download PDF Report
-        </Button>
-      </div>
+      <PageHeader
+        variant="farmer"
+        badge="CERTIFIED AGRONOMIC INTELLIGENCE"
+        badgeIcon={FileText}
+        title="Smart Farm Advisory & Soil Report"
+        subtitle="Generate and export official high-resolution PDF farm dossiers with ReportLab."
+        actions={
+          <Button
+            size="lg"
+            className="bg-white text-agri-900 hover:bg-slate-100 font-extrabold shadow-lg"
+            icon={Download}
+            onClick={handleDownloadPDF}
+            isLoading={isDownloading}
+          >
+            Download PDF Report
+          </Button>
+        }
+      />
 
       {/* Live Visual Dossier Preview */}
       <Card className="p-8 max-w-4xl mx-auto border-2 border-slate-300/80 shadow-2xl bg-white space-y-8">

@@ -44,6 +44,14 @@ from app.services.registration_otp_service import (
     verify_channel_otp,
     verify_email_otp,
 )
+from app.utils.language_mapping import (
+    LANGUAGE_SPECS,
+    STATE_LANGUAGE_RULES,
+    SUPPORTED_LANGUAGE_CODES,
+    get_languages_for_state,
+    get_primary_language_for_state,
+    resolve_state_rule,
+)
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -311,33 +319,28 @@ def register(user_in: UserRegister, db: Session = Depends(get_db)):
             detail=f"A {role_label} account with this email already exists.",
         )
 
-    if not user_in.phone_number or not user_in.phone_number.strip():
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Phone number is required.",
+    clean_phone = (user_in.phone_number or "").strip()
+    if clean_phone:
+        clean_digits = _extract_indian_10digit(clean_phone)
+        same_role_phone_candidates = (
+            db.query(User)
+            .filter(User.role == assigned_role, User.phone_number.isnot(None))
+            .all()
         )
-
-    clean_phone = user_in.phone_number.strip()
-    clean_digits = _extract_indian_10digit(clean_phone)
-    same_role_phone_candidates = (
-        db.query(User)
-        .filter(User.role == assigned_role, User.phone_number.isnot(None))
-        .all()
-    )
-    existing_phone = next(
-        (
-            u
-            for u in same_role_phone_candidates
-            if (u.phone_number or "").strip() == clean_phone
-            or (clean_digits and _extract_indian_10digit(u.phone_number or "") == clean_digits)
-        ),
-        None,
-    )
-    if existing_phone:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"A {role_label} account with this mobile number already exists.",
+        existing_phone = next(
+            (
+                u
+                for u in same_role_phone_candidates
+                if (u.phone_number or "").strip() == clean_phone
+                or (clean_digits and _extract_indian_10digit(u.phone_number or "") == clean_digits)
+            ),
+            None,
         )
+        if existing_phone:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"A {role_label} account with this mobile number already exists.",
+            )
 
     try:
         hashed_pw = hash_password(user_in.password)
@@ -345,13 +348,13 @@ def register(user_in: UserRegister, db: Session = Depends(get_db)):
             email=clean_email,
             hashed_password=hashed_pw,
             full_name=user_in.full_name,
-            phone_number=clean_phone,
+            phone_number=clean_phone or None,
             role=assigned_role,
             is_active=False,
             email_verified=False,
             phone_verified=False,
             status=UserAccountStatus.ACTIVE,
-            preferred_language=user_in.preferred_language or "en",
+            preferred_language=user_in.preferred_language or get_primary_language_for_state(user_in.state),
             state=user_in.state,
             district=user_in.district,
             address=user_in.address,
@@ -687,6 +690,19 @@ def login(user_in: UserLogin, db: Session = Depends(get_db)):
         preferred_language=user.preferred_language or "en",
         status=user.status
     )
+
+@router.get("/language-options")
+def get_state_language_options(state: str | None = Query(default=None)):
+    """Return Indian states/UTs and prioritized regional language choices for a given state."""
+    rule = resolve_state_rule(state)
+    return {
+        "state": rule.state if rule else state,
+        "primary_language": rule.primary_language if rule else "en",
+        "languages": get_languages_for_state(state),
+        "states": [r.state for r in STATE_LANGUAGE_RULES],
+        "supported_codes": sorted(SUPPORTED_LANGUAGE_CODES),
+    }
+
 
 @router.get("/me", response_model=UserResponse)
 def get_current_user_profile(current_user: User = Depends(get_current_user)):

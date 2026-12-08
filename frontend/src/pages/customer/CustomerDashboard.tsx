@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { Suspense, lazy, useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { ShoppingBag, Package, Truck, Heart, ArrowRight, ShieldCheck, Star, Lock, Award } from 'lucide-react';
 import { StatCard } from '../../components/dashboard/StatCard';
 import { Card, CardHeader, CardTitle, CardDescription } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
+import { PageHeader } from '../../components/ui/PageHeader';
 import { MotionPage, MotionGrid, MotionCard, MotionItem } from '../../components/common/MotionWrapper';
 import { OrderStatusBadge } from '../../components/marketplace/OrderStatusBadge';
 import { marketplaceApi } from '../../services/marketplaceApi';
@@ -13,77 +14,99 @@ import { useAuth } from '../../context/AuthContext';
 import { Order, CropListing, UserRatingSummary, TransactionReview } from '../../types';
 import { formatINR } from '../../utils/formatters';
 import { StarRating } from '../../components/common/StarRating';
+import { StatCardSkeleton, SkeletonText, CardSkeleton } from '../../components/ui/Skeleton';
+import { ErrorAlert } from '../../components/ui/ErrorAlert';
+import { EmptyState } from '../../components/ui/EmptyState';
+
+const CustomerAnalyticsSection = lazy(() =>
+  import('../../components/analytics/CustomerAnalyticsSection').then((m) => ({
+    default: m.CustomerAnalyticsSection,
+  }))
+);
 
 export const CustomerDashboard: React.FC = () => {
   const { user } = useAuth();
   const [orders, setOrders] = useState<Order[]>([]);
-  const [featured, setFeatured] = useState<CropListing[]>([]);
+  const [, setFeatured] = useState<CropListing[]>([]);
+  const [loadingOrders, setLoadingOrders] = useState<boolean>(true);
+  const [ordersError, setOrdersError] = useState<string | null>(null);
   const [ratingSummary, setRatingSummary] = useState<UserRatingSummary | null>(null);
   const [reviews, setReviews] = useState<TransactionReview[]>([]);
   const [loadingReviews, setLoadingReviews] = useState<boolean>(true);
+  const [reviewsError, setReviewsError] = useState<string | null>(null);
+
+  const loadDashboardData = async () => {
+    setLoadingOrders(true);
+    setOrdersError(null);
+    try {
+      const [ord, list] = await Promise.all([
+        marketplaceApi.getMyOrders(),
+        marketplaceApi.getListings(),
+      ]);
+      setOrders(ord);
+      setFeatured(list.slice(0, 3));
+    } catch (err) {
+      console.error('Failed to load buyer orders overview:', err);
+      setOrdersError('Unable to load your recent orders. Please try again.');
+    } finally {
+      setLoadingOrders(false);
+    }
+  };
 
   useEffect(() => {
-    const init = async () => {
-      try {
-        const [ord, list] = await Promise.all([
-          marketplaceApi.getMyOrders(),
-          marketplaceApi.getListings(),
-        ]);
-        setOrders(ord);
-        setFeatured(list.slice(0, 3));
-      } catch (err) {
-        console.error(err);
-      }
-    };
-    init();
+    loadDashboardData();
   }, []);
 
+  const fetchRatings = async () => {
+    if (!user?.id) {
+      setLoadingReviews(false);
+      return;
+    }
+    setLoadingReviews(true);
+    setReviewsError(null);
+    try {
+      const [sum, revs] = await Promise.all([
+        reviewsApi.getUserRatingSummary(user.id),
+        reviewsApi.getUserReviews(user.id)
+      ]);
+      setRatingSummary(sum);
+      setReviews(revs);
+    } catch (err) {
+      console.error('Failed to load ratings:', err);
+      setReviewsError('Unable to load buyer reputation metrics right now.');
+    } finally {
+      setLoadingReviews(false);
+    }
+  };
+
   useEffect(() => {
-    const fetchRatings = async () => {
-      if (!user?.id) return;
-      try {
-        const [sum, revs] = await Promise.all([
-          reviewsApi.getUserRatingSummary(user.id),
-          reviewsApi.getUserReviews(user.id)
-        ]);
-        setRatingSummary(sum);
-        setReviews(revs);
-      } catch (err) {
-        console.error('Failed to load ratings:', err);
-      } finally {
-        setLoadingReviews(false);
-      }
-    };
     fetchRatings();
-  }, [user]);
+  }, [user?.id]);
 
   const totalSpent = orders.reduce((sum, o) => sum + o.total_amount_inr, 0);
 
   return (
     <MotionPage className="space-y-6">
       {/* Banner */}
-      <div className="bg-gradient-to-r from-emerald-950 via-slate-900 to-agri-950 text-white rounded-3xl p-6 sm:p-8 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4 dashboard-card-hover">
-        <div>
-          <Badge variant="green" size="sm" className="inline-flex items-center gap-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 status-dot-pulse" />
-            <span>BUYER OVERVIEW</span>
-          </Badge>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight mt-2">
-            Welcome to Direct Farm Commerce
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-300 mt-1">
-            Access 100% verified farm harvests, zero middleman markup, and farm-to-table deliveries.
-          </p>
-        </div>
-
-        <Link to="/marketplace">
-          <Button variant="secondary" icon={ShoppingBag} className="active:scale-95 transition-all">
-            Explore Produce Marketplace
-          </Button>
-        </Link>
-      </div>
+      <PageHeader
+        variant="buyer"
+        badge="BUYER OVERVIEW"
+        badgeIcon={ShoppingBag}
+        title="Welcome to Direct Farm Commerce"
+        subtitle="Access 100% verified farm harvests, zero middleman markup, and farm-to-table deliveries."
+        actions={
+          <Link to="/marketplace">
+            <Button variant="secondary" icon={ShoppingBag}>
+              Explore Produce Marketplace
+            </Button>
+          </Link>
+        }
+      />
 
       {/* KPI Cards with Staggered Entrance */}
+      {loadingOrders ? (
+        <StatCardSkeleton count={3} className="lg:grid-cols-3" />
+      ) : (
       <MotionGrid className="grid grid-cols-1 sm:grid-cols-3 gap-4" staggerDelay={0.08}>
         <MotionCard hoverEffect={false}>
           <StatCard
@@ -113,6 +136,16 @@ export const CustomerDashboard: React.FC = () => {
           />
         </MotionCard>
       </MotionGrid>
+      )}
+
+      {/* Purchase History, Spending & Category Analytics */}
+      {!loadingOrders && !ordersError && (
+        <MotionItem>
+          <Suspense fallback={<CardSkeleton count={2} columns="grid-cols-1 lg:grid-cols-2 gap-6" />}>
+            <CustomerAnalyticsSection orders={orders} />
+          </Suspense>
+        </MotionItem>
+      )}
 
       {/* Recent Orders Overview */}
       <MotionItem>
@@ -129,10 +162,19 @@ export const CustomerDashboard: React.FC = () => {
             </Link>
           </CardHeader>
 
-          {orders.length === 0 ? (
-            <div className="text-center py-6 text-slate-400 text-xs">
-              No orders placed yet. Visit the marketplace to buy fresh produce.
-            </div>
+          {loadingOrders ? (
+            <CardSkeleton count={2} columns="grid-cols-1 gap-3" />
+          ) : ordersError ? (
+            <ErrorAlert message={ordersError} onRetry={loadDashboardData} />
+          ) : orders.length === 0 ? (
+            <EmptyState
+              icon={ShoppingBag}
+              title="No Orders Placed Yet"
+              description="Browse verified farmers and purchase fresh harvests directly at transparent farmgate prices."
+              actionLabel="Browse Marketplace"
+              actionTo="/marketplace"
+              className="border-0 shadow-none p-6"
+            />
           ) : (
             <div className="space-y-3">
               {orders.slice(0, 3).map((o) => (
@@ -182,10 +224,11 @@ export const CustomerDashboard: React.FC = () => {
           </CardHeader>
 
           {loadingReviews ? (
-            <div className="py-8 text-center text-xs text-slate-400 space-y-2">
-              <div className="w-5 h-5 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin mx-auto" />
-              <span>Loading reputation data...</span>
+            <div className="py-4">
+              <SkeletonText lines={4} />
             </div>
+          ) : reviewsError ? (
+            <ErrorAlert message={reviewsError} onRetry={fetchRatings} />
           ) : (
             <div className="space-y-6">
               {/* Top Stats Overview */}
@@ -213,7 +256,7 @@ export const CustomerDashboard: React.FC = () => {
 
                   <div className="mt-4 pt-3 border-t border-amber-100 flex items-center justify-between text-xs text-slate-600 font-semibold">
                     <span>Total Verified Reviews</span>
-                    <span className="px-2 py-0.5 bg-white rounded-md shadow-2xs font-bold text-slate-800">
+                    <span className="px-2 py-0.5 bg-white rounded-md shadow-sm font-bold text-slate-800">
                       {ratingSummary?.total_reviews || 0}
                     </span>
                   </div>

@@ -27,26 +27,45 @@ export const StarRating: React.FC<StarRatingProps> = ({
   };
 
   return (
-    <div className={`inline-flex items-center gap-1 ${className}`}>
+    <div
+      className={`inline-flex items-center gap-1 ${className}`}
+      role={readOnly ? 'img' : 'group'}
+      aria-label={
+        readOnly
+          ? `Rated ${Number(value).toFixed(1)} out of ${maxStars} stars`
+          : 'Star rating selector'
+      }
+    >
       {Array.from({ length: maxStars }).map((_, idx) => {
         const starNumber = idx + 1;
         const isFilled = starNumber <= Math.round(value);
+        const starIcon = (
+          <Star
+            aria-hidden="true"
+            className={`${sizeClasses[size]} ${
+              isFilled ? 'fill-amber-400 text-amber-400' : 'fill-slate-100 text-slate-300'
+            }`}
+          />
+        );
+
+        if (readOnly) {
+          return (
+            <span key={idx} className="p-0.5 inline-flex">
+              {starIcon}
+            </span>
+          );
+        }
 
         return (
           <button
             type="button"
             key={idx}
-            disabled={readOnly}
+            aria-label={`Rate ${starNumber} out of ${maxStars} stars`}
+            aria-pressed={starNumber === Math.round(value)}
             onClick={() => onChange && onChange(starNumber)}
-            className={`${readOnly ? 'cursor-default' : 'cursor-pointer hover:scale-110 transition-transform'} p-0.5`}
+            className="cursor-pointer hover:scale-110 transition-transform motion-reduce:transition-none motion-reduce:hover:scale-100 p-0.5 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
           >
-            <Star
-              className={`${sizeClasses[size]} ${
-                isFilled
-                  ? 'fill-amber-400 text-amber-400'
-                  : 'fill-slate-100 text-slate-300'
-              }`}
-            />
+            {starIcon}
           </button>
         );
       })}

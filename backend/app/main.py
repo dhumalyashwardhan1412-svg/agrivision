@@ -22,6 +22,7 @@ from app.utils.seed_data import seed_database
 from app.routers import (
     auth,
     users,
+    farmer_profile,
     farms,
     soil,
     crops,
@@ -252,6 +253,11 @@ app.include_router(
 
 app.include_router(
     users.router,
+    prefix=api_prefix,
+)
+
+app.include_router(
+    farmer_profile.router,
     prefix=api_prefix,
 )
 

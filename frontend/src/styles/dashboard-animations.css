@@ -124,6 +124,65 @@
   transition: width 0.75s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+/* Lightweight Tailwind v3 keyframes replacing unsupported plugin utilities */
+@keyframes av-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes av-slide-right {
+  from { opacity: 0; transform: translateX(18px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes av-slide-left {
+  from { opacity: 0; transform: translateX(-18px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes av-slide-top {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes av-slide-bottom {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes av-zoom-in {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.animate-fade-in {
+  animation: av-fade-in 0.22s ease-out both;
+}
+
+.animate-in.fade-in {
+  animation: av-fade-in 0.2s ease-out both;
+}
+
+.animate-in.zoom-in-95 {
+  animation: av-zoom-in 0.2s ease-out both;
+}
+
+.animate-in.slide-in-from-right {
+  animation: av-slide-right 0.26s ease-out both;
+}
+
+.animate-in.slide-in-from-left {
+  animation: av-slide-left 0.26s ease-out both;
+}
+
+.animate-in.slide-in-from-top-2 {
+  animation: av-slide-top 0.18s ease-out both;
+}
+
+.animate-in.slide-in-from-bottom {
+  animation: av-slide-bottom 0.24s ease-out both;
+}
+
 /* ========================================================================== */
 /* REVERSIBILITY AND ACCESSIBILITY OVERRIDES                                  */
 /* When animations are disabled or reduced motion is active, cancel effects. */

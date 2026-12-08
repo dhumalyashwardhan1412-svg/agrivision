@@ -105,8 +105,9 @@ class Settings(BaseSettings):
     # UPLOADS
     UPLOAD_DIR: str = "uploads"
 
-    # APPLICATION MODE
+    # APPLICATION MODE & PAYMENTS
     DEMO_MODE: bool = True
+    ENABLE_TEST_PAYMENTS: bool = True
 
     # ENVIRONMENT CONFIGURATION
     model_config = SettingsConfigDict(

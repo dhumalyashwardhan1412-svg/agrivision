@@ -42,8 +42,10 @@ def mask_email(email: str) -> str:
     return f"{masked_local}@{domain}"
 
 
-def mask_phone(phone: str) -> str:
+def mask_phone(phone: str | None) -> str:
     digits = "".join(ch for ch in (phone or "") if ch.isdigit())
+    if not digits:
+        return ""
     if len(digits) >= 4:
         return f"******{digits[-4:]}"
     return "******"

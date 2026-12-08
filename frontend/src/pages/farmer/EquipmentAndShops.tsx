@@ -1,23 +1,30 @@
 import React, { useState, useEffect } from 'react';
 import { Wrench, MapPin, Store, Phone, Clock, Star, ShieldCheck, Plus, Calendar, CheckCircle2 } from 'lucide-react';
-import { Card, CardHeader, CardTitle, CardDescription } from '../../components/ui/Card';
+import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
+import { PageHeader } from '../../components/ui/PageHeader';
 import { Modal } from '../../components/ui/Modal';
 import { Input } from '../../components/ui/Input';
+import { ErrorAlert } from '../../components/ui/ErrorAlert';
 import { AgriMap } from '../../components/maps/AgriMap';
 import { marketApi } from '../../services/marketApi';
 import { farmApi } from '../../services/farmApi';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../components/ui/Toast';
 import { Shop, Equipment, Farm, EquipmentRental } from '../../types';
 import { formatINR } from '../../utils/formatters';
 
 export const EquipmentAndShops: React.FC = () => {
   const { user } = useAuth();
+  const toast = useToast();
+  const [farms, setFarms] = useState<Farm[]>([]);
   const [activeFarm, setActiveFarm] = useState<Farm | null>(null);
   const [shops, setShops] = useState<Shop[]>([]);
   const [equipmentList, setEquipmentList] = useState<Equipment[]>([]);
   const [myRentals, setMyRentals] = useState<EquipmentRental[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [selectedEquipment, setSelectedEquipment] = useState<Equipment | null>(null);
   const [isRentModalOpen, setIsRentModalOpen] = useState(false);
   const [startDate, setStartDate] = useState(new Date().toISOString().split('T')[0]);
@@ -25,14 +32,19 @@ export const EquipmentAndShops: React.FC = () => {
   const [rentalNotes, setRentalNotes] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const loadData = async () => {
+  const loadData = async (preferredFarmId?: number) => {
+    setIsLoading(true);
+    setError(null);
     try {
       const [farmList, eqData, rentals] = await Promise.all([
         farmApi.getMyFarms().catch(() => []),
         marketApi.getEquipment(),
         marketApi.getMyRentals(),
       ]);
-      const farm = farmList.length > 0 ? farmList[0] : null;
+      setFarms(farmList);
+      const farm = preferredFarmId
+        ? farmList.find((f) => f.id === preferredFarmId) || farmList[0] || null
+        : farmList[0] || null;
       setActiveFarm(farm);
 
       const lat = farm?.latitude || user?.latitude || 18.5204;
@@ -44,6 +56,23 @@ export const EquipmentAndShops: React.FC = () => {
       setMyRentals(rentals);
     } catch (err) {
       console.error('Failed to load equipment and shops', err);
+      setError('Unable to load nearby agricultural dealers and rental fleet right now.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleSelectFarm = async (farmId: number) => {
+    const chosen = farms.find((f) => f.id === farmId) || null;
+    setActiveFarm(chosen);
+    if (!chosen) return;
+    try {
+      const lat = chosen.latitude || user?.latitude || 18.5204;
+      const lng = chosen.longitude || user?.longitude || 73.8567;
+      const shopData = await marketApi.getShops({ user_lat: lat, user_lng: lng });
+      setShops(shopData);
+    } catch (err) {
+      console.error('Failed to refresh nearby shops for farm', err);
     }
   };
 
@@ -64,10 +93,10 @@ export const EquipmentAndShops: React.FC = () => {
       });
       setIsRentModalOpen(false);
       await loadData();
-      alert(`Booking Confirmed for ${selectedEquipment.name}!`);
+      toast.success(`Booking confirmed for ${selectedEquipment.name}!`, 'Rental Booked');
     } catch (err) {
       console.error('Rental failed', err);
-      alert('Failed to book rental.');
+      toast.error('Failed to book rental.');
     } finally {
       setIsSubmitting(false);
     }
@@ -76,29 +105,54 @@ export const EquipmentAndShops: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="bg-gradient-to-r from-amber-900 via-slate-900 to-agri-950 text-white rounded-3xl p-6 sm:p-8 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <Badge variant="amber" size="sm">FARM MECHANIZATION & INPUT DEALERS</Badge>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight mt-2">
-            Machinery Rentals & Nearby Agricultural Stores
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-300 mt-1">
-            Rent high-efficiency tractors, laser levelers, and drone sprayers, or locate certified seed & fertilizer outlets.
-          </p>
-        </div>
-      </div>
+      <PageHeader
+        variant="farmer"
+        badge="FARM MECHANIZATION & INPUT DEALERS"
+        badgeIcon={Wrench}
+        title="Machinery Rentals & Nearby Agricultural Stores"
+        subtitle="Rent high-efficiency tractors, laser levelers, and drone sprayers, or locate certified seed & fertilizer outlets."
+        actions={
+          farms.length > 1 ? (
+            <select
+              aria-label="Center map on farm"
+              value={activeFarm?.id || ''}
+              onChange={(e) => handleSelectFarm(Number(e.target.value))}
+              className="rounded-xl border border-slate-700 bg-slate-800 text-white px-3 py-2 text-xs font-bold focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+            >
+              {farms.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.name}
+                </option>
+              ))}
+            </select>
+          ) : undefined
+        }
+      />
+
+      {error && (
+        <ErrorAlert
+          variant="card"
+          title="Could Not Load Map & Dealers"
+          message={error}
+          onRetry={() => loadData(activeFarm?.id)}
+        />
+      )}
 
       {/* Leaflet Interactive Map */}
-      <div className="h-[480px]">
-        <AgriMap
-          centerLat={activeFarm?.latitude || user?.latitude || 18.5204}
-          centerLng={activeFarm?.longitude || user?.longitude || 73.8567}
-          shops={shops}
-          farmLat={activeFarm?.latitude || user?.latitude || 18.5204}
-          farmLng={activeFarm?.longitude || user?.longitude || 73.8567}
-          farmName={activeFarm?.name || (user?.full_name ? `${user.full_name.split(' ')[0]}'s Farm` : 'My Farm')}
-        />
-      </div>
+      {isLoading ? (
+        <div className="h-[480px] rounded-3xl bg-slate-200/70 animate-pulse motion-reduce:animate-none" />
+      ) : (
+        <div className="h-[480px]">
+          <AgriMap
+            centerLat={activeFarm?.latitude || user?.latitude || 18.5204}
+            centerLng={activeFarm?.longitude || user?.longitude || 73.8567}
+            shops={shops}
+            farmLat={activeFarm?.latitude || user?.latitude || 18.5204}
+            farmLng={activeFarm?.longitude || user?.longitude || 73.8567}
+            farmName={activeFarm?.name || (user?.full_name ? `${user.full_name.split(' ')[0]}'s Farm` : 'My Farm')}
+          />
+        </div>
+      )}
 
       {/* Farm Equipment Available for Rent */}
       <div className="space-y-4">

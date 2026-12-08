@@ -32,7 +32,7 @@ export const AuthBackground: React.FC = () => {
           opacity: [0.2, 0.5, 0.2],
         }}
         transition={{ duration: 8, repeat: Infinity, ease: 'easeInOut' }}
-        className="absolute top-1/4 left-1/5 w-2 h-2 rounded-full bg-[#C7FF00]/40 blur-xs"
+        className="absolute top-1/4 left-1/5 w-2 h-2 rounded-full bg-[#C7FF00]/40 blur-[2px]"
       />
       <motion.div
         animate={{
@@ -40,7 +40,7 @@ export const AuthBackground: React.FC = () => {
           opacity: [0.3, 0.6, 0.3],
         }}
         transition={{ duration: 10, repeat: Infinity, ease: 'easeInOut', delay: 1 }}
-        className="absolute bottom-1/3 left-1/3 w-3 h-3 rounded-full bg-emerald-300/30 blur-xs"
+        className="absolute bottom-1/3 left-1/3 w-3 h-3 rounded-full bg-emerald-300/30 blur-[2px]"
       />
       <motion.div
         animate={{
@@ -48,7 +48,7 @@ export const AuthBackground: React.FC = () => {
           opacity: [0.2, 0.5, 0.2],
         }}
         transition={{ duration: 12, repeat: Infinity, ease: 'easeInOut', delay: 2 }}
-        className="absolute top-1/3 right-1/4 w-2 h-2 rounded-full bg-[#C7FF00]/30 blur-xs"
+        className="absolute top-1/3 right-1/4 w-2 h-2 rounded-full bg-[#C7FF00]/30 blur-[2px]"
       />
     </div>
   );

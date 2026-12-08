@@ -1,9 +1,14 @@
 import pytest
+import uuid
 from datetime import datetime, timedelta, timezone
 from fastapi.testclient import TestClient
 from app.main import app
 from app.database.session import SessionLocal
 from app.models.user import User, PhoneOTPVerification
+from app.services.email_service import (
+    clear_test_captured_email_otps,
+    get_test_captured_email_otp,
+)
 from app.services.sms_service import get_test_captured_otp, clear_test_captured_otps
 from app.core.config import settings
 
@@ -12,8 +17,10 @@ client = TestClient(app)
 @pytest.fixture(autouse=True)
 def cleanup():
     clear_test_captured_otps()
+    clear_test_captured_email_otps()
     yield
     clear_test_captured_otps()
+    clear_test_captured_email_otps()
 
 def test_send_otp_success():
     test_phone = "9812345678"
@@ -138,100 +145,90 @@ def test_verify_otp_lockout_after_max_attempts():
     assert res_v6.status_code == 400
     assert "expired" in res_v6.json()["detail"].lower() or "maximum" in res_v6.json()["detail"].lower()
 
-def test_full_otp_and_registration_flow():
-    test_phone = "9412345678"
-    test_email = "otp_verified_farmer@test.com"
+def test_full_otp_and_registration_flow(monkeypatch):
+    monkeypatch.setattr(settings, "APP_ENV", "development")
+    monkeypatch.setattr(settings, "EMAIL_PROVIDER", "mock")
+
+    test_phone = f"94{uuid.uuid4().int % 100000000:08d}"
+    test_email = f"otp_verified_farmer_{uuid.uuid4().hex[:8]}@test.com"
 
     db = SessionLocal()
-    from app.models.farm import Farm
-    from app.models.user import FarmerProfile
-    for em in [test_email, "another_farmer@test.com"]:
-        existing_u = db.query(User).filter(User.email == em).first()
-        if existing_u:
-            fp = db.query(FarmerProfile).filter(FarmerProfile.user_id == existing_u.id).first()
-            if fp:
-                db.query(Farm).filter(Farm.farmer_id == fp.id).delete()
-                db.delete(fp)
-            db.delete(existing_u)
     db.query(User).filter(User.phone_number == test_phone).delete()
     db.query(PhoneOTPVerification).filter(PhoneOTPVerification.phone_number == test_phone).delete()
     db.commit()
     db.close()
 
-
-    # 1. Registration fails without phone verification token
-    res_reg_fail = client.post("/api/v1/auth/register", json={
-        "email": test_email,
-        "password": "Password123!",
-        "full_name": "Ramesh Patil",
-        "phone_number": test_phone,
-        "role": "FARMER",
-        "state": "Maharashtra",
-        "district": "Pune"
-    })
-    assert res_reg_fail.status_code == 400
-    assert "verified via otp" in res_reg_fail.json()["detail"].lower()
-
-    # 2. Send OTP
+    # 1. Standalone Phone OTP send/verify endpoints continue working
     res_send = client.post("/api/v1/auth/otp/send", json={"phone_number": test_phone})
-    assert res_send.status_code == 200
+    assert res_send.status_code == 200, res_send.text
     req_id = res_send.json()["request_id"]
     captured_otp = get_test_captured_otp(test_phone)
     assert captured_otp is not None
 
-    # 3. Verify OTP
     res_verify = client.post("/api/v1/auth/otp/verify", json={
         "phone_number": test_phone,
         "request_id": req_id,
         "otp": captured_otp
     })
-    assert res_verify.status_code == 200
+    assert res_verify.status_code == 200, res_verify.text
     verify_data = res_verify.json()
     assert verify_data["success"] is True
     assert "verification_token" in verify_data
     token = verify_data["verification_token"]
     assert token.startswith("pvtk_")
 
-    # 4. Attempt registration with wrong phone number matching token
-    res_reg_mismatch = client.post("/api/v1/auth/register", json={
+    # 2. Register a new Farmer without phone_number or phone_verification_token
+    res_reg = client.post("/api/v1/auth/register", json={
         "email": test_email,
         "password": "Password123!",
         "full_name": "Ramesh Patil",
-        "phone_number": "9412345679",
-        "phone_verification_token": token,
         "role": "FARMER",
         "state": "Maharashtra",
-        "district": "Pune"
+        "district": "Pune",
+        "total_land_area": 4.0,
     })
-    assert res_reg_mismatch.status_code == 400
-    assert "does not match" in res_reg_mismatch.json()["detail"].lower()
+    assert res_reg.status_code == 200, res_reg.text
+    reg_data = res_reg.json()
+    assert reg_data["success"] is True
+    assert reg_data["requires_verification"] is True
+    assert reg_data["account_activated"] is False
+    assert reg_data["phone_masked"] == ""
 
-    # 5. Registration succeeds with correct phone & token
-    res_reg_ok = client.post("/api/v1/auth/register", json={
+    # 3. Login is blocked before email verification
+    blocked_login = client.post("/api/v1/auth/login", json={
         "email": test_email,
         "password": "Password123!",
-        "full_name": "Ramesh Patil",
-        "phone_number": test_phone,
-        "phone_verification_token": token,
-        "role": "FARMER",
-        "state": "Maharashtra",
-        "district": "Pune"
     })
-    assert res_reg_ok.status_code == 200
-    token_resp = res_reg_ok.json()
-    assert "access_token" in token_resp
-    assert token_resp["email"] == test_email
+    assert blocked_login.status_code == 403
+    assert "email verification pending" in blocked_login.json()["detail"].lower()
 
-    # 6. Verify token is now consumed and cannot be reused
-    res_reuse = client.post("/api/v1/auth/register", json={
-        "email": "another_farmer@test.com",
-        "password": "Password123!",
-        "full_name": "Suresh Patil",
-        "phone_number": test_phone,
-        "phone_verification_token": token,
-        "role": "FARMER",
-        "state": "Maharashtra",
-        "district": "Pune"
+    # 4. Retrieve captured mock email OTP and verify via /api/v1/auth/register/verify-email
+    email_otp = get_test_captured_email_otp(test_email)
+    assert email_otp is not None and len(email_otp) == 6
+
+    res_verify_email = client.post("/api/v1/auth/register/verify-email", json={
+        "session_id": reg_data["session_id"],
+        "otp": email_otp,
     })
-    assert res_reuse.status_code == 400
-    assert "already been consumed" in res_reuse.json()["detail"].lower() or "already exists" in res_reuse.json()["detail"].lower()
+    assert res_verify_email.status_code == 200, res_verify_email.text
+    email_verify_data = res_verify_email.json()
+    assert email_verify_data["email_verified"] is True
+    assert email_verify_data["account_activated"] is True
+
+    # 5. Login succeeds after email verification without a phone number
+    res_login = client.post("/api/v1/auth/login", json={
+        "email": test_email,
+        "password": "Password123!",
+    })
+    assert res_login.status_code == 200, res_login.text
+    login_data = res_login.json()
+    assert "access_token" in login_data
+    assert login_data["email"] == test_email
+    assert login_data["role"] == "FARMER"
+
+    me_res = client.get(
+        "/api/v1/auth/me",
+        headers={"Authorization": f"Bearer {login_data['access_token']}"},
+    )
+    assert me_res.status_code == 200, me_res.text
+    assert me_res.json()["phone_number"] is None

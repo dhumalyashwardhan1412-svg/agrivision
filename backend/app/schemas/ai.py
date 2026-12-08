@@ -1,12 +1,18 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 from typing import Optional, List, Dict, Any
 from datetime import datetime
+from app.utils.language_mapping import validate_language_code
 
 class AIChatRequest(BaseModel):
     message: str
     farm_id: Optional[int] = None
-    language: Optional[str] = "en" # en, hi, pa, etc.
+    language: Optional[str] = None
     context_data: Optional[Dict[str, Any]] = None
+
+    @field_validator("language")
+    @classmethod
+    def validate_language(cls, v: Optional[str]) -> Optional[str]:
+        return validate_language_code(v)
 
 class AIChatResponse(BaseModel):
     response: str

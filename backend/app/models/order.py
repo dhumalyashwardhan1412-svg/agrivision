@@ -30,8 +30,13 @@ class Order(Base):
     delivery_pincode = Column(String(20), nullable=False)
     
     # Payment info
-    payment_method = Column(String(100), default="Cash on Delivery") # Cash on Delivery, UPI / Net Banking
-    payment_status = Column(String(50), default="PENDING") # PENDING, PAID, REFUNDED
+    payment_method = Column(String(100), default="Cash on Delivery") # Cash on Delivery, UPI, CARD, NETBANKING
+    payment_status = Column(String(50), default="PENDING") # PENDING, PAID, FAILED, CANCELLED, REFUNDED
+    payment_reference = Column(String(120), nullable=True, index=True)
+    payment_mode = Column(String(40), default="STANDARD", nullable=True) # STANDARD | TEST_MODE
+    paid_at = Column(DateTime, nullable=True)
+    payment_notes = Column(Text, nullable=True)
+    client_request_id = Column(String(120), nullable=True, index=True)
     tracking_notes = Column(Text, nullable=True)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
     updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))

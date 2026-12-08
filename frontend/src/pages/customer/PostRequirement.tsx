@@ -13,9 +13,12 @@ import {
   AlertCircle
 } from 'lucide-react';
 import { requirementsApi, CreateRequirementInput } from '../../services/requirementsApi';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { useToast } from '../../components/ui/Toast';
 
 export const PostRequirement: React.FC = () => {
   const navigate = useNavigate();
+  const toast = useToast();
 
   const [formData, setFormData] = useState<CreateRequirementInput>({
     title: '',
@@ -52,7 +55,10 @@ export const PostRequirement: React.FC = () => {
 
     try {
       await requirementsApi.createRequirement(formData);
-      alert('Sourcing requirement posted successfully! Farmers can now view your requirement and propose offers.');
+      toast.success(
+        'Farmers can now view your requirement and propose offers.',
+        'Sourcing Requirement Posted'
+      );
       navigate('/customer/requirements');
     } catch (err: any) {
       setErrorMsg(err.response?.data?.detail || 'Failed to publish requirement');
@@ -65,15 +71,13 @@ export const PostRequirement: React.FC = () => {
   return (
     <div className="max-w-4xl mx-auto space-y-6 pb-12">
       {/* Banner */}
-      <div className="bg-gradient-to-r from-emerald-800 to-emerald-950 text-white p-6 rounded-2xl shadow-lg space-y-2">
-        <span className="px-2.5 py-0.5 rounded-full bg-emerald-700/80 text-[11px] font-bold tracking-wide uppercase">
-          Buyer Direct Sourcing
-        </span>
-        <h1 className="text-2xl sm:text-3xl font-black">Post Crop Purchase Requirement</h1>
-        <p className="text-xs sm:text-sm text-emerald-100/90">
-          Specify your crop specs, quantity, and target price. AgriVision will instantly calculate match scores against registered farmers and dispatch alerts to local growers.
-        </p>
-      </div>
+      <PageHeader
+        variant="buyer"
+        badge="Buyer Direct Sourcing"
+        badgeIcon={FilePlus}
+        title="Post Crop Purchase Requirement"
+        subtitle="Specify your crop specs, quantity, and target price. AgriVision will instantly calculate match scores against registered farmers and dispatch alerts to local growers."
+      />
 
       {errorMsg && (
         <div className="p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl text-xs font-semibold flex items-center gap-2">

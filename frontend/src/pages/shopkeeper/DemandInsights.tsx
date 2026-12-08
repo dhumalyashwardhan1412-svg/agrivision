@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import {
   TrendingUp,
   TrendingDown,
@@ -15,19 +15,40 @@ import {
 import {
   AreaChart,
   Area,
+  BarChart,
+  Bar,
+  Legend,
   XAxis,
   YAxis,
   CartesianGrid,
   Tooltip,
   ResponsiveContainer
 } from 'recharts';
+import {
+  CHART_AXIS_COLOR,
+  CHART_GRID_STROKE,
+  CHART_TOOLTIP_ITEM_STYLE,
+  CHART_TOOLTIP_LABEL_STYLE,
+  CHART_TOOLTIP_STYLE,
+  ChartCard,
+  formatCompactINR,
+  truncateLabel,
+  useChartAnimation,
+} from '../../components/charts/chartUtils';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { DataTable } from '../../components/ui/DataTable';
 import { Card, CardHeader, CardTitle, CardDescription } from '../../components/ui/Card';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { StatCardSkeleton, SkeletonText } from '../../components/ui/Skeleton';
+import { ErrorAlert } from '../../components/ui/ErrorAlert';
 import { dealerV3Api } from '../../services/dealerV3Api';
 import { DemandInsightsResponse } from '../../types';
 
 export const DemandInsights: React.FC = () => {
+  const gradId = useId().replace(/:/g, '');
+  const animateCharts = useChartAnimation();
   const [data, setData] = useState<DemandInsightsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -78,37 +99,41 @@ export const DemandInsights: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-              Predictive Demand & Sowing Insights
-            </h1>
-            <Badge variant="purple" size="sm" className="hidden sm:inline-flex">
-              <Sparkles className="w-3 h-3 mr-1" /> V3 Forecasting
-            </Badge>
-          </div>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Historical store velocity combined with regional agro-climatic sowing cycles for accurate inventory replenishment.
-          </p>
-        </div>
-
-        <Button
-          onClick={fetchInsights}
-          disabled={loading}
-          variant="outline"
-          className="self-start sm:self-auto gap-2"
-        >
-          <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-          <span>Refresh Analysis</span>
-        </Button>
-      </div>
+      <PageHeader
+        variant="dealer"
+        badge="V3 FORECASTING"
+        badgeIcon={Sparkles}
+        title="Predictive Demand & Sowing Insights"
+        subtitle="Historical store velocity combined with regional agro-climatic sowing cycles for accurate inventory replenishment."
+        actions={
+          <Button
+            onClick={fetchInsights}
+            disabled={loading}
+            variant="secondary"
+            size="sm"
+            className="gap-2 bg-white/10 text-white border-white/20 hover:bg-white/20"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            <span>Refresh Analysis</span>
+          </Button>
+        }
+      />
 
       {error && (
-        <div className="p-4 bg-rose-50 border border-rose-200 rounded-2xl flex items-center gap-3 text-rose-800 text-xs font-semibold">
-          <AlertCircle className="w-5 h-5 text-rose-600 flex-shrink-0" />
-          <span>{error}</span>
+        <ErrorAlert
+          variant="card"
+          title="Could Not Load Demand Insights"
+          message={error}
+          onRetry={fetchInsights}
+        />
+      )}
+
+      {loading && !data && (
+        <div className="space-y-4">
+          <StatCardSkeleton count={4} />
+          <Card className="p-6">
+            <SkeletonText lines={5} />
+          </Card>
         </div>
       )}
 
@@ -199,76 +224,157 @@ export const DemandInsights: React.FC = () => {
         </div>
       )}
 
-      {/* Chart: Sales & Projected Demand */}
-      {data && data.monthly_sales_chart && data.monthly_sales_chart.length > 0 && (
-        <Card className="p-6">
-          <CardHeader className="px-0 pt-0">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div>
-                <CardTitle className="text-base font-bold text-slate-900">
-                  Store Velocity & 3-Month Demand Projection
-                </CardTitle>
-                <CardDescription className="text-xs text-slate-500">
-                  Actual recorded dealer sales vs AI seasonal projection (INR)
-                </CardDescription>
+      {/* Chart: Sales & Projected Demand + Stock vs Restock Comparison */}
+      {data && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <ChartCard
+            badge={data.has_sufficient_data ? 'SEASONAL MODEL' : 'BASELINE MODEL'}
+            badgeVariant="amber"
+            icon={TrendingUp}
+            title="Store Velocity & 3-Month Demand Projection"
+            subtitle="Modeled store turnover vs seasonal demand curve (INR)"
+          >
+            {data.monthly_sales_chart && data.monthly_sales_chart.length > 0 ? (
+              <div className="h-72 w-full min-w-0">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={data.monthly_sales_chart} margin={{ top: 8, right: 12, left: 4, bottom: 4 }}>
+                    <defs>
+                      <linearGradient id={`actualSalesGrad-${gradId}`} x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#0284c7" stopOpacity={0.32} />
+                        <stop offset="95%" stopColor="#0284c7" stopOpacity={0.02} />
+                      </linearGradient>
+                      <linearGradient id={`projectedSalesGrad-${gradId}`} x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#10b981" stopOpacity={0.32} />
+                        <stop offset="95%" stopColor="#10b981" stopOpacity={0.02} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID_STROKE} vertical={false} />
+                    <XAxis
+                      dataKey="month"
+                      tick={{ fontSize: 11, fill: CHART_AXIS_COLOR }}
+                      tickLine={false}
+                      axisLine={{ stroke: '#cbd5e1' }}
+                    />
+                    <YAxis
+                      width={58}
+                      tick={{ fontSize: 11, fill: CHART_AXIS_COLOR }}
+                      tickLine={false}
+                      axisLine={false}
+                      tickFormatter={(v) => formatCompactINR(Number(v))}
+                    />
+                    <Tooltip
+                      formatter={(val: any, name: any) => [`₹${Number(val).toLocaleString('en-IN')}`, String(name)]}
+                      contentStyle={CHART_TOOLTIP_STYLE}
+                      labelStyle={CHART_TOOLTIP_LABEL_STYLE}
+                      itemStyle={CHART_TOOLTIP_ITEM_STYLE}
+                    />
+                    <Legend verticalAlign="top" align="right" iconType="circle" iconSize={8} wrapperStyle={{ fontSize: '11px', paddingBottom: '8px' }} />
+                    <Area
+                      type="monotone"
+                      dataKey="actual_sales_inr"
+                      name="Baseline Turnover"
+                      stroke="#0284c7"
+                      strokeWidth={2.5}
+                      fillOpacity={1}
+                      fill={`url(#actualSalesGrad-${gradId})`}
+                      isAnimationActive={animateCharts}
+                      animationDuration={450}
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="projected_sales_inr"
+                      name="Projected Demand"
+                      stroke="#10b981"
+                      strokeWidth={2.5}
+                      strokeDasharray="4 4"
+                      fillOpacity={1}
+                      fill={`url(#projectedSalesGrad-${gradId})`}
+                      isAnimationActive={animateCharts}
+                      animationDuration={450}
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
               </div>
-              <div className="flex items-center gap-4 text-xs font-semibold">
-                <span className="flex items-center gap-1.5 text-sky-700">
-                  <span className="w-3 h-3 rounded-full bg-sky-500 inline-block" /> Actual Sales
-                </span>
-                <span className="flex items-center gap-1.5 text-emerald-700">
-                  <span className="w-3 h-3 rounded-full bg-emerald-500 inline-block" /> Projected Demand
-                </span>
-              </div>
-            </div>
-          </CardHeader>
+            ) : (
+              <EmptyState
+                icon={TrendingUp}
+                title="No Projection Series Available"
+                description="Add catalog products to generate seasonal demand curves."
+                className="border-0 shadow-none p-6"
+              />
+            )}
+          </ChartCard>
 
-          <div className="h-72 w-full mt-4">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={data.monthly_sales_chart} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="actualSalesGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#0284c7" stopOpacity={0.3} />
-                    <stop offset="95%" stopColor="#0284c7" stopOpacity={0.0} />
-                  </linearGradient>
-                  <linearGradient id="projectedSalesGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#10b981" stopOpacity={0.3} />
-                    <stop offset="95%" stopColor="#10b981" stopOpacity={0.0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-                <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#64748b' }} />
-                <YAxis
-                  tick={{ fontSize: 11, fill: '#64748b' }}
-                  tickFormatter={(v) => `₹${(v / 1000).toFixed(0)}k`}
-                />
-                <Tooltip
-                  formatter={(val: any) => [`₹${Number(val).toLocaleString('en-IN')}`, '']}
-                  contentStyle={{ backgroundColor: '#ffffff', borderRadius: '12px', borderColor: '#e2e8f0', fontSize: '12px' }}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="actual_sales_inr"
-                  name="Actual Sales"
-                  stroke="#0284c7"
-                  strokeWidth={2.5}
-                  fillOpacity={1}
-                  fill="url(#actualSalesGrad)"
-                />
-                <Area
-                  type="monotone"
-                  dataKey="projected_sales_inr"
-                  name="Projected Demand"
-                  stroke="#10b981"
-                  strokeWidth={2.5}
-                  strokeDasharray="4 4"
-                  fillOpacity={1}
-                  fill="url(#projectedSalesGrad)"
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        </Card>
+          <ChartCard
+            badge="INVENTORY REPLENISHMENT"
+            badgeVariant="blue"
+            icon={Layers}
+            title="Current Stock vs Target Restock by Category"
+            subtitle="Live catalog stock units compared against recommended seasonal buffer"
+          >
+            {data.forecasts && data.forecasts.length > 0 ? (
+              <div className="h-72 w-full min-w-0">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={data.forecasts.map((f) => ({
+                      ...f,
+                      shortCat: truncateLabel(f.category, 12),
+                    }))}
+                    margin={{ top: 8, right: 12, left: 4, bottom: 4 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID_STROKE} vertical={false} />
+                    <XAxis
+                      dataKey="shortCat"
+                      tick={{ fontSize: 11, fill: CHART_AXIS_COLOR }}
+                      tickLine={false}
+                      axisLine={{ stroke: '#cbd5e1' }}
+                      interval={0}
+                    />
+                    <YAxis
+                      width={48}
+                      tick={{ fontSize: 11, fill: CHART_AXIS_COLOR }}
+                      tickLine={false}
+                      axisLine={false}
+                    />
+                    <Tooltip
+                      contentStyle={CHART_TOOLTIP_STYLE}
+                      labelStyle={CHART_TOOLTIP_LABEL_STYLE}
+                      itemStyle={CHART_TOOLTIP_ITEM_STYLE}
+                      labelFormatter={(_, payload) => payload?.[0]?.payload?.category || ''}
+                      formatter={(val: any, name: any) => [`${Number(val).toLocaleString('en-IN')} units`, String(name)]}
+                    />
+                    <Legend verticalAlign="top" align="right" iconType="circle" iconSize={8} wrapperStyle={{ fontSize: '11px', paddingBottom: '8px' }} />
+                    <Bar
+                      dataKey="current_stock"
+                      name="Current Stock"
+                      fill="#0284c7"
+                      radius={[6, 6, 0, 0]}
+                      maxBarSize={28}
+                      isAnimationActive={animateCharts}
+                      animationDuration={450}
+                    />
+                    <Bar
+                      dataKey="recommended_stock"
+                      name="Target Restock"
+                      fill="#10b981"
+                      radius={[6, 6, 0, 0]}
+                      maxBarSize={28}
+                      isAnimationActive={animateCharts}
+                      animationDuration={450}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            ) : (
+              <EmptyState
+                icon={Package}
+                title="No Category Data Yet"
+                description="Add products to your store catalog to compare current stock against restock targets."
+                className="border-0 shadow-none p-6"
+              />
+            )}
+          </ChartCard>
+        </div>
       )}
 
       {/* Category Breakdown Table */}
@@ -292,64 +398,100 @@ export const DemandInsights: React.FC = () => {
             No category forecasts available yet. Add products to your inventory to start forecasting.
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left">
-              <thead className="bg-slate-50 text-slate-500 font-bold border-b border-slate-100 uppercase text-[10px]">
-                <tr>
-                  <th className="py-3 px-4">Category</th>
-                  <th className="py-3 px-4">Current Stock</th>
-                  <th className="py-3 px-4">30-Day Velocity</th>
-                  <th className="py-3 px-4">Demand Shift</th>
-                  <th className="py-3 px-4">Target Restock Level</th>
-                  <th className="py-3 px-4">Confidence</th>
-                  <th className="py-3 px-4">Action Advice</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
-                {data.forecasts.map((f, idx) => {
-                  const needsRestock = f.recommended_stock > f.current_stock;
-                  return (
-                    <tr key={idx} className="hover:bg-slate-50/70 transition">
-                      <td className="py-3.5 px-4 font-bold text-slate-900">
-                        {f.category}
-                      </td>
-                      <td className="py-3.5 px-4 font-mono font-semibold">
-                        {f.current_stock} units
-                      </td>
-                      <td className="py-3.5 px-4 font-mono text-slate-600">
-                        {f.sales_last_30_days} sold
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <div className="flex items-center gap-2">
-                          {getTrendBadge(f.trend)}
-                          <span className={`text-[11px] font-bold ${f.demand_change_percent >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
-                            {f.demand_change_percent > 0 ? `+${f.demand_change_percent}%` : `${f.demand_change_percent}%`}
-                          </span>
-                        </div>
-                      </td>
-                      <td className="py-3.5 px-4 font-mono font-bold text-slate-900">
-                        {f.recommended_stock} units
-                      </td>
-                      <td className="py-3.5 px-4">
-                        {getConfidenceBadge(f.confidence)}
-                      </td>
-                      <td className="py-3.5 px-4">
-                        {needsRestock ? (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-1 rounded-lg">
-                            <ArrowUpRight className="w-3 h-3" /> Reorder +{f.recommended_stock - f.current_stock}
-                          </span>
-                        ) : (
-                          <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-1 rounded-lg">
-                            Stock Adequate
-                          </span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <DataTable
+            data={data.forecasts}
+            keyExtractor={(f) => f.category}
+            columns={[
+              {
+                key: 'category',
+                header: 'Category',
+                render: (f) => <span className="font-bold text-slate-900">{f.category}</span>,
+              },
+              {
+                key: 'stock',
+                header: 'Current Stock',
+                render: (f) => <span className="font-mono font-semibold">{f.current_stock} units</span>,
+              },
+              {
+                key: 'velocity',
+                header: '30-Day Velocity',
+                render: (f) => <span className="font-mono text-slate-600">{f.sales_last_30_days} sold</span>,
+              },
+              {
+                key: 'shift',
+                header: 'Demand Shift',
+                render: (f) => (
+                  <div className="flex items-center gap-2">
+                    {getTrendBadge(f.trend)}
+                    <span className={`text-[11px] font-bold ${f.demand_change_percent >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
+                      {f.demand_change_percent > 0 ? `+${f.demand_change_percent}%` : `${f.demand_change_percent}%`}
+                    </span>
+                  </div>
+                ),
+              },
+              {
+                key: 'target',
+                header: 'Target Restock Level',
+                render: (f) => <span className="font-mono font-bold text-slate-900">{f.recommended_stock} units</span>,
+              },
+              {
+                key: 'confidence',
+                header: 'Confidence',
+                render: (f) => getConfidenceBadge(f.confidence),
+              },
+              {
+                key: 'advice',
+                header: 'Action Advice',
+                render: (f) =>
+                  f.recommended_stock > f.current_stock ? (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-1 rounded-lg">
+                      <ArrowUpRight className="w-3 h-3" /> Reorder +{f.recommended_stock - f.current_stock}
+                    </span>
+                  ) : (
+                    <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-1 rounded-lg">
+                      Stock Adequate
+                    </span>
+                  ),
+              },
+            ]}
+            renderMobileCard={(f) => {
+              const needsRestock = f.recommended_stock > f.current_stock;
+              return (
+                <div className="space-y-2 text-xs">
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="font-bold text-slate-900 text-sm">{f.category}</span>
+                    {getTrendBadge(f.trend)}
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100">
+                    <div>
+                      <span className="text-[10px] text-slate-400 block">Current</span>
+                      <span className="font-mono font-semibold text-slate-800">{f.current_stock}</span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-slate-400 block">Target</span>
+                      <span className="font-mono font-bold text-slate-900">{f.recommended_stock}</span>
+                    </div>
+                    <div className="text-right">
+                      <span className="text-[10px] text-slate-400 block">30D Vel.</span>
+                      <span className="font-mono text-slate-700">{f.sales_last_30_days}</span>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between pt-1">
+                    {getConfidenceBadge(f.confidence)}
+                    {needsRestock ? (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-1 rounded-lg">
+                        <ArrowUpRight className="w-3 h-3" /> Reorder +{f.recommended_stock - f.current_stock}
+                      </span>
+                    ) : (
+                      <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-1 rounded-lg">
+                        Stock Adequate
+                      </span>
+                    )}
+                  </div>
+                </div>
+              );
+            }}
+          />
         )}
       </Card>
     </div>

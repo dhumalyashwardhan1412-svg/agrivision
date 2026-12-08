@@ -1,6 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { Camera, UploadCloud, RefreshCw, CheckCircle, Image as ImageIcon, X } from 'lucide-react';
 import { Button } from '../ui/Button';
+import { useToast } from '../ui/Toast';
 
 interface CameraDropzoneProps {
   onImageSelected: (file: File) => void;
@@ -18,6 +19,7 @@ export const CameraDropzone: React.FC<CameraDropzoneProps> = ({
   const [preview, setPreview] = useState<string | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isCameraActive, setIsCameraActive] = useState<boolean>(false);
+  const toast = useToast();
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -33,7 +35,10 @@ export const CameraDropzone: React.FC<CameraDropzoneProps> = ({
       }
     } catch (err) {
       console.error('Camera access error', err);
-      alert('Unable to access device camera. Please check browser permissions or upload an image file.');
+      toast.error(
+        'Unable to access device camera. Please check browser permissions or upload an image file.',
+        'Camera Unavailable'
+      );
       setIsCameraActive(false);
     }
   };

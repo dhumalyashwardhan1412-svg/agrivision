@@ -3,13 +3,28 @@ import clsx from 'clsx';
 
 interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
   hover?: boolean;
+  padding?: 'none' | 'sm' | 'md' | 'lg';
 }
 
-export const Card: React.FC<CardProps> = ({ children, className, hover = true, ...props }) => {
+export const Card: React.FC<CardProps> = ({
+  children,
+  className,
+  hover = true,
+  padding = 'md',
+  ...props
+}) => {
+  const paddings = {
+    none: '',
+    sm: 'p-4',
+    md: 'p-5',
+    lg: 'p-6',
+  };
+
   return (
     <div
       className={clsx(
-        'bg-white border border-slate-200/80 rounded-2xl p-5 shadow-sm transition-all duration-200',
+        'bg-white border border-slate-200/80 rounded-2xl shadow-sm transition-all duration-200 motion-reduce:transition-none',
+        paddings[padding],
         hover && 'hover:shadow-md hover:border-slate-300/80',
         className
       )}
@@ -21,7 +36,13 @@ export const Card: React.FC<CardProps> = ({ children, className, hover = true, .
 };
 
 export const CardHeader: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({ children, className, ...props }) => (
-  <div className={clsx('flex items-center justify-between pb-4 mb-4 border-b border-slate-100', className)} {...props}>
+  <div
+    className={clsx(
+      'flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 mb-4 border-b border-slate-100',
+      className
+    )}
+    {...props}
+  >
     {children}
   </div>
 );

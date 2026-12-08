@@ -17,8 +17,14 @@ import {
   Scale,
   Zap,
   Info,
-  CheckCircle2
+  CheckCircle2,
+  Sprout,
+  Tag,
+  Droplets,
+  AlertTriangle,
+  BarChart2
 } from 'lucide-react';
+import { PageHeader } from '../../components/ui/PageHeader';
 import {
   BarChart,
   Bar,
@@ -35,6 +41,16 @@ import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { Badge } from '../../components/ui/Badge';
 import { CostPieChart } from '../../components/charts/CostPieChart';
+import {
+  CHART_AXIS_COLOR,
+  CHART_GRID_STROKE,
+  CHART_TOOLTIP_ITEM_STYLE,
+  CHART_TOOLTIP_LABEL_STYLE,
+  CHART_TOOLTIP_STYLE,
+  formatCompactINR,
+  truncateLabel,
+  useChartAnimation,
+} from '../../components/charts/chartUtils';
 import { cropApi } from '../../services/cropApi';
 import { farmApi } from '../../services/farmApi';
 import { useAuth } from '../../context/AuthContext';
@@ -48,6 +64,7 @@ import { formatINR, formatNumber } from '../../utils/formatters';
 
 export const ProfitCalculator: React.FC = () => {
   const { user } = useAuth();
+  const animateCharts = useChartAnimation();
   const location = useLocation();
   const stateData = location.state as { cropName?: string } | undefined;
 
@@ -334,48 +351,50 @@ export const ProfitCalculator: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <div className="bg-gradient-to-r from-slate-900 via-agri-950 to-slate-900 text-white rounded-3xl p-6 sm:p-8 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <Badge variant="green" size="sm">FINANCIAL INTELLIGENCE</Badge>
-            <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 border border-amber-500/30">
-              ESTIMATED MODEL
-            </span>
+      <PageHeader
+        variant="farmer"
+        badge="FINANCIAL INTELLIGENCE"
+        badgeIcon={Calculator}
+        meta={
+          <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 border border-amber-500/30">
+            ESTIMATED MODEL
+          </span>
+        }
+        title="Farm Profit & What-If Simulator"
+        subtitle="Simulate dynamic market rates, yield fluctuations, and input cost assumptions to optimize net earnings."
+        actions={
+          <div className="flex items-center bg-slate-800/80 p-1.5 rounded-2xl border border-slate-700/60 shrink-0" role="tablist" aria-label="Calculator modes">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'standard'}
+              onClick={() => setActiveTab('standard')}
+              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${
+                activeTab === 'standard'
+                  ? 'bg-agri-700 text-white shadow-sm'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              <Calculator className="w-4 h-4" aria-hidden="true" />
+              <span>Standard Calculator</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'what-if'}
+              onClick={() => setActiveTab('what-if')}
+              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${
+                activeTab === 'what-if'
+                  ? 'bg-emerald-600 text-white shadow-sm'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              <Sparkles className="w-4 h-4 text-amber-300" aria-hidden="true" />
+              <span>What-If Simulator</span>
+            </button>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight mt-2">
-            Farm Profit & What-If Simulator
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-300 mt-1">
-            Simulate dynamic market rates, yield fluctuations, and input cost assumptions to optimize net earnings.
-          </p>
-        </div>
-
-        {/* Tab Switcher */}
-        <div className="flex items-center bg-slate-800/80 p-1.5 rounded-2xl border border-slate-700/60 shrink-0">
-          <button
-            onClick={() => setActiveTab('standard')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
-              activeTab === 'standard'
-                ? 'bg-agri-700 text-white shadow-sm'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            <Calculator className="w-4 h-4" />
-            Standard Calculator
-          </button>
-          <button
-            onClick={() => setActiveTab('what-if')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
-              activeTab === 'what-if'
-                ? 'bg-emerald-600 text-white shadow-sm'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            <Sparkles className="w-4 h-4 text-amber-300" />
-            💰 What-If Simulator
-          </button>
-        </div>
-      </div>
+        }
+      />
 
       {/* ======================================================== */}
       {/* TAB 1: STANDARD PROFIT CALCULATOR                        */}
@@ -470,27 +489,27 @@ export const ProfitCalculator: React.FC = () => {
             {calculation && (
               <>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5">
-                  <div className="p-4 bg-white rounded-2xl border border-slate-200 shadow-xs">
+                  <div className="p-4 bg-white rounded-2xl border border-slate-200 shadow-sm">
                     <span className="text-[10px] font-bold text-slate-400 uppercase block">Total Cost (Est.)</span>
                     <span className="text-xl font-extrabold text-rose-600">{formatINR(calculation.cost_breakdown.total_cost_inr)}</span>
                   </div>
-                  <div className="p-4 bg-white rounded-2xl border border-slate-200 shadow-xs">
+                  <div className="p-4 bg-white rounded-2xl border border-slate-200 shadow-sm">
                     <span className="text-[10px] font-bold text-slate-400 uppercase block">Expected Revenue</span>
                     <span className="text-xl font-extrabold text-sky-700">{formatINR(calculation.expected_revenue_inr)}</span>
                   </div>
-                  <div className="p-4 bg-white rounded-2xl border border-slate-200 shadow-xs col-span-2 sm:col-span-1">
+                  <div className="p-4 bg-white rounded-2xl border border-slate-200 shadow-sm col-span-2 sm:col-span-1">
                     <span className="text-[10px] font-bold text-slate-400 uppercase block">Net Profit (Est.)</span>
                     <span className="text-xl font-extrabold text-emerald-700">{formatINR(calculation.estimated_profit_inr)}</span>
                   </div>
-                  <div className="p-4 bg-white rounded-2xl border border-slate-200 shadow-xs">
+                  <div className="p-4 bg-white rounded-2xl border border-slate-200 shadow-sm">
                     <span className="text-[10px] font-bold text-slate-400 uppercase block">Profit Margin</span>
                     <span className="text-xl font-extrabold text-slate-900">{calculation.profit_margin_percent}%</span>
                   </div>
-                  <div className="p-4 bg-white rounded-2xl border border-slate-200 shadow-xs">
+                  <div className="p-4 bg-white rounded-2xl border border-slate-200 shadow-sm">
                     <span className="text-[10px] font-bold text-slate-400 uppercase block">Return on Investment</span>
                     <span className="text-xl font-extrabold text-amber-600">{calculation.return_on_investment_roi_percent}% ROI</span>
                   </div>
-                  <div className="p-4 bg-white rounded-2xl border border-slate-200 shadow-xs col-span-2 sm:col-span-1">
+                  <div className="p-4 bg-white rounded-2xl border border-slate-200 shadow-sm col-span-2 sm:col-span-1">
                     <span className="text-[10px] font-bold text-slate-400 uppercase block">Break-even Price</span>
                     <span className="text-xl font-extrabold text-purple-700">₹{calculation.break_even_price_per_kg}/kg</span>
                   </div>
@@ -540,7 +559,7 @@ export const ProfitCalculator: React.FC = () => {
       {activeTab === 'what-if' && (
         <div className="space-y-6">
           {/* Strategy Presets Bar */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+          <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
             <div className="flex items-center justify-between flex-wrap gap-3">
               <div className="flex items-center gap-2">
                 <Zap className="w-4 h-4 text-amber-500" />
@@ -548,34 +567,44 @@ export const ProfitCalculator: React.FC = () => {
               </div>
               <div className="flex flex-wrap gap-2">
                 <button
+                  type="button"
                   onClick={() => applyPreset('organic')}
-                  className="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-xl text-xs font-bold transition"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-xl text-xs font-bold transition"
                 >
-                  🌱 Organic Transition (+35% Premium)
+                  <Sprout className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
+                  <span>Organic Transition (+35% Premium)</span>
                 </button>
                 <button
+                  type="button"
                   onClick={() => applyPreset('expansion')}
-                  className="px-3 py-1.5 bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 rounded-xl text-xs font-bold transition"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 rounded-xl text-xs font-bold transition"
                 >
-                  📈 2x Land Expansion
+                  <TrendingUp className="w-3.5 h-3.5 text-sky-600" aria-hidden="true" />
+                  <span>2x Land Expansion</span>
                 </button>
                 <button
+                  type="button"
                   onClick={() => applyPreset('price_surge')}
-                  className="px-3 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-200 rounded-xl text-xs font-bold transition"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-200 rounded-xl text-xs font-bold transition"
                 >
-                  🏷️ Mandi Price Surge (+40%)
+                  <Tag className="w-3.5 h-3.5 text-purple-600" aria-hidden="true" />
+                  <span>Mandi Price Surge (+40%)</span>
                 </button>
                 <button
+                  type="button"
                   onClick={() => applyPreset('solar_drip')}
-                  className="px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-xl text-xs font-bold transition"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-xl text-xs font-bold transition"
                 >
-                  💧 Drip & Solar Power Savings
+                  <Droplets className="w-3.5 h-3.5 text-amber-600" aria-hidden="true" />
+                  <span>Drip & Solar Power Savings</span>
                 </button>
                 <button
+                  type="button"
                   onClick={() => applyPreset('stress_test')}
-                  className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 rounded-xl text-xs font-bold transition"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 rounded-xl text-xs font-bold transition"
                 >
-                  ⚠️ Adverse Climate Stress-Test
+                  <AlertTriangle className="w-3.5 h-3.5 text-rose-600" aria-hidden="true" />
+                  <span>Adverse Climate Stress-Test</span>
                 </button>
               </div>
             </div>
@@ -811,7 +840,7 @@ export const ProfitCalculator: React.FC = () => {
                   {/* Two Side-by-Side Comparison Cards */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     {/* Current Plan Card */}
-                    <div className="p-5 bg-white rounded-3xl border border-slate-200 shadow-xs space-y-4">
+                    <div className="p-5 bg-white rounded-3xl border border-slate-200 shadow-sm space-y-4">
                       <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                         <div>
                           <Badge variant="slate" size="sm">CURRENT PLAN</Badge>
@@ -900,22 +929,50 @@ export const ProfitCalculator: React.FC = () => {
                       <CardDescription>Direct visual delta across Profit, Revenue, and Costs</CardDescription>
                     </CardHeader>
 
-                    <div className="h-64 w-full pt-2">
+                    <div className="h-72 w-full pt-2 min-w-0">
                       <ResponsiveContainer width="100%" height="100%">
-                        <BarChart data={chartData} margin={{ top: 10, right: 20, left: 20, bottom: 5 }}>
-                          <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-                          <XAxis dataKey="metric" tick={{ fill: '#64748b', fontSize: 11, fontWeight: 700 }} />
+                        <BarChart data={chartData} margin={{ top: 10, right: 12, left: 4, bottom: 4 }}>
+                          <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID_STROKE} vertical={false} />
+                          <XAxis
+                            dataKey="metric"
+                            tick={{ fill: CHART_AXIS_COLOR, fontSize: 11, fontWeight: 700 }}
+                            tickFormatter={(val) => truncateLabel(String(val), 14)}
+                            interval={0}
+                            tickLine={false}
+                          />
                           <YAxis
-                            tickFormatter={(val) => `₹${val >= 100000 ? `${(val/100000).toFixed(1)}L` : `${(val/1000).toFixed(0)}k`}`}
-                            tick={{ fill: '#64748b', fontSize: 10 }}
+                            width={60}
+                            tickFormatter={(val) => formatCompactINR(Number(val))}
+                            tick={{ fill: CHART_AXIS_COLOR, fontSize: 11 }}
+                            tickLine={false}
+                            axisLine={false}
                           />
                           <Tooltip
-                            formatter={(value: any) => [formatINR(Number(value) || 0), 'Amount']}
-                            contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', borderRadius: '12px', color: '#fff', fontSize: '12px' }}
+                            contentStyle={CHART_TOOLTIP_STYLE}
+                            labelStyle={CHART_TOOLTIP_LABEL_STYLE}
+                            itemStyle={CHART_TOOLTIP_ITEM_STYLE}
+                            formatter={(value: any, name: any) => [
+                              formatINR(Number(value) || 0),
+                              name === 'Current' ? 'Current Plan' : 'What-If Plan',
+                            ]}
                           />
-                          <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '10px' }} />
-                          <Bar dataKey="Current" fill="#94a3b8" radius={[6, 6, 0, 0]} />
-                          <Bar dataKey="What-If" fill="#10b981" radius={[6, 6, 0, 0]} />
+                          <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '8px' }} iconType="circle" iconSize={8} />
+                          <Bar
+                            dataKey="Current"
+                            fill="#94a3b8"
+                            radius={[6, 6, 0, 0]}
+                            maxBarSize={36}
+                            isAnimationActive={animateCharts}
+                            animationDuration={450}
+                          />
+                          <Bar
+                            dataKey="What-If"
+                            fill="#10b981"
+                            radius={[6, 6, 0, 0]}
+                            maxBarSize={36}
+                            isAnimationActive={animateCharts}
+                            animationDuration={450}
+                          />
                         </BarChart>
                       </ResponsiveContainer>
                     </div>
@@ -948,7 +1005,10 @@ export const ProfitCalculator: React.FC = () => {
                 {/* Conservative Scenario */}
                 <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-slate-600 uppercase">📉 Conservative</span>
+                    <span className="text-xs font-bold text-slate-600 uppercase inline-flex items-center gap-1.5">
+                      <TrendingDown className="w-3.5 h-3.5 text-amber-600" aria-hidden="true" />
+                      <span>Conservative</span>
+                    </span>
                     <Badge variant="amber" size="sm">{scenariosResult.conservative.risk_level}</Badge>
                   </div>
                   <p className="text-[11px] text-slate-500">{scenariosResult.conservative.tagline}</p>
@@ -979,7 +1039,10 @@ export const ProfitCalculator: React.FC = () => {
                 {/* Expected Scenario */}
                 <div className="p-5 rounded-2xl bg-emerald-50/50 border border-emerald-200 space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-emerald-900 uppercase">📊 Expected (Benchmark)</span>
+                    <span className="text-xs font-bold text-emerald-900 uppercase inline-flex items-center gap-1.5">
+                      <BarChart2 className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" />
+                      <span>Expected (Benchmark)</span>
+                    </span>
                     <Badge variant="green" size="sm">{scenariosResult.expected.risk_level}</Badge>
                   </div>
                   <p className="text-[11px] text-slate-600">{scenariosResult.expected.tagline}</p>
@@ -1010,7 +1073,10 @@ export const ProfitCalculator: React.FC = () => {
                 {/* Best Case Scenario */}
                 <div className="p-5 rounded-2xl bg-purple-50/50 border border-purple-200 space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-purple-900 uppercase">🚀 Best Case (Optimal)</span>
+                    <span className="text-xs font-bold text-purple-900 uppercase inline-flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5 text-purple-700" aria-hidden="true" />
+                      <span>Best Case (Optimal)</span>
+                    </span>
                     <Badge variant="purple" size="sm">{scenariosResult.best_case.risk_level}</Badge>
                   </div>
                   <p className="text-[11px] text-slate-600">{scenariosResult.best_case.tagline}</p>

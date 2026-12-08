@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId, useMemo } from 'react';
 import {
   ResponsiveContainer,
   AreaChart,
@@ -8,40 +8,120 @@ import {
   Tooltip,
   CartesianGrid,
 } from 'recharts';
+import { TrendingUp } from 'lucide-react';
+import { EmptyState } from '../ui/EmptyState';
+import {
+  CHART_AXIS_COLOR,
+  CHART_GRID_STROKE,
+  CHART_TOOLTIP_ITEM_STYLE,
+  CHART_TOOLTIP_LABEL_STYLE,
+  CHART_TOOLTIP_STYLE,
+  formatCompactINR,
+  formatShortDate,
+  useChartAnimation,
+} from './chartUtils';
+
+interface MarketTrendPoint {
+  date: string;
+  price: number;
+  arrival: number;
+}
 
 interface MarketTrendChartProps {
-  data: { date: string; price: number; arrival: number }[];
+  data: MarketTrendPoint[];
   commodityName?: string;
 }
 
-export const MarketTrendChart: React.FC<MarketTrendChartProps> = ({ data, commodityName = 'Commodity' }) => {
+export const MarketTrendChart: React.FC<MarketTrendChartProps> = React.memo(({
+  data,
+  commodityName = 'Commodity',
+}) => {
+  const gradientId = useId().replace(/:/g, '');
+  const animate = useChartAnimation();
+
+  const chartData = useMemo(
+    () =>
+      (data || []).map((pt) => ({
+        ...pt,
+        shortDate: formatShortDate(pt.date),
+      })),
+    [data]
+  );
+
+  if (chartData.length === 0) {
+    return (
+      <EmptyState
+        icon={TrendingUp}
+        title="No Price Curve Available"
+        description={`No historical daily price points were returned for ${commodityName}.`}
+        className="border-0 shadow-none p-6"
+      />
+    );
+  }
+
   return (
-    <div className="w-full h-72">
+    <div className="w-full h-72 min-w-0">
       <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={data} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
+        <AreaChart data={chartData} margin={{ top: 10, right: 12, left: 4, bottom: 4 }}>
           <defs>
-            <linearGradient id="colorPrice" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="#15803d" stopOpacity={0.4} />
-              <stop offset="95%" stopColor="#15803d" stopOpacity={0.0} />
+            <linearGradient id={`priceGrad-${gradientId}`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="5%" stopColor="#15803d" stopOpacity={0.38} />
+              <stop offset="95%" stopColor="#15803d" stopOpacity={0.02} />
             </linearGradient>
           </defs>
-          <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
-          <XAxis dataKey="date" stroke="#64748b" fontSize={10} tickLine={false} />
-          <YAxis stroke="#64748b" fontSize={10} tickLine={false} tickFormatter={(v) => `₹${v}`} domain={['dataMin - 100', 'dataMax + 100']} />
+          <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID_STROKE} vertical={false} />
+          <XAxis
+            dataKey="shortDate"
+            stroke={CHART_AXIS_COLOR}
+            fontSize={11}
+            tickLine={false}
+            axisLine={{ stroke: '#cbd5e1' }}
+            minTickGap={24}
+            interval="preserveStartEnd"
+          />
+          <YAxis
+            width={58}
+            stroke={CHART_AXIS_COLOR}
+            fontSize={11}
+            tickLine={false}
+            axisLine={false}
+            tickFormatter={(v) => formatCompactINR(Number(v))}
+            domain={['dataMin - 100', 'dataMax + 100']}
+          />
           <Tooltip
-            contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', borderRadius: '12px', color: '#fff', fontSize: '12px' }}
-            formatter={(value: any) => [`₹${Number(value).toFixed(1)} / Quintal`, `${commodityName} Modal Price`]}
+            contentStyle={CHART_TOOLTIP_STYLE}
+            labelStyle={CHART_TOOLTIP_LABEL_STYLE}
+            itemStyle={CHART_TOOLTIP_ITEM_STYLE}
+            labelFormatter={(_, payload) => {
+              const row = payload?.[0]?.payload as { date?: string; arrival?: number } | undefined;
+              const dateLabel = row?.date || '';
+              const arrivalNote =
+                typeof row?.arrival === 'number' && row.arrival > 0
+                  ? ` · Arrival: ${row.arrival.toLocaleString('en-IN')} Qtl`
+                  : '';
+              return `${dateLabel}${arrivalNote}`;
+            }}
+            formatter={(value: any) => [
+              `₹${Number(value).toLocaleString('en-IN', { maximumFractionDigits: 1 })} / Qtl`,
+              `${commodityName} Modal Price`,
+            ]}
           />
           <Area
             type="monotone"
             dataKey="price"
+            name={`${commodityName} Modal Price`}
             stroke="#15803d"
             strokeWidth={2.5}
             fillOpacity={1}
-            fill="url(#colorPrice)"
+            fill={`url(#priceGrad-${gradientId})`}
+            activeDot={{ r: 5, fill: '#15803d', stroke: '#ffffff', strokeWidth: 2 }}
+            isAnimationActive={animate}
+            animationDuration={450}
           />
         </AreaChart>
       </ResponsiveContainer>
     </div>
   );
-};
+});
+
+MarketTrendChart.displayName = 'MarketTrendChart';

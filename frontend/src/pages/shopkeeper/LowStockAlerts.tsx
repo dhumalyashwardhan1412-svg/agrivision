@@ -14,8 +14,14 @@ import {
 import { Card, CardHeader, CardTitle, CardDescription } from '../../components/ui/Card';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
+import { PageHeader } from '../../components/ui/PageHeader';
 import { Modal } from '../../components/ui/Modal';
 import { Input } from '../../components/ui/Input';
+import { TableSkeleton } from '../../components/ui/Skeleton';
+import { ErrorAlert } from '../../components/ui/ErrorAlert';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { DataTable } from '../../components/ui/DataTable';
+import { useToast } from '../../components/ui/Toast';
 import { dealerV3Api } from '../../services/dealerV3Api';
 import { LowStockProduct } from '../../types';
 
@@ -34,6 +40,7 @@ export const LowStockAlerts: React.FC = () => {
   const [restockModalOpen, setRestockModalOpen] = useState(false);
   const [restockAddAmount, setRestockAddAmount] = useState<number>(20);
   const [actionLoading, setActionLoading] = useState(false);
+  const toast = useToast();
 
   const fetchProducts = async () => {
     try {
@@ -61,16 +68,17 @@ export const LowStockAlerts: React.FC = () => {
   const handleSaveThreshold = async () => {
     if (!selectedProduct) return;
     if (newThreshold < 0) {
-      alert('Threshold cannot be negative.');
+      toast.warning('Threshold cannot be negative.');
       return;
     }
     try {
       setActionLoading(true);
       await dealerV3Api.updateStockThreshold(selectedProduct.product_id, newThreshold);
       setThresholdModalOpen(false);
+      toast.success('Low-stock threshold updated.');
       await fetchProducts();
     } catch (err: any) {
-      alert(err.response?.data?.detail || 'Failed to update threshold.');
+      toast.error(err.response?.data?.detail || 'Failed to update threshold.');
     } finally {
       setActionLoading(false);
     }
@@ -85,7 +93,7 @@ export const LowStockAlerts: React.FC = () => {
   const handleConfirmRestock = async () => {
     if (!selectedProduct) return;
     if (restockAddAmount <= 0) {
-      alert('Please enter a positive restock quantity.');
+      toast.warning('Please enter a positive restock quantity.');
       return;
     }
     const newTotal = selectedProduct.current_stock + restockAddAmount;
@@ -93,9 +101,10 @@ export const LowStockAlerts: React.FC = () => {
       setActionLoading(true);
       await dealerV3Api.updateStockQuantity(selectedProduct.product_id, newTotal);
       setRestockModalOpen(false);
+      toast.success(`Restocked ${selectedProduct.product_name} (+${restockAddAmount}).`);
       await fetchProducts();
     } catch (err: any) {
-      alert(err.response?.data?.detail || 'Failed to restock product.');
+      toast.error(err.response?.data?.detail || 'Failed to restock product.');
     } finally {
       setActionLoading(false);
     }
@@ -130,35 +139,33 @@ export const LowStockAlerts: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-              Low Stock & Replenishment Alerts
-            </h1>
-            <Badge variant="blue" size="sm">V3 Inventory Monitor</Badge>
-          </div>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Real-time threshold surveillance preventing supply disruptions during peak planting seasons.
-          </p>
-        </div>
-
-        <Button
-          onClick={fetchProducts}
-          disabled={loading}
-          variant="outline"
-          className="self-start sm:self-auto gap-2"
-        >
-          <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-          <span>Refresh Stock</span>
-        </Button>
-      </div>
+      <PageHeader
+        variant="dealer"
+        badge="V3 INVENTORY MONITOR"
+        badgeIcon={AlertTriangle}
+        title="Low Stock & Replenishment Alerts"
+        subtitle="Real-time threshold surveillance preventing supply disruptions during peak planting seasons."
+        actions={
+          <Button
+            onClick={fetchProducts}
+            disabled={loading}
+            variant="secondary"
+            size="sm"
+            className="gap-2 bg-white/10 text-white border-white/20 hover:bg-white/20"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            <span>Refresh Stock</span>
+          </Button>
+        }
+      />
 
       {error && (
-        <div className="p-4 bg-rose-50 border border-rose-200 rounded-2xl text-rose-800 text-xs font-semibold">
-          {error}
-        </div>
+        <ErrorAlert
+          variant="card"
+          title="Could Not Load Stock Status"
+          message={error}
+          onRetry={fetchProducts}
+        />
       )}
 
       {/* KPI Cards */}
@@ -235,79 +242,146 @@ export const LowStockAlerts: React.FC = () => {
         </CardHeader>
 
         {loading ? (
-          <div className="py-12 text-center text-slate-400 text-xs">
-            <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-slate-400" />
-            Checking stock threshold margins...
-          </div>
+          <TableSkeleton rows={5} cols={6} />
         ) : filteredProducts.length === 0 ? (
-          <div className="py-12 text-center text-slate-400 text-xs">
-            No products match the selected criteria.
-          </div>
+          <EmptyState
+            icon={Package}
+            title="No Products Match Stock Filter"
+            description="Adjust your search query or stock status filter to inspect products."
+            actionLabel={searchQuery || statusFilter !== 'ALL' ? 'Show All Products' : 'Refresh Stock'}
+            onAction={() => {
+              if (searchQuery || statusFilter !== 'ALL') {
+                setSearchQuery('');
+                setStatusFilter('ALL');
+              } else {
+                fetchProducts();
+              }
+            }}
+            className="border-0 shadow-none p-6"
+          />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left">
-              <thead className="bg-slate-50 text-slate-500 font-bold border-b border-slate-100 uppercase text-[10px]">
-                <tr>
-                  <th className="py-3 px-4">Product Name</th>
-                  <th className="py-3 px-4">Category</th>
-                  <th className="py-3 px-4">Current Stock</th>
-                  <th className="py-3 px-4">Alert Threshold</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4">Suggested Restock</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
-                {filteredProducts.map((prod) => (
-                  <tr key={prod.product_id} className="hover:bg-slate-50/70 transition">
-                    <td className="py-3.5 px-4 font-bold text-slate-900">
-                      {prod.product_name}
-                    </td>
-                    <td className="py-3.5 px-4">
-                      <span className="bg-slate-100 text-slate-700 px-2 py-0.5 rounded text-[11px] font-semibold">
-                        {prod.category}
-                      </span>
-                    </td>
-                    <td className="py-3.5 px-4 font-mono font-bold">
-                      <span className={prod.current_stock <= prod.low_stock_threshold ? 'text-rose-600' : 'text-slate-900'}>
-                        {prod.current_stock} {prod.unit}
-                      </span>
-                    </td>
-                    <td className="py-3.5 px-4 font-mono text-slate-500">
-                      {prod.low_stock_threshold} {prod.unit}
-                    </td>
-                    <td className="py-3.5 px-4">
-                      {getStatusBadge(prod.status)}
-                    </td>
-                    <td className="py-3.5 px-4 font-mono font-bold text-sky-700">
-                      {prod.suggested_restock > 0 ? `+${prod.suggested_restock} ${prod.unit}` : '—'}
-                    </td>
-                    <td className="py-3.5 px-4 text-right">
-                      <div className="flex items-center justify-end gap-2">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => handleOpenThreshold(prod)}
-                          className="h-7 px-2 text-[11px] gap-1"
-                        >
-                          <Settings className="w-3 h-3" />
-                          <span className="hidden sm:inline">Threshold</span>
-                        </Button>
-                        <Button
-                          size="sm"
-                          onClick={() => handleOpenRestock(prod)}
-                          className="h-7 px-2.5 text-[11px] bg-sky-700 hover:bg-sky-800 text-white gap-1"
-                        >
-                          <Plus className="w-3 h-3" />
-                          <span>Restock</span>
-                        </Button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <DataTable
+            data={filteredProducts}
+            keyExtractor={(prod) => prod.product_id}
+            columns={[
+              {
+                key: 'name',
+                header: 'Product Name',
+                render: (prod) => <span className="font-bold text-slate-900">{prod.product_name}</span>,
+              },
+              {
+                key: 'category',
+                header: 'Category',
+                render: (prod) => (
+                  <span className="bg-slate-100 text-slate-700 px-2 py-0.5 rounded text-[11px] font-semibold">
+                    {prod.category}
+                  </span>
+                ),
+              },
+              {
+                key: 'stock',
+                header: 'Current Stock',
+                render: (prod) => (
+                  <span className={`font-mono font-bold ${prod.current_stock <= prod.low_stock_threshold ? 'text-rose-600' : 'text-slate-900'}`}>
+                    {prod.current_stock} {prod.unit}
+                  </span>
+                ),
+              },
+              {
+                key: 'thresh',
+                header: 'Alert Threshold',
+                render: (prod) => <span className="font-mono text-slate-500">{prod.low_stock_threshold} {prod.unit}</span>,
+              },
+              {
+                key: 'status',
+                header: 'Status',
+                render: (prod) => getStatusBadge(prod.status),
+              },
+              {
+                key: 'restock',
+                header: 'Suggested Restock',
+                render: (prod) => (
+                  <span className="font-mono font-bold text-sky-700">
+                    {prod.suggested_restock > 0 ? `+${prod.suggested_restock} ${prod.unit}` : '—'}
+                  </span>
+                ),
+              },
+              {
+                key: 'actions',
+                header: 'Actions',
+                align: 'right',
+                render: (prod) => (
+                  <div className="flex items-center justify-end gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleOpenThreshold(prod)}
+                      className="px-2.5 text-[11px] gap-1"
+                    >
+                      <Settings className="w-3 h-3" />
+                      <span>Threshold</span>
+                    </Button>
+                    <Button
+                      size="sm"
+                      onClick={() => handleOpenRestock(prod)}
+                      className="px-2.5 text-[11px] bg-sky-700 hover:bg-sky-800 text-white gap-1"
+                    >
+                      <Plus className="w-3 h-3" />
+                      <span>Restock</span>
+                    </Button>
+                  </div>
+                ),
+              },
+            ]}
+            renderMobileCard={(prod) => (
+              <div className="space-y-2.5 text-xs">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="font-bold text-slate-900 text-sm">{prod.product_name}</div>
+                    <div className="text-slate-500">{prod.category}</div>
+                  </div>
+                  {getStatusBadge(prod.status)}
+                </div>
+                <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100">
+                  <div>
+                    <span className="text-[10px] text-slate-400 block">Stock</span>
+                    <span className={`font-mono font-bold ${prod.current_stock <= prod.low_stock_threshold ? 'text-rose-600' : 'text-slate-900'}`}>
+                      {prod.current_stock} {prod.unit}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-slate-400 block">Threshold</span>
+                    <span className="font-mono text-slate-600">{prod.low_stock_threshold} {prod.unit}</span>
+                  </div>
+                  <div className="text-right">
+                    <span className="text-[10px] text-slate-400 block">Suggested</span>
+                    <span className="font-mono font-bold text-sky-700">
+                      {prod.suggested_restock > 0 ? `+${prod.suggested_restock}` : '—'}
+                    </span>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => handleOpenThreshold(prod)}
+                    className="flex-1 sm:flex-none gap-1"
+                  >
+                    <Settings className="w-3.5 h-3.5" />
+                    <span>Threshold</span>
+                  </Button>
+                  <Button
+                    size="sm"
+                    onClick={() => handleOpenRestock(prod)}
+                    className="flex-1 sm:flex-none bg-sky-700 hover:bg-sky-800 text-white gap-1"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Restock</span>
+                  </Button>
+                </div>
+              </div>
+            )}
+          />
         )}
       </Card>
 

@@ -1,32 +1,56 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { X, CheckCircle2, AlertTriangle, XCircle, ExternalLink, ShieldCheck, FileText } from 'lucide-react';
 import { GovernmentScheme, SchemeEligibilityResult } from '../../types';
+import { SkeletonText } from '../ui/Skeleton';
+import { ErrorAlert } from '../ui/ErrorAlert';
+import { useDialogAccessibility } from '../../hooks/useDialogAccessibility';
 
 interface SchemeEligibilityModalProps {
   scheme: GovernmentScheme;
   result: SchemeEligibilityResult | null;
   isOpen: boolean;
   onClose: () => void;
+  isLoading?: boolean;
+  error?: string | null;
+  onRetry?: () => void;
 }
 
 export const SchemeEligibilityModal: React.FC<SchemeEligibilityModalProps> = ({
   scheme,
   result,
   isOpen,
-  onClose
+  onClose,
+  isLoading = false,
+  error = null,
+  onRetry,
 }) => {
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  useDialogAccessibility(isOpen, onClose, dialogRef);
+
   if (!isOpen) return null;
 
   const isEligible = result?.status === 'ELIGIBLE';
   const isPossibly = result?.status === 'POSSIBLY_ELIGIBLE';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-100 p-6 space-y-5">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={scheme.name}
+        tabIndex={-1}
+        className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-100 p-4 sm:p-6 space-y-5 focus:outline-none"
+      >
         {/* Header */}
-        <div className="flex items-start justify-between gap-4 pb-4 border-b border-slate-100">
-          <div>
-            <div className="flex items-center gap-2">
+        <div className="flex items-start justify-between gap-3 pb-4 border-b border-slate-100">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs font-semibold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">
                 {scheme.category}
               </span>
@@ -34,20 +58,32 @@ export const SchemeEligibilityModal: React.FC<SchemeEligibilityModalProps> = ({
                 {scheme.government_type} • {scheme.state}
               </span>
             </div>
-            <h2 className="text-xl font-bold text-slate-800 mt-1">{scheme.name}</h2>
+            <h2 className="text-lg sm:text-xl font-bold text-slate-800 mt-1 break-words">{scheme.name}</h2>
             <p className="text-xs text-slate-500 font-mono mt-0.5">Code: {scheme.scheme_code}</p>
           </div>
           <button
+            type="button"
+            aria-label="Close eligibility modal"
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition"
+            className="min-w-[40px] min-h-[40px] p-2 inline-flex items-center justify-center text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Eligibility Status Banner */}
-        {result && (
-          <div className={`p-4 rounded-xl border flex items-center justify-between gap-4 ${
+        {/* Loading / Error / Eligibility Status Banner */}
+        {isLoading ? (
+          <div className="p-4 rounded-xl border border-slate-100 bg-slate-50/80">
+            <SkeletonText lines={4} />
+          </div>
+        ) : error ? (
+          <ErrorAlert
+            title="Eligibility Check Failed"
+            message={error}
+            onRetry={onRetry}
+          />
+        ) : result && (
+          <div className={`p-4 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 ${
             isEligible
               ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
               : isPossibly

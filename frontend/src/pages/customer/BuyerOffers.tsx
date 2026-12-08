@@ -18,11 +18,21 @@ import { reviewsApi } from '../../services/reviewsApi';
 import { Offer } from '../../types';
 import { NegotiationTimeline } from '../../components/common/NegotiationTimeline';
 import { StarRating } from '../../components/common/StarRating';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { Button } from '../../components/ui/Button';
+import { CardSkeleton } from '../../components/ui/Skeleton';
+import { ErrorAlert } from '../../components/ui/ErrorAlert';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { useToast } from '../../components/ui/Toast';
+import { useConfirm } from '../../components/ui/ConfirmModal';
 
 export const CustomerBuyerOffers: React.FC = () => {
   const [offers, setOffers] = useState<Offer[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const toast = useToast();
+  const confirmAction = useConfirm();
 
   // Counter Modal
   const [counteringOffer, setCounteringOffer] = useState<Offer | null>(null);
@@ -42,11 +52,13 @@ export const CustomerBuyerOffers: React.FC = () => {
 
   const fetchOffers = async () => {
     setLoading(true);
+    setError(null);
     try {
       const data = await offersApi.getOffers();
       setOffers(data);
     } catch (err) {
       console.error('Failed to load offers:', err);
+      setError('Unable to load your direct trade offers right now. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -57,24 +69,36 @@ export const CustomerBuyerOffers: React.FC = () => {
   }, []);
 
   const handleAccept = async (offer: Offer) => {
-    if (!window.confirm(`Accept final terms at ₹${offer.offered_price}/${offer.unit}?`)) {
-      return;
-    }
+    const confirmed = await confirmAction({
+      title: 'Accept Final Terms',
+      message: `Accept final terms at ₹${offer.offered_price}/${offer.unit}?`,
+      confirmLabel: 'Accept Terms',
+      variant: 'primary',
+    });
+    if (!confirmed) return;
     try {
       const updated = await offersApi.acceptOffer(offer.id);
       setOffers((prev) => prev.map((o) => (o.id === offer.id ? updated : o)));
+      toast.success('Offer accepted successfully.');
     } catch (err: any) {
-      alert(err.response?.data?.detail || 'Failed to accept offer');
+      toast.error(err.response?.data?.detail || 'Failed to accept offer');
     }
   };
 
   const handleReject = async (offer: Offer) => {
-    if (!window.confirm(`Decline this proposal for ${offer.produce_name}?`)) return;
+    const confirmed = await confirmAction({
+      title: 'Decline Proposal',
+      message: `Decline this proposal for ${offer.produce_name}?`,
+      confirmLabel: 'Decline',
+      variant: 'danger',
+    });
+    if (!confirmed) return;
     try {
       const updated = await offersApi.rejectOffer(offer.id);
       setOffers((prev) => prev.map((o) => (o.id === offer.id ? updated : o)));
+      toast.info('Proposal declined.');
     } catch (err: any) {
-      alert(err.response?.data?.detail || 'Failed to decline offer');
+      toast.error(err.response?.data?.detail || 'Failed to decline offer');
     }
   };
 
@@ -94,8 +118,9 @@ export const CustomerBuyerOffers: React.FC = () => {
       });
       setOffers((prev) => prev.map((o) => (o.id === counteringOffer.id ? updated : o)));
       setCounteringOffer(null);
+      toast.success('Counter offer sent to farmer.');
     } catch (err: any) {
-      alert(err.response?.data?.detail || 'Failed to send counter offer');
+      toast.error(err.response?.data?.detail || 'Failed to send counter offer');
     } finally {
       setSubmittingCounter(false);
     }
@@ -124,7 +149,7 @@ export const CustomerBuyerOffers: React.FC = () => {
         setReviewSuccess(false);
       }, 1500);
     } catch (err: any) {
-      alert(err.response?.data?.detail || 'Failed to submit farmer rating');
+      toast.error(err.response?.data?.detail || 'Failed to submit farmer rating');
     } finally {
       setSubmittingReview(false);
     }
@@ -138,26 +163,25 @@ export const CustomerBuyerOffers: React.FC = () => {
   return (
     <div className="space-y-6 pb-12">
       {/* Top Banner */}
-      <div className="flex flex-wrap items-center justify-between gap-4 bg-gradient-to-r from-emerald-800 to-emerald-950 text-white p-6 rounded-2xl shadow-lg">
-        <div className="space-y-1">
-          <span className="px-2.5 py-0.5 rounded-full bg-emerald-700/80 text-[11px] font-bold tracking-wide uppercase">
-            Direct Trade Engine
-          </span>
-          <h1 className="text-2xl sm:text-3xl font-black">Negotiations & Offers with Farmers</h1>
-          <p className="text-xs sm:text-sm text-emerald-100/90 max-w-2xl">
-            Track direct farmer proposals, counter-offer prices, inspect quality grades, and rate growers upon successful delivery.
-          </p>
-        </div>
-
-        <button
-          onClick={fetchOffers}
-          disabled={loading}
-          className="flex items-center gap-2 px-4 py-2 bg-emerald-700 hover:bg-emerald-600 text-white rounded-xl text-xs font-bold transition shadow-sm"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-          <span>Refresh Offers</span>
-        </button>
-      </div>
+      <PageHeader
+        variant="buyer"
+        badge="Direct Trade Engine"
+        badgeIcon={ArrowRightLeft}
+        title="Negotiations & Offers with Farmers"
+        subtitle="Track direct farmer proposals, counter-offer prices, inspect quality grades, and rate growers upon successful delivery."
+        actions={
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={RefreshCw}
+            onClick={fetchOffers}
+            disabled={loading}
+            isLoading={loading}
+          >
+            Refresh Offers
+          </Button>
+        }
+      />
 
       {/* Filter Tabs */}
       <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
@@ -178,18 +202,23 @@ export const CustomerBuyerOffers: React.FC = () => {
 
       {/* Offers List */}
       {loading ? (
-        <div className="text-center py-16 space-y-3">
-          <RefreshCw className="w-8 h-8 mx-auto text-emerald-600 animate-spin" />
-          <p className="text-sm font-semibold text-slate-600">Loading your direct offers...</p>
-        </div>
+        <CardSkeleton count={3} columns="grid-cols-1 gap-4" />
+      ) : error ? (
+        <ErrorAlert
+          variant="card"
+          title="Could Not Load Offers"
+          message={error}
+          onRetry={fetchOffers}
+        />
       ) : filteredOffers.length === 0 ? (
-        <div className="text-center py-16 bg-white border border-slate-200 rounded-2xl p-8 space-y-3">
-          <Inbox className="w-12 h-12 mx-auto text-slate-300" />
-          <h3 className="text-base font-bold text-slate-700">No active offers found</h3>
-          <p className="text-xs text-slate-500 max-w-md mx-auto">
-            You have no negotiations matching this filter. Send offers to farmers from your requirements or browse marketplace listings.
-          </p>
-        </div>
+        <EmptyState
+          icon={Inbox}
+          title="No Active Offers Found"
+          description="You have no negotiations matching this filter. Post a requirement or browse live produce listings."
+          actionLabel={statusFilter !== 'ALL' ? 'Show All Offers' : 'Browse Marketplace'}
+          actionTo={statusFilter === 'ALL' ? '/marketplace' : undefined}
+          onAction={statusFilter !== 'ALL' ? () => setStatusFilter('ALL') : undefined}
+        />
       ) : (
         <div className="space-y-6">
           {filteredOffers.map((offer) => (
@@ -329,8 +358,17 @@ export const CustomerBuyerOffers: React.FC = () => {
 
       {/* Counter Offer Modal */}
       {counteringOffer && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-slate-100">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-sm"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setCounteringOffer(null);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="bg-white rounded-2xl max-w-md w-full max-h-[90vh] overflow-y-auto p-4 sm:p-6 space-y-4 shadow-2xl border border-slate-100"
+          >
             <h3 className="font-bold text-lg text-slate-800">
               Propose Counter Price
             </h3>
@@ -389,8 +427,17 @@ export const CustomerBuyerOffers: React.FC = () => {
 
       {/* Farmer Rating Modal */}
       {reviewingOffer && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-slate-100">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-sm"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setReviewingOffer(null);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="bg-white rounded-2xl max-w-md w-full max-h-[90vh] overflow-y-auto p-4 sm:p-6 space-y-4 shadow-2xl border border-slate-100"
+          >
             <h3 className="font-bold text-lg text-slate-800">
               Rate Farmer & Harvest Quality
             </h3>
@@ -407,22 +454,22 @@ export const CustomerBuyerOffers: React.FC = () => {
             ) : (
               <>
                 <div className="space-y-3 pt-2">
-                  <div className="flex items-center justify-between p-2.5 bg-slate-50 rounded-xl border border-slate-100">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 bg-slate-50 rounded-xl border border-slate-100">
                     <span className="text-xs font-semibold text-slate-700">Overall Rating</span>
                     <StarRating value={reviewRating} onChange={setReviewRating} size="md" />
                   </div>
 
-                  <div className="flex items-center justify-between p-2.5 bg-slate-50 rounded-xl border border-slate-100">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 bg-slate-50 rounded-xl border border-slate-100">
                     <span className="text-xs font-semibold text-slate-700">Produce Freshness & Quality</span>
                     <StarRating value={qualRating} onChange={setQualRating} size="sm" />
                   </div>
 
-                  <div className="flex items-center justify-between p-2.5 bg-slate-50 rounded-xl border border-slate-100">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 bg-slate-50 rounded-xl border border-slate-100">
                     <span className="text-xs font-semibold text-slate-700">Communication & Responsiveness</span>
                     <StarRating value={commRating} onChange={setCommRating} size="sm" />
                   </div>
 
-                  <div className="flex items-center justify-between p-2.5 bg-slate-50 rounded-xl border border-slate-100">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 bg-slate-50 rounded-xl border border-slate-100">
                     <span className="text-xs font-semibold text-slate-700">Delivery & Handover Promptness</span>
                     <StarRating value={delRating} onChange={setDelRating} size="sm" />
                   </div>

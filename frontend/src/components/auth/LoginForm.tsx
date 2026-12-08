@@ -19,6 +19,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { authApi, RoleOption } from '../../services/authApi';
 import { UserRole } from '../../types';
+import { useDialogAccessibility } from '../../hooks/useDialogAccessibility';
 
 interface LoginFormProps {
   onSuccess: (role: string) => void;
@@ -50,6 +51,8 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
   const [isSuccess, setIsSuccess] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [showGoogleModal, setShowGoogleModal] = useState(false);
+  const googleModalRef = useRef<HTMLDivElement | null>(null);
+  useDialogAccessibility(showGoogleModal, () => setShowGoogleModal(false), googleModalRef);
   const [accountOptions, setAccountOptions] = useState<RoleOption[] | null>(null);
   const [lookupPrompt, setLookupPrompt] = useState<string>('Which account would you like to access?');
   const [selectedRole, setSelectedRole] = useState<UserRole | null>(null);
@@ -304,7 +307,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
             transition={{ duration: 0.25 }}
             className="overflow-hidden"
           >
-            <div className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-start gap-3 text-xs font-semibold text-emerald-800 shadow-xs">
+            <div className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-start gap-3 text-xs font-semibold text-emerald-800 shadow-sm">
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
               <div className="flex-1">{registrationNotice}</div>
               <button
@@ -329,15 +332,16 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
             transition={{ duration: 0.25 }}
             className="overflow-hidden"
           >
-            <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-2xl flex items-start gap-3 text-xs font-semibold text-rose-800 shadow-xs">
-              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+            <div role="alert" className="p-3.5 bg-rose-50 border border-rose-200 rounded-2xl flex items-start gap-3 text-xs font-semibold text-rose-800 shadow-sm">
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" aria-hidden="true" />
               <div className="flex-1">{error}</div>
               <button
                 type="button"
+                aria-label="Dismiss error message"
                 onClick={() => setError(null)}
-                className="text-rose-400 hover:text-rose-700 p-0.5"
+                className="text-rose-500 hover:text-rose-700 p-0.5 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
           </motion.div>
@@ -345,7 +349,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
       </AnimatePresence>
 
       {/* Authentication Form */}
-      <form onSubmit={handleSubmit} className="space-y-4.5">
+      <form onSubmit={handleSubmit} className="space-y-4">
         {/* Email Address or Mobile Number with Minimalist Bottom-Border */}
         <div className="space-y-1.5 group">
           <label
@@ -386,7 +390,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
                   <ShieldCheck className="w-4 h-4 text-[#166534] shrink-0" />
                   <span>{lookupPrompt}</span>
                 </div>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   {accountOptions.map((opt) => {
                     const active = selectedRole === opt.role;
                     return (
@@ -447,11 +451,11 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                tabIndex={-1}
+                aria-pressed={showPassword}
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
-                className="absolute right-1 text-slate-400 hover:text-[#166534] p-1.5 rounded-lg transition-colors"
+                className="absolute right-1 text-slate-500 hover:text-[#166534] p-1.5 rounded-lg transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#166534]"
               >
-                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                {showPassword ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
               </button>
             </div>
           </div>
@@ -499,7 +503,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
               ) : isSuccess ? (
                 <>
                   <CheckCircle2 className="w-4 h-4 text-emerald-200" />
-                  <span>✓ Sign In Successful</span>
+                  <span>Sign In Successful</span>
                 </>
               ) : accountOptions && !selectedRole ? (
                 <span>Select an Account Role Above</span>
@@ -545,7 +549,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
           type="button"
           onClick={handleGoogleClick}
           disabled={isLoading || isSuccess || isGoogleLoading}
-          className="w-full h-11 px-4 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-slate-100/90 text-xs font-bold text-slate-700 flex items-center justify-center gap-3 transition-colors hover:shadow-xs active:bg-slate-200/60 disabled:opacity-60 disabled:cursor-not-allowed"
+          className="w-full h-11 px-4 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-slate-100/90 text-xs font-bold text-slate-700 flex items-center justify-center gap-3 transition-colors hover:shadow-sm active:bg-slate-200/60 disabled:opacity-60 disabled:cursor-not-allowed"
         >
           {isGoogleLoading ? (
             <>
@@ -582,23 +586,35 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
       {/* Google OAuth Configuration & Guidance Modal (When Credentials Not Set in Env) */}
       <AnimatePresence>
         {showGoogleModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-[2px]"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setShowGoogleModal(false);
+            }}
+          >
             <motion.div
+              ref={googleModalRef}
+              role="dialog"
+              aria-modal="true"
+              aria-label="Google OAuth Setup Required"
+              tabIndex={-1}
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="bg-white rounded-3xl p-6 sm:p-7 max-w-md w-full shadow-2xl border border-slate-100 relative space-y-4"
+              className="bg-white rounded-3xl p-4 sm:p-7 max-w-md w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-100 relative space-y-4 focus:outline-none"
             >
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
                     <Info className="w-4 h-4" />
                   </div>
-                  <h3 className="text-sm font-bold text-slate-900">Google OAuth Setup Required</h3>
+                  <h3 className="text-sm font-bold text-slate-900 truncate">Google OAuth Setup Required</h3>
                 </div>
                 <button
+                  type="button"
+                  aria-label="Close Google setup modal"
                   onClick={() => setShowGoogleModal(false)}
-                  className="p-1 text-slate-400 hover:text-slate-700"
+                  className="min-w-[40px] min-h-[40px] p-2 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition shrink-0"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -611,13 +627,13 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
               <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs text-slate-700 space-y-2 font-mono">
                 <div>
                   <span className="font-semibold text-slate-900">Frontend (.env):</span>
-                  <div className="text-[11px] text-emerald-800 bg-white p-1.5 rounded mt-0.5 border border-slate-200 select-all">
+                  <div className="text-[11px] text-emerald-800 bg-white p-1.5 rounded mt-0.5 border border-slate-200 select-all break-all">
                     VITE_GOOGLE_CLIENT_ID=&lt;your-client-id&gt;.apps.googleusercontent.com
                   </div>
                 </div>
                 <div>
                   <span className="font-semibold text-slate-900">Backend (.env):</span>
-                  <div className="text-[11px] text-emerald-800 bg-white p-1.5 rounded mt-0.5 border border-slate-200 select-all">
+                  <div className="text-[11px] text-emerald-800 bg-white p-1.5 rounded mt-0.5 border border-slate-200 select-all break-all">
                     GOOGLE_CLIENT_ID=&lt;your-client-id&gt;.apps.googleusercontent.com
                   </div>
                 </div>

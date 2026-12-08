@@ -5,12 +5,9 @@ import {
   Droplets,
   Radio,
   Sun,
-  Wind,
-  ShieldCheck,
-  TrendingUp,
   Cpu,
   Layers,
-  Thermometer
+  CheckCircle2,
 } from 'lucide-react';
 import { StoryStepInfo, WeatherType } from '../state/useFarm3DStore';
 
@@ -25,27 +22,42 @@ export const CinematicHUD: React.FC<CinematicHUDProps> = ({
   weather,
   growthProgress,
 }) => {
+  const airTemp = weather === 'RAIN' || weather === 'STORM' ? '22.4°C' : '28.5°C';
+  const humidity = weather === 'RAIN' || weather === 'STORM' ? '88%' : '62%';
+  const windSpeed = weather === 'STORM' ? '38 km/h' : '12 km/h';
+  const solarPower = weather === 'RAIN' || weather === 'STORM' ? '1.2 kW' : '4.8 kW';
+
   return (
-    <div className="pointer-events-none absolute inset-0 z-20 p-6 flex justify-between items-start">
+    <div className="pointer-events-none absolute inset-0 z-20 p-3 sm:p-5 lg:p-6 flex flex-col md:flex-row md:justify-between items-start gap-2.5 sm:gap-4 pb-24 sm:pb-28">
       {/* --- Left Telemetry HUD Card --- */}
-      <div className="pointer-events-auto w-80 max-w-[calc(100vw-3rem)] bg-slate-950/80 backdrop-blur-xl border border-white/15 rounded-3xl p-5 shadow-2xl text-white space-y-4 animate-in fade-in slide-in-from-left duration-300">
+      <div className="pointer-events-auto w-full sm:w-80 max-w-full bg-slate-950/85 backdrop-blur-xl border border-white/15 rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 shadow-2xl text-white space-y-3 sm:space-y-4 animate-in fade-in slide-in-from-left duration-300 motion-reduce:animate-none">
         {/* Brand Header */}
-        <div className="flex items-center justify-between pb-3 border-b border-white/10">
+        <div className="flex items-center justify-between pb-2.5 sm:pb-3 border-b border-white/10">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 flex items-center justify-center">
-              <Cpu className="w-4 h-4" />
+            <div className="w-8 h-8 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 flex items-center justify-center shrink-0">
+              <Cpu className="w-4 h-4" aria-hidden="true" />
             </div>
-            <div>
-              <h3 className="font-extrabold text-sm tracking-tight text-white">AgriVision 3D Twin</h3>
-              <span className="text-[10px] text-emerald-400 font-bold uppercase tracking-wider block -mt-0.5">
+            <div className="min-w-0">
+              <h3 className="font-extrabold text-xs sm:text-sm tracking-tight text-white truncate">AgriVision 3D Twin</h3>
+              <span className="text-[10px] text-emerald-400 font-bold uppercase tracking-wider block -mt-0.5 truncate">
                 Precision Agritech OS
               </span>
             </div>
           </div>
 
-          <span className="flex items-center gap-1 text-[10px] font-bold text-emerald-400 bg-emerald-500/20 px-2 py-0.5 rounded-md">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span className="flex items-center gap-1 text-[10px] font-bold text-emerald-400 bg-emerald-500/20 px-2 py-0.5 rounded-md shrink-0">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse motion-reduce:animate-none" aria-hidden="true"></span>
             LIVE
+          </span>
+        </div>
+
+        {/* Compact Micro-Climate Strip for Mobile (< md screens where side card moves into compact chip bar) */}
+        <div className="flex md:hidden items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-white/5 border border-white/10 text-[11px]">
+          <span className="inline-flex items-center gap-1 font-bold text-amber-300 shrink-0">
+            <Sun className="w-3.5 h-3.5" aria-hidden="true" /> {weather}
+          </span>
+          <span className="text-slate-300 font-semibold truncate">
+            {airTemp} · {humidity} RH · {solarPower}
           </span>
         </div>
 
@@ -123,8 +135,9 @@ export const CinematicHUD: React.FC<CinematicHUDProps> = ({
                 <span className="text-[10px] text-slate-400 block">NDVI Health Index</span>
                 <strong className="text-emerald-400 text-sm">0.86 (Prime)</strong>
               </div>
-              <div className="p-2.5 bg-emerald-500/10 border border-emerald-500/30 rounded-xl col-span-2 text-emerald-300 text-xs">
-                ✅ 94% Healthy Foliage • 6% Water Stressed Area Detected
+              <div className="p-2.5 bg-emerald-500/10 border border-emerald-500/30 rounded-xl col-span-2 text-emerald-300 text-xs flex items-center gap-1.5">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
+                <span>94% Healthy Foliage · 6% Water Stressed Area Detected</span>
               </div>
             </div>
           </div>
@@ -157,10 +170,10 @@ export const CinematicHUD: React.FC<CinematicHUDProps> = ({
       </div>
 
       {/* --- Right Weather & Energy Telemetry Card --- */}
-      <div className="pointer-events-auto hidden sm:flex flex-col gap-3 w-64 bg-slate-950/80 backdrop-blur-xl border border-white/15 rounded-3xl p-4 shadow-2xl text-white animate-in fade-in slide-in-from-right duration-300">
+      <div className="pointer-events-auto hidden md:flex flex-col gap-3 w-56 lg:w-64 bg-slate-950/85 backdrop-blur-xl border border-white/15 rounded-3xl p-4 shadow-2xl text-white animate-in fade-in slide-in-from-right duration-300 motion-reduce:animate-none">
         <div className="flex items-center justify-between pb-2 border-b border-white/10 text-xs font-extrabold text-slate-300">
           <span className="flex items-center gap-1.5">
-            <Sun className="w-3.5 h-3.5 text-amber-400" /> Micro-Climate
+            <Sun className="w-3.5 h-3.5 text-amber-400" aria-hidden="true" /> Micro-Climate
           </span>
           <span className="text-[10px] text-slate-400">{weather}</span>
         </div>
@@ -168,19 +181,19 @@ export const CinematicHUD: React.FC<CinematicHUDProps> = ({
         <div className="grid grid-cols-2 gap-2 text-xs">
           <div className="p-2 bg-white/5 rounded-xl border border-white/10">
             <span className="text-[10px] text-slate-400 block">Air Temp</span>
-            <strong className="text-white font-bold">{weather === 'RAIN' || weather === 'STORM' ? '22.4°C' : '28.5°C'}</strong>
+            <strong className="text-white font-bold">{airTemp}</strong>
           </div>
           <div className="p-2 bg-white/5 rounded-xl border border-white/10">
             <span className="text-[10px] text-slate-400 block">Humidity</span>
-            <strong className="text-white font-bold">{weather === 'RAIN' || weather === 'STORM' ? '88%' : '62%'}</strong>
+            <strong className="text-white font-bold">{humidity}</strong>
           </div>
           <div className="p-2 bg-white/5 rounded-xl border border-white/10">
             <span className="text-[10px] text-slate-400 block">Wind Velocity</span>
-            <strong className="text-white font-bold">{weather === 'STORM' ? '38 km/h' : '12 km/h'}</strong>
+            <strong className="text-white font-bold">{windSpeed}</strong>
           </div>
           <div className="p-2 bg-white/5 rounded-xl border border-white/10">
             <span className="text-[10px] text-slate-400 block">Solar Power</span>
-            <strong className="text-emerald-400 font-bold">{weather === 'RAIN' || weather === 'STORM' ? '1.2 kW' : '4.8 kW'}</strong>
+            <strong className="text-emerald-400 font-bold">{solarPower}</strong>
           </div>
         </div>
       </div>

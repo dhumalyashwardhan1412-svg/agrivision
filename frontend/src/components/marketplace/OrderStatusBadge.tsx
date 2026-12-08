@@ -1,4 +1,5 @@
 import React from 'react';
+import { Truck, CheckCircle2 } from 'lucide-react';
 import { OrderStatus } from '../../types';
 import { Badge } from '../ui/Badge';
 
@@ -15,9 +16,9 @@ export const OrderStatusBadge: React.FC<OrderStatusBadgeProps> = ({ status }) =>
     case 'PACKED':
       return <Badge variant="purple">HARVESTED & PACKED</Badge>;
     case 'IN_TRANSIT':
-      return <Badge variant="amber">IN TRANSIT 🚚</Badge>;
+      return <Badge variant="amber" icon={Truck}>IN TRANSIT</Badge>;
     case 'DELIVERED':
-      return <Badge variant="green">DELIVERED ✅</Badge>;
+      return <Badge variant="green" icon={CheckCircle2}>DELIVERED</Badge>;
     case 'CANCELLED':
       return <Badge variant="red">CANCELLED</Badge>;
     default:

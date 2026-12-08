@@ -9,7 +9,8 @@ import {
   MessageSquare,
   Volume2,
   AlertCircle,
-  Mic
+  Mic,
+  Zap
 } from 'lucide-react';
 import { Button } from '../ui/Button';
 import { aiApi } from '../../services/aiApi';
@@ -20,6 +21,7 @@ import { useSpeechSynthesis } from '../../hooks/useSpeechSynthesis';
 import { VoiceInputButton } from '../voice/VoiceInputButton';
 import { VoiceOutputControl } from '../voice/VoiceOutputControl';
 import { LanguageSelector } from '../common/LanguageSelector';
+import { useDialogAccessibility } from '../../hooks/useDialogAccessibility';
 
 interface AgriGuideDrawerProps {
   farmId?: number;
@@ -28,6 +30,14 @@ interface AgriGuideDrawerProps {
 export const AgriGuideDrawer: React.FC<AgriGuideDrawerProps> = ({ farmId }) => {
   const { language, t } = useLanguage();
   const [isOpen, setIsOpen] = useState<boolean>(false);
+  const drawerRef = useRef<HTMLDivElement | null>(null);
+  useDialogAccessibility(
+    isOpen,
+    () => {
+      setIsOpen(false);
+    },
+    drawerRef
+  );
   const [input, setInput] = useState<string>('');
   const [isLoading, setIsLoading] = useState<boolean>(false);
 
@@ -36,11 +46,14 @@ export const AgriGuideDrawer: React.FC<AgriGuideDrawerProps> = ({ farmId }) => {
     isSpeaking,
     isPaused,
     currentSpeakingText,
+    errorMessage: ttsError,
+    voiceNotice: ttsNotice,
     speak,
     pause,
     resume,
     stop
   } = useSpeechSynthesis();
+  const [speakingMessageId, setSpeakingMessageId] = useState<string | null>(null);
 
   // Voice Input hook
   const {
@@ -173,18 +186,20 @@ export const AgriGuideDrawer: React.FC<AgriGuideDrawerProps> = ({ farmId }) => {
     <>
       {/* Floating Action Button */}
       <button
+        type="button"
         onClick={() => setIsOpen(true)}
-        className="fixed bottom-6 right-6 z-40 flex items-center gap-2.5 bg-gradient-to-r from-agri-700 to-emerald-600 text-white font-bold px-4 py-3 rounded-full shadow-2xl hover:scale-105 hover:shadow-agri-700/40 transition-all duration-300 border border-white/20"
+        className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40 flex items-center gap-2 bg-gradient-to-r from-agri-700 to-emerald-600 text-white font-bold px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-full shadow-2xl hover:scale-105 hover:shadow-agri-700/40 transition-all duration-300 motion-reduce:transition-none border border-white/20"
       >
-        <Bot className="w-5 h-5 text-amber-300 animate-bounce" />
-        <span className="text-sm">{t('agriGuide.title', 'Ask AgriGuide AI')}</span>
+        <Bot className="w-5 h-5 text-amber-300 animate-bounce motion-reduce:animate-none shrink-0" />
+        <span className="text-xs sm:text-sm whitespace-nowrap">{t('agriGuide.title', 'Ask AgriGuide AI')}</span>
       </button>
 
       {/* Drawer Overlay & Panel */}
       {isOpen && (
         <div className="fixed inset-0 z-50 overflow-hidden flex justify-end">
           <div
-            className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm transition-opacity"
+            aria-hidden="true"
+            className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm transition-opacity motion-reduce:transition-none"
             onClick={() => {
               stop();
               stopListening();
@@ -192,31 +207,40 @@ export const AgriGuideDrawer: React.FC<AgriGuideDrawerProps> = ({ farmId }) => {
             }}
           />
 
-          <div className="relative w-full max-w-md bg-white h-full shadow-2xl border-l border-slate-200 flex flex-col z-10 animate-in slide-in-from-right duration-300">
+          <div
+            ref={drawerRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="AgriGuide AI Assistant"
+            tabIndex={-1}
+            className="relative w-full max-w-full sm:max-w-md bg-white h-full shadow-2xl border-l border-slate-200 flex flex-col z-10 overflow-x-hidden animate-in slide-in-from-right duration-300 motion-reduce:animate-none focus:outline-none"
+          >
             {/* Header */}
-            <div className="p-4 bg-gradient-to-r from-slate-900 via-agri-950 to-slate-900 text-white flex items-center justify-between border-b border-slate-800">
-              <div className="flex items-center gap-3">
-                <div className="p-2 bg-emerald-500/20 text-emerald-400 rounded-xl border border-emerald-500/30">
+            <div className="p-3 sm:p-4 bg-gradient-to-r from-slate-900 via-agri-950 to-slate-900 text-white flex items-center justify-between gap-2 border-b border-slate-800">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="p-2 bg-emerald-500/20 text-emerald-400 rounded-xl border border-emerald-500/30 shrink-0">
                   <Bot className="w-5 h-5" />
                 </div>
-                <div>
-                  <h3 className="font-bold text-sm text-white flex items-center gap-1.5">
-                    {t('agriGuide.title', 'AgriGuide AI Assistant')}
-                    <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
+                <div className="min-w-0">
+                  <h3 className="font-bold text-xs sm:text-sm text-white flex items-center gap-1.5 truncate">
+                    <span className="truncate">{t('agriGuide.title', 'AgriGuide AI Assistant')}</span>
+                    <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
                   </h3>
-                  <p className="text-[11px] text-slate-300">{t('agriGuide.subtitle', 'Agronomy & Smart Farming Advisory')}</p>
+                  <p className="text-[11px] text-slate-300 truncate">{t('agriGuide.subtitle', 'Agronomy & Smart Farming Advisory')}</p>
                 </div>
               </div>
               
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5 shrink-0">
                 <LanguageSelector variant="dark" />
                 <button
+                  type="button"
+                  aria-label="Close AgriGuide drawer"
                   onClick={() => {
                     stop();
                     stopListening();
                     setIsOpen(false);
                   }}
-                  className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-white/10 transition"
+                  className="min-w-[40px] min-h-[40px] p-2 inline-flex items-center justify-center text-slate-300 hover:text-white rounded-lg hover:bg-white/10 transition"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -227,7 +251,7 @@ export const AgriGuideDrawer: React.FC<AgriGuideDrawerProps> = ({ farmId }) => {
             <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-slate-50">
               {messages.map((m) => {
                 const isUser = m.sender === 'user';
-                const isThisSpeaking = isSpeaking && currentSpeakingText === m.text;
+                const isThisSpeaking = isSpeaking && (speakingMessageId ? speakingMessageId === m.id : currentSpeakingText === m.text);
 
                 return (
                   <div key={m.id} className={`flex flex-col ${isUser ? 'items-end' : 'items-start'}`}>
@@ -261,10 +285,16 @@ export const AgriGuideDrawer: React.FC<AgriGuideDrawerProps> = ({ farmId }) => {
                               text={m.text}
                               isSpeakingThis={isThisSpeaking}
                               isPaused={isPaused}
-                              onSpeak={() => speak(m.text, language)}
+                              onSpeak={() => {
+                                setSpeakingMessageId(m.id);
+                                speak(m.text, language);
+                              }}
                               onPause={pause}
                               onResume={resume}
-                              onStop={stop}
+                              onStop={() => {
+                                setSpeakingMessageId(null);
+                                stop();
+                              }}
                             />
                           )}
                         </div>
@@ -282,10 +312,12 @@ export const AgriGuideDrawer: React.FC<AgriGuideDrawerProps> = ({ farmId }) => {
                         {m.suggested_actions.map((chip, idx) => (
                           <button
                             key={idx}
+                            type="button"
                             onClick={() => handleSend(chip)}
-                            className="text-[11px] font-medium bg-emerald-50 text-emerald-800 border border-emerald-200 px-2.5 py-1 rounded-full hover:bg-emerald-100 transition shadow-2xs"
+                            className="inline-flex items-center gap-1 text-[11px] font-medium bg-emerald-50 text-emerald-800 border border-emerald-200 px-2.5 py-1 rounded-full hover:bg-emerald-100 transition shadow-sm"
                           >
-                            ⚡ {chip}
+                            <Zap className="w-3 h-3 text-emerald-600 shrink-0" aria-hidden="true" />
+                            <span>{chip}</span>
                           </button>
                         ))}
                       </div>
@@ -307,11 +339,11 @@ export const AgriGuideDrawer: React.FC<AgriGuideDrawerProps> = ({ farmId }) => {
                 </div>
               )}
 
-              {/* Voice Error Notification */}
-              {voiceError && (
-                <div className="p-3 bg-amber-50 border border-amber-200 rounded-2xl text-xs text-amber-900 flex items-start gap-2">
-                  <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                  <span>{voiceError}</span>
+              {/* Voice Input / TTS Fallback Notification */}
+              {(voiceError || ttsError || ttsNotice) && (
+                <div role="status" className="p-3 bg-amber-50 border border-amber-200 rounded-2xl text-xs text-amber-900 flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />
+                  <span>{voiceError || ttsError || ttsNotice}</span>
                 </div>
               )}
 
@@ -331,7 +363,7 @@ export const AgriGuideDrawer: React.FC<AgriGuideDrawerProps> = ({ farmId }) => {
                   e.preventDefault();
                   handleSend();
                 }}
-                className="flex items-center gap-2"
+                className="flex items-center gap-1.5 sm:gap-2 min-w-0"
               >
                 {/* Voice Input Microphone Button */}
                 <VoiceInputButton
@@ -348,7 +380,7 @@ export const AgriGuideDrawer: React.FC<AgriGuideDrawerProps> = ({ farmId }) => {
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
                   placeholder={t('agriGuide.askPlaceholder', 'Ask in English, Hindi, or Marathi...')}
-                  className="flex-1 bg-slate-100 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-agri-600/30 focus:border-agri-600"
+                  className="flex-1 min-w-0 w-full bg-slate-100 border border-slate-200 rounded-xl px-3 sm:px-3.5 py-2.5 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-agri-600/30 focus:border-agri-600"
                 />
 
                 <Button
@@ -357,14 +389,21 @@ export const AgriGuideDrawer: React.FC<AgriGuideDrawerProps> = ({ farmId }) => {
                   variant="primary"
                   icon={Send}
                   disabled={!input.trim() || isLoading}
+                  className="shrink-0"
                 >
                   {t('agriGuide.send', 'Send')}
                 </Button>
               </form>
 
-              <div className="flex items-center justify-between text-[10px] text-slate-400 px-1">
-                <span>🎤 {t('agriGuide.tapToSpeak', 'Tap microphone to speak')}</span>
-                <span>🔊 {t('agriGuide.listen', 'Listen to answers')}</span>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-400 px-1">
+                <span className="inline-flex items-center gap-1">
+                  <Mic className="w-3 h-3 text-slate-400" aria-hidden="true" />
+                  <span>{t('agriGuide.tapToSpeak', 'Tap microphone to speak')}</span>
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <Volume2 className="w-3 h-3 text-slate-400" aria-hidden="true" />
+                  <span>{t('agriGuide.listen', 'Listen to answers')}</span>
+                </span>
               </div>
             </div>
           </div>

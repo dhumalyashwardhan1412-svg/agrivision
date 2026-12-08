@@ -4,6 +4,12 @@ import { Card, CardHeader, CardTitle, CardDescription } from '../../components/u
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { Modal } from '../../components/ui/Modal';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { CardSkeleton } from '../../components/ui/Skeleton';
+import { ErrorAlert } from '../../components/ui/ErrorAlert';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { useToast } from '../../components/ui/Toast';
+import { useConfirm } from '../../components/ui/ConfirmModal';
 import { farmApi } from '../../services/farmApi';
 import { useAuth } from '../../context/AuthContext';
 import { Farm } from '../../types';
@@ -11,6 +17,8 @@ import { formatINR } from '../../utils/formatters';
 
 export const FarmManagement: React.FC = () => {
   const { user } = useAuth();
+  const toast = useToast();
+  const confirmAction = useConfirm();
   const [farms, setFarms] = useState<Farm[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [name, setName] = useState('');
@@ -24,13 +32,20 @@ export const FarmManagement: React.FC = () => {
   const [irrigation, setIrrigation] = useState(user?.farmer_profile?.irrigation_source || user?.irrigation_source || 'Drip');
   const [budget, setBudget] = useState('75000');
   const [isLoading, setIsLoading] = useState(false);
+  const [isFetchingFarms, setIsFetchingFarms] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
 
   const loadFarms = async () => {
+    setIsFetchingFarms(true);
+    setFetchError(null);
     try {
       const data = await farmApi.getMyFarms();
       setFarms(data);
     } catch (err) {
       console.error('Failed to load farms', err);
+      setFetchError('Unable to load your farm profiles right now. Please try again.');
+    } finally {
+      setIsFetchingFarms(false);
     }
   };
 
@@ -57,39 +72,68 @@ export const FarmManagement: React.FC = () => {
         longitude: 75.8573,
       });
       setIsModalOpen(false);
+      toast.success('Farm profile created successfully.');
       await loadFarms();
     } catch (err) {
       console.error('Failed to create farm', err);
-      alert('Error creating farm record. Please verify fields.');
+      toast.error('Error creating farm record. Please verify fields.');
     } finally {
       setIsLoading(false);
     }
   };
 
   const handleDeleteFarm = async (farmId: number) => {
-    if (confirm('Are you sure you want to remove this farm profile?')) {
+    const confirmed = await confirmAction({
+      title: 'Delete Farm Profile',
+      message: 'Are you sure you want to remove this farm profile?',
+      confirmLabel: 'Delete Farm',
+      variant: 'danger',
+    });
+    if (!confirmed) return;
+    try {
       await farmApi.deleteFarm(farmId);
+      toast.success('Farm profile removed.');
       await loadFarms();
+    } catch (err) {
+      console.error('Failed to delete farm', err);
+      toast.error('Failed to remove farm profile.');
     }
   };
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-            Farm & Land Profiling
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Manage your land parcels, irrigation infrastructure, and soil zones.
-          </p>
-        </div>
-        <Button variant="primary" icon={Plus} onClick={() => setIsModalOpen(true)}>
-          Register New Farm
-        </Button>
-      </div>
+      <PageHeader
+        variant="farmer"
+        badge="LAND & SOIL REGISTRY"
+        badgeIcon={Sprout}
+        title="Farm & Land Profiling"
+        subtitle="Manage your land parcels, irrigation infrastructure, and soil zones."
+        actions={
+          <Button variant="secondary" icon={Plus} onClick={() => setIsModalOpen(true)}>
+            Register New Farm
+          </Button>
+        }
+      />
 
       {/* Farms List */}
+      {isFetchingFarms ? (
+        <CardSkeleton count={2} columns="grid-cols-1 md:grid-cols-2 gap-6" />
+      ) : fetchError ? (
+        <ErrorAlert
+          variant="card"
+          title="Could Not Load Farm Profiles"
+          message={fetchError}
+          onRetry={loadFarms}
+        />
+      ) : farms.length === 0 ? (
+        <EmptyState
+          icon={Sprout}
+          title="No Farm Profiles Registered Yet"
+          description="Register your first parcel with soil texture, water source, and acreage to receive personalized crop plans."
+          actionLabel="Register Your First Farm"
+          onAction={() => setIsModalOpen(true)}
+        />
+      ) : (
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {farms.map((farm) => (
           <Card key={farm.id} className="p-6 space-y-5 border-slate-200/90 flex flex-col justify-between">
@@ -144,6 +188,7 @@ export const FarmManagement: React.FC = () => {
           </Card>
         ))}
       </div>
+      )}
 
       {/* Modal */}
       <Modal

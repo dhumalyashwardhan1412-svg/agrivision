@@ -20,7 +20,13 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(() => {
     const cached = localStorage.getItem('agrivision_user');
-    return cached ? JSON.parse(cached) : null;
+    if (!cached) return null;
+    try {
+      return JSON.parse(cached) as User;
+    } catch {
+      localStorage.removeItem('agrivision_user');
+      return null;
+    }
   });
   const [token, setToken] = useState<string | null>(() => localStorage.getItem('agrivision_token'));
   const [role, setRole] = useState<UserRole | null>(() => {

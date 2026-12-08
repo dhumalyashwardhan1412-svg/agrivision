@@ -4,6 +4,7 @@ from datetime import datetime
 import re
 import math
 from app.models.user import UserRole, UserAccountStatus
+from app.utils.language_mapping import resolve_state_rule, validate_language_code
 
 class UserRegister(BaseModel):
     email: EmailStr
@@ -13,7 +14,7 @@ class UserRegister(BaseModel):
     phone_number: Optional[str] = None
     phone_verification_token: Optional[str] = None
     role: Union[UserRole, str] = UserRole.FARMER
-    preferred_language: Optional[str] = "en" # en, hi, mr
+    preferred_language: Optional[str] = None # Strict allowlisted Indian language code
     state: Optional[str] = None
     district: Optional[str] = None
     address: Optional[str] = None
@@ -71,7 +72,13 @@ class UserRegister(BaseModel):
             raise ValueError("State contains invalid characters. Only letters, spaces, and hyphens are allowed")
         if sum(1 for char in v if char.isalpha()) < 2:
             raise ValueError("State must contain at least 2 letters")
-        return v
+        canonical = resolve_state_rule(v)
+        return canonical.state if canonical else v
+
+    @field_validator("preferred_language")
+    @classmethod
+    def validate_preferred_language(cls, v: Optional[str]) -> Optional[str]:
+        return validate_language_code(v)
 
     @field_validator("district")
     @classmethod
@@ -235,8 +242,11 @@ class UserResponse(BaseModel):
     phone_verified: bool = False
     avatar_url: Optional[str]
     address: Optional[str]
+    village: Optional[str] = None
+    city: Optional[str] = None
     state: Optional[str]
     district: Optional[str]
+    pincode: Optional[str] = None
     latitude: Optional[float]
     longitude: Optional[float]
     created_at: datetime
@@ -306,7 +316,13 @@ class UserProfileUpdate(BaseModel):
             raise ValueError("State contains invalid characters. Only letters, spaces, and hyphens are allowed")
         if sum(1 for char in v if char.isalpha()) < 2:
             raise ValueError("State must contain at least 2 letters")
-        return v
+        canonical = resolve_state_rule(v)
+        return canonical.state if canonical else v
+
+    @field_validator("preferred_language")
+    @classmethod
+    def validate_preferred_language(cls, v: Optional[str]) -> Optional[str]:
+        return validate_language_code(v)
 
     @field_validator("district")
     @classmethod

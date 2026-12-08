@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { getLanguageMetadata, getSpeechLocaleForLanguage } from '../utils/indianLanguages';
 
 // SpeechRecognition type declarations for browsers
 interface SpeechRecognitionErrorEvent extends Event {
@@ -39,17 +40,9 @@ export const useSpeechRecognition = (
   // Check browser support
   const isSupported = typeof window !== 'undefined' && ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window);
 
-  // Language mapping
+  // Language mapping across all supported Indian regional languages
   const getSpeechLangCode = (lang: string = 'en'): string => {
-    switch (lang.toLowerCase()) {
-      case 'hi':
-        return 'hi-IN';
-      case 'mr':
-        return 'mr-IN';
-      case 'en':
-      default:
-        return 'en-IN';
-    }
+    return getSpeechLocaleForLanguage(lang);
   };
 
   const startListening = useCallback(
@@ -128,8 +121,16 @@ export const useSpeechRecognition = (
             case 'network':
               setErrorMessage('Network error occurred during speech recognition.');
               break;
+            case 'language-not-supported':
+            case 'service-not-allowed': {
+              const langMeta = getLanguageMetadata(langCode);
+              setErrorMessage(
+                `Speech recognition for ${langMeta.name} (${langMeta.native}) is unavailable in this browser. You can still type your question or switch to Hindi/English.`
+              );
+              break;
+            }
             default:
-              setErrorMessage('Could not understand speech. Please try again.');
+              setErrorMessage('Could not understand speech. Please try again or type your question.');
               break;
           }
         };

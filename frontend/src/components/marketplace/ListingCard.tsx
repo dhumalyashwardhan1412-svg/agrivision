@@ -2,7 +2,7 @@ import React from 'react';
 import { CropListing } from '../../types';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
-import { ShoppingBag, Star, MapPin, User, Check } from 'lucide-react';
+import { ShoppingBag, Star, MapPin, User, Check, Leaf } from 'lucide-react';
 import { formatINR } from '../../utils/formatters';
 
 interface ListingCardProps {
@@ -18,12 +18,14 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing, onBuyNow }) =
         <img
           src={listing.image_url || 'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?w=600&auto=format&fit=crop&q=80'}
           alt={listing.title}
+          loading="lazy"
+          decoding="async"
           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
         />
         <div className="absolute top-3 left-3 flex flex-col gap-1">
           {listing.is_organic && (
-            <Badge variant="green" size="sm">
-              🌱 100% ORGANIC
+            <Badge variant="green" size="sm" icon={Leaf}>
+              100% ORGANIC
             </Badge>
           )}
           <span className="text-[10px] font-bold px-2 py-0.5 bg-slate-900/80 backdrop-blur-md text-white rounded-full">

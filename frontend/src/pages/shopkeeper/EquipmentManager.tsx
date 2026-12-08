@@ -3,38 +3,65 @@ import { Wrench, Plus, CheckCircle2, ShieldCheck } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardDescription } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { CardSkeleton } from '../../components/ui/Skeleton';
+import { ErrorAlert } from '../../components/ui/ErrorAlert';
+import { EmptyState } from '../../components/ui/EmptyState';
 import { marketApi } from '../../services/marketApi';
 import { Equipment } from '../../types';
 import { formatINR } from '../../utils/formatters';
 
 export const EquipmentManager: React.FC = () => {
   const [equipment, setEquipment] = useState<Equipment[]>([]);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadEq = async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const data = await marketApi.getEquipment();
+      setEquipment(data);
+    } catch (err) {
+      console.error('Failed to load rental machinery:', err);
+      setError('Unable to load machinery fleet right now. Please try again.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   useEffect(() => {
-    const loadEq = async () => {
-      try {
-        const data = await marketApi.getEquipment();
-        setEquipment(data);
-      } catch (err) {
-        console.error(err);
-      }
-    };
     loadEq();
   }, []);
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-            Machinery Fleet & Custom Hiring Management
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Configure hourly and daily rental tariffs, availability slots, and specifications.
-          </p>
-        </div>
-      </div>
+      <PageHeader
+        variant="dealer"
+        badge="MACHINERY & RENTALS"
+        badgeIcon={Wrench}
+        title="Machinery Fleet & Custom Hiring Management"
+        subtitle="Configure hourly and daily rental tariffs, availability slots, and specifications."
+      />
 
+      {isLoading ? (
+        <CardSkeleton count={3} columns="grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" />
+      ) : error ? (
+        <ErrorAlert
+          variant="card"
+          title="Could Not Load Equipment"
+          message={error}
+          onRetry={loadEq}
+        />
+      ) : equipment.length === 0 ? (
+        <EmptyState
+          icon={Wrench}
+          title="No Rental Machinery Listed"
+          description="Your custom hiring machinery inventory is currently empty."
+          actionLabel="Refresh Fleet"
+          onAction={loadEq}
+        />
+      ) : (
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {equipment.map((eq) => (
           <Card key={eq.id} className="p-5 space-y-4 border-slate-200/90 flex flex-col justify-between">
@@ -72,6 +99,7 @@ export const EquipmentManager: React.FC = () => {
           </Card>
         ))}
       </div>
+      )}
     </div>
   );
 };

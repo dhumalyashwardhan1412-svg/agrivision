@@ -17,8 +17,11 @@ export interface User {
   is_active: boolean;
   avatar_url?: string;
   address?: string;
+  village?: string;
+  city?: string;
   state?: string;
   district?: string;
+  pincode?: string;
   latitude?: number;
   longitude?: number;
   created_at: string;
@@ -37,6 +40,76 @@ export interface FarmerProfile {
   irrigation_source?: string;
   organic_certified: boolean;
   kisan_credit_card: boolean;
+  farm_name?: string;
+  farm_location?: string;
+  upi_id?: string;
+  upi_qr_url?: string;
+  bank_account_holder?: string;
+  bank_name?: string;
+  bank_account_number?: string;
+  bank_ifsc_code?: string;
+}
+
+export interface FarmerProfileSettings {
+  user_id: number;
+  farmer_profile_id: number;
+  farm_id?: number;
+  full_name: string;
+  email: string;
+  phone_number?: string;
+  avatar_url?: string;
+  preferred_language?: string;
+  farm_name?: string;
+  farm_location?: string;
+  total_land_area: number;
+  primary_crops?: string;
+  irrigation_source?: string;
+  farming_experience_years: number;
+  organic_certified: boolean;
+  kisan_credit_card: boolean;
+  village?: string;
+  city?: string;
+  district?: string;
+  state?: string;
+  pincode?: string;
+  address?: string;
+  upi_id?: string;
+  upi_qr_url?: string;
+  bank_account_holder?: string;
+  bank_name?: string;
+  bank_account_number?: string;
+  bank_ifsc_code?: string;
+}
+
+export interface FarmerProfileSettingsUpdate {
+  full_name?: string;
+  phone_number?: string;
+  preferred_language?: string;
+  farm_name?: string;
+  farm_location?: string;
+  total_land_area?: number;
+  primary_crops?: string;
+  irrigation_source?: string;
+  farming_experience_years?: number;
+  organic_certified?: boolean;
+  kisan_credit_card?: boolean;
+  village?: string;
+  city?: string;
+  district?: string;
+  state?: string;
+  pincode?: string;
+  address?: string;
+  upi_id?: string;
+  bank_account_holder?: string;
+  bank_name?: string;
+  bank_account_number?: string;
+  bank_ifsc_code?: string;
+}
+
+export interface FarmerUploadResponse {
+  message: string;
+  url?: string;
+  profile: FarmerProfileSettings;
 }
 
 export interface CustomerProfile {
@@ -509,6 +582,7 @@ export interface OrderItem {
   listing_id?: number;
   crop_name?: string;
   item_title?: string;
+  image_url?: string;
   quantity: number;
   unit: string;
   unit_price: number;
@@ -532,12 +606,58 @@ export interface Order {
   delivery_pincode: string;
   payment_method: string;
   payment_status?: string;
+  payment_reference?: string;
+  payment_mode?: string;
+  paid_at?: string;
+  payment_notes?: string;
   tracking_notes?: string;
   created_at: string;
   updated_at?: string;
   items: OrderItem[];
   customer_name?: string;
   farmer_name?: string;
+}
+
+export interface OrderPaymentItemSummary {
+  listing_id?: number;
+  item_title: string;
+  crop_name?: string;
+  image_url?: string;
+  quantity: number;
+  unit: string;
+  unit_price: number;
+  subtotal_inr: number;
+}
+
+export interface OrderPaymentDetails {
+  order_id: number;
+  order_number: string;
+  order_status: OrderStatus;
+  payment_method: string;
+  payment_status: string;
+  payment_reference?: string;
+  payment_mode?: string;
+  paid_at?: string;
+  payment_notes?: string;
+  total_amount_inr: number;
+  currency: string;
+  farmer_id?: number;
+  farmer_name: string;
+  farmer_location?: string;
+  upi_id?: string;
+  upi_qr_url?: string;
+  upi_configured: boolean;
+  test_payment_enabled: boolean;
+  items: OrderPaymentItemSummary[];
+}
+
+export interface TestPaymentActionResponse {
+  success: boolean;
+  message: string;
+  payment_status: string;
+  payment_reference?: string;
+  payment_mode: string;
+  order: Order;
 }
 
 export interface Notification {

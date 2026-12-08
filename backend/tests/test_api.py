@@ -1,10 +1,20 @@
 import sys
 import os
+import uuid
+from unittest.mock import AsyncMock, patch
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
 from fastapi.testclient import TestClient
+from app.core.config import settings
 from app.database.database import engine, Base, apply_migrations
 import app.models
+from app.routers import ai as ai_router
+from app.schemas.ai import AIChatResponse
+from app.services.ai_service import AIService
+from app.services.email_service import (
+    clear_test_captured_email_otps,
+    get_test_captured_email_otp,
+)
 from app.utils.seed_data import seed_database
 from app.main import app
 
@@ -119,20 +129,56 @@ def test_multi_scenarios():
     assert data["conservative"]["estimated_profit_inr"] < data["best_case"]["estimated_profit_inr"]
 
 def test_multilingual_ai_chat():
-    # 1. English chat
-    en_res = client.post("/api/v1/ai/chat", json={"message": "How to treat tomato leaf blight?", "language": "en"})
-    assert en_res.status_code == 200
-    assert "Tomato" in en_res.json()["response"]
+    canned_responses = {
+        "en": "For Tomato leaf blight, remove infected leaves early and consult your local KVK for approved fungicide guidance.",
+        "hi": "टमाटर के पत्तों के झुलसा रोग की रोकथाम के लिए संक्रमित पत्तियों को हटाएं और कृषि विशेषज्ञ से सलाह लें।",
+        "mr": "टोमॅटो पिकावरील कीड आणि करपा रोग नियंत्रणासाठी बाधित पाने काढा आणि कृषी तज्ज्ञांचा सल्ला घ्या.",
+    }
 
-    # 2. Hindi chat
-    hi_res = client.post("/api/v1/ai/chat", json={"message": "टमाटर के रोग की रोकथाम कैसे करें?", "language": "hi"})
-    assert hi_res.status_code == 200
-    assert "टमाटर" in hi_res.json()["response"] or "सल्ला" in hi_res.json()["response"]
+    async def _mock_ai_chat(query: str, farm_id=None, context_data=None, language: str = "en") -> AIChatResponse:
+        lang = AIService.normalize_language(language)
+        return AIChatResponse(
+            response=canned_responses[lang],
+            suggested_actions=AIService.get_suggested_actions(lang),
+            source="AgriVision Mock AI",
+        )
 
-    # 3. Marathi chat
-    mr_res = client.post("/api/v1/ai/chat", json={"message": "टोमॅटो पिकावरील कीड कशी रोखावी?", "language": "mr"})
-    assert mr_res.status_code == 200
-    assert "टोमॅटो" in mr_res.json()["response"] or "सल्ला" in mr_res.json()["response"]
+    with patch.object(
+        ai_router.ai_service,
+        "chat",
+        new=AsyncMock(side_effect=_mock_ai_chat),
+    ) as mock_chat:
+        # 1. English chat
+        en_res = client.post("/api/v1/ai/chat", json={"message": "How to treat tomato leaf blight?", "language": "en"})
+        assert en_res.status_code == 200
+        en_data = en_res.json()
+        assert "Tomato" in en_data["response"]
+        assert isinstance(en_data["suggested_actions"], list) and len(en_data["suggested_actions"]) > 0
+        assert en_data["source"] == "AgriVision Mock AI"
+
+        # 2. Hindi chat
+        hi_res = client.post("/api/v1/ai/chat", json={"message": "टमाटर के रोग की रोकथाम कैसे करें?", "language": "hi"})
+        assert hi_res.status_code == 200
+        hi_data = hi_res.json()
+        assert "टमाटर" in hi_data["response"] or "सल्ला" in hi_data["response"]
+        assert isinstance(hi_data["suggested_actions"], list) and len(hi_data["suggested_actions"]) > 0
+        assert hi_data["source"] == "AgriVision Mock AI"
+
+        # 3. Marathi chat
+        mr_res = client.post("/api/v1/ai/chat", json={"message": "टोमॅटो पिकावरील कीड कशी रोखावी?", "language": "mr"})
+        assert mr_res.status_code == 200
+        mr_data = mr_res.json()
+        assert "टोमॅटो" in mr_data["response"] or "सल्ला" in mr_data["response"]
+        assert isinstance(mr_data["suggested_actions"], list) and len(mr_data["suggested_actions"]) > 0
+        assert mr_data["source"] == "AgriVision Mock AI"
+
+        assert mock_chat.await_count == 3
+        assert [call.kwargs["language"] for call in mock_chat.await_args_list] == ["en", "hi", "mr"]
+        assert [call.kwargs["query"] for call in mock_chat.await_args_list] == [
+            "How to treat tomato leaf blight?",
+            "टमाटर के रोग की रोकथाम कैसे करें?",
+            "टोमॅटो पिकावरील कीड कशी रोखावी?",
+        ]
 
 def test_marketplace_and_orders():
     # List listings
@@ -242,73 +288,97 @@ def test_user_moderation_system():
     assert hist_res.status_code == 200
     assert len(hist_res.json()) >= 3
 
+def _assert_pending_and_verify_email_otp(reg_res, email: str):
+    assert reg_res.status_code == 200, reg_res.text
+    reg_data = reg_res.json()
+    assert reg_data["success"] is True
+    assert reg_data["requires_verification"] is True
+    assert reg_data["account_activated"] is False
+
+    otp = get_test_captured_email_otp(email)
+    assert otp is not None and len(otp) == 6
+
+    verify_res = client.post(
+        "/api/v1/auth/register/verify-email",
+        json={"session_id": reg_data["session_id"], "otp": otp},
+    )
+    assert verify_res.status_code == 200, verify_res.text
+    verify_data = verify_res.json()
+    assert verify_data["email_verified"] is True
+    assert verify_data["account_activated"] is True
+
+
 def test_registration_roles_and_admin_blocking():
-    import uuid
-    # 1. Admin registration attempt with 'ADMIN' must fail with 403 Forbidden
-    admin_reg = client.post(
-        "/api/v1/auth/register",
-        json={
-            "email": f"hacker_{uuid.uuid4().hex[:6]}@test.com",
-            "password": "Password@123",
-            "full_name": "Rogue Admin",
-            "role": "ADMIN"
-        }
-    )
-    assert admin_reg.status_code == 403
-    assert admin_reg.json()["detail"] == "Admin accounts cannot be created through public registration."
+    clear_test_captured_email_otps()
+    with (
+        patch.object(settings, "APP_ENV", "development"),
+        patch.object(settings, "EMAIL_PROVIDER", "mock"),
+    ):
+        # 1. Admin registration attempt with 'ADMIN' must fail with 403 Forbidden
+        admin_reg = client.post(
+            "/api/v1/auth/register",
+            json={
+                "email": f"hacker_{uuid.uuid4().hex[:6]}@test.com",
+                "password": "Password@123",
+                "full_name": "Rogue Admin",
+                "role": "ADMIN"
+            }
+        )
+        assert admin_reg.status_code == 403
+        assert admin_reg.json()["detail"] == "Admin accounts cannot be created through public registration."
 
-    # 2. Admin registration attempt with lowercase 'admin' must also fail with 403
-    admin_reg_lower = client.post(
-        "/api/v1/auth/register",
-        json={
-            "email": f"hacker_{uuid.uuid4().hex[:6]}@test.com",
-            "password": "Password@123",
-            "full_name": "Rogue Admin Two",
-            "role": "admin"
-        }
-    )
-    assert admin_reg_lower.status_code == 403
-    assert admin_reg_lower.json()["detail"] == "Admin accounts cannot be created through public registration."
+        # 2. Admin registration attempt with lowercase 'admin' must also fail with 403
+        admin_reg_lower = client.post(
+            "/api/v1/auth/register",
+            json={
+                "email": f"hacker_{uuid.uuid4().hex[:6]}@test.com",
+                "password": "Password@123",
+                "full_name": "Rogue Admin Two",
+                "role": "admin"
+            }
+        )
+        assert admin_reg_lower.status_code == 403
+        assert admin_reg_lower.json()["detail"] == "Admin accounts cannot be created through public registration."
 
-    # 3. Farmer registration must succeed
-    farmer_reg = client.post(
-        "/api/v1/auth/register",
-        json={
-            "email": f"farmer_{uuid.uuid4().hex[:6]}@test.com",
-            "password": "Password@123",
-            "full_name": "Test Farmer",
-            "role": "FARMER",
-            "total_land_area": 4.0
-        }
-    )
-    assert farmer_reg.status_code == 200
-    assert farmer_reg.json()["role"] == "FARMER"
+        # 3. Farmer registration must succeed & activate via Email OTP
+        farmer_email = f"farmer_{uuid.uuid4().hex[:6]}@test.com"
+        farmer_reg = client.post(
+            "/api/v1/auth/register",
+            json={
+                "email": farmer_email,
+                "password": "Password@123",
+                "full_name": "Test Farmer",
+                "role": "FARMER",
+                "total_land_area": 4.0
+            }
+        )
+        _assert_pending_and_verify_email_otp(farmer_reg, farmer_email)
 
-    # 4. Customer / Buyer registration must succeed
-    cust_reg = client.post(
-        "/api/v1/auth/register",
-        json={
-            "email": f"buyer_{uuid.uuid4().hex[:6]}@test.com",
-            "password": "Password@123",
-            "full_name": "Test Buyer",
-            "role": "CUSTOMER"
-        }
-    )
-    assert cust_reg.status_code == 200
-    assert cust_reg.json()["role"] == "CUSTOMER"
+        # 4. Customer / Buyer registration must succeed & activate via Email OTP
+        cust_email = f"buyer_{uuid.uuid4().hex[:6]}@test.com"
+        cust_reg = client.post(
+            "/api/v1/auth/register",
+            json={
+                "email": cust_email,
+                "password": "Password@123",
+                "full_name": "Test Buyer",
+                "role": "CUSTOMER"
+            }
+        )
+        _assert_pending_and_verify_email_otp(cust_reg, cust_email)
 
-    # 5. Shopkeeper / Dealer registration must succeed
-    shop_reg = client.post(
-        "/api/v1/auth/register",
-        json={
-            "email": f"dealer_{uuid.uuid4().hex[:6]}@test.com",
-            "password": "Password@123",
-            "full_name": "Test Dealer",
-            "role": "SHOPKEEPER"
-        }
-    )
-    assert shop_reg.status_code == 200
-    assert shop_reg.json()["role"] == "SHOPKEEPER"
+        # 5. Shopkeeper / Dealer registration must succeed & activate via Email OTP
+        shop_email = f"dealer_{uuid.uuid4().hex[:6]}@test.com"
+        shop_reg = client.post(
+            "/api/v1/auth/register",
+            json={
+                "email": shop_email,
+                "password": "Password@123",
+                "full_name": "Test Dealer",
+                "role": "SHOPKEEPER"
+            }
+        )
+        _assert_pending_and_verify_email_otp(shop_reg, shop_email)
 
     # 6. Existing Admin login continues to work
     admin_login = client.post(
@@ -343,25 +413,55 @@ def test_registration_roles_and_admin_blocking():
     assert dealer_login.json()["role"] == "SHOPKEEPER"
 
 def test_farmer_registration_data_synchronization_and_isolation():
-    import uuid
-    # 1. Register Farmer A (Pune, Maharashtra, 5 Acres, Borewell)
-    email_a = f"farmer_pune_{uuid.uuid4().hex[:6]}@test.com"
-    reg_a = client.post(
-        "/api/v1/auth/register",
-        json={
-            "email": email_a,
-            "password": "Password@123",
-            "full_name": "Test Farmer",
-            "phone_number": "9822012345",
-            "role": "FARMER",
-            "state": "Maharashtra",
-            "district": "Pune",
-            "total_land_area": 5.0,
-            "irrigation_source": "Borewell"
-        }
+    clear_test_captured_email_otps()
+    with (
+        patch.object(settings, "APP_ENV", "development"),
+        patch.object(settings, "EMAIL_PROVIDER", "mock"),
+    ):
+        # 1. Register Farmer A (Pune, Maharashtra, 5 Acres, Borewell)
+        email_a = f"farmer_pune_{uuid.uuid4().hex[:6]}@test.com"
+        phone_a = f"8{uuid.uuid4().int % 1_000_000_000:09d}"
+        reg_a = client.post(
+            "/api/v1/auth/register",
+            json={
+                "email": email_a,
+                "password": "Password@123",
+                "full_name": "Test Farmer",
+                "phone_number": phone_a,
+                "role": "FARMER",
+                "state": "Maharashtra",
+                "district": "Pune",
+                "total_land_area": 5.0,
+                "irrigation_source": "Borewell"
+            }
+        )
+        _assert_pending_and_verify_email_otp(reg_a, email_a)
+
+        # 2. Register Farmer B (Surat, Gujarat, 12.5 Acres, Canal)
+        email_b = f"farmer_surat_{uuid.uuid4().hex[:6]}@test.com"
+        phone_b = f"9{uuid.uuid4().int % 1_000_000_000:09d}"
+        reg_b = client.post(
+            "/api/v1/auth/register",
+            json={
+                "email": email_b,
+                "password": "Password@123",
+                "full_name": "Second Farmer",
+                "phone_number": phone_b,
+                "role": "FARMER",
+                "state": "Gujarat",
+                "district": "Surat",
+                "total_land_area": 12.5,
+                "irrigation_source": "Canal"
+            }
+        )
+        _assert_pending_and_verify_email_otp(reg_b, email_b)
+
+    login_a = client.post(
+        "/api/v1/auth/login",
+        json={"email": email_a, "password": "Password@123"}
     )
-    assert reg_a.status_code == 200
-    token_a = reg_a.json()["access_token"]
+    assert login_a.status_code == 200, login_a.text
+    token_a = login_a.json()["access_token"]
     headers_a = {"Authorization": f"Bearer {token_a}"}
 
     # Verify Farmer A's /auth/me
@@ -388,24 +488,12 @@ def test_farmer_registration_data_synchronization_and_isolation():
     assert farm_a["name"] != "Green Valley Eco Farm"
     assert farm_a["district"] != "Ludhiana"
 
-    # 2. Register Farmer B (Surat, Gujarat, 12.5 Acres, Canal)
-    email_b = f"farmer_surat_{uuid.uuid4().hex[:6]}@test.com"
-    reg_b = client.post(
-        "/api/v1/auth/register",
-        json={
-            "email": email_b,
-            "password": "Password@123",
-            "full_name": "Second Farmer",
-            "phone_number": "9822067890",
-            "role": "FARMER",
-            "state": "Gujarat",
-            "district": "Surat",
-            "total_land_area": 12.5,
-            "irrigation_source": "Canal"
-        }
+    login_b = client.post(
+        "/api/v1/auth/login",
+        json={"email": email_b, "password": "Password@123"}
     )
-    assert reg_b.status_code == 200
-    token_b = reg_b.json()["access_token"]
+    assert login_b.status_code == 200, login_b.text
+    token_b = login_b.json()["access_token"]
     headers_b = {"Authorization": f"Bearer {token_b}"}
 
     # Verify Farmer B's /auth/me

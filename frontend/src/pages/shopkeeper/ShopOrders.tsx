@@ -2,6 +2,7 @@ import React from 'react';
 import { ShoppingBag, PackageCheck, CheckCircle2, MapPin } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardDescription } from '../../components/ui/Card';
 import { Badge } from '../../components/ui/Badge';
+import { PageHeader } from '../../components/ui/PageHeader';
 import { formatINR } from '../../utils/formatters';
 
 export const ShopOrders: React.FC = () => {
@@ -26,16 +27,14 @@ export const ShopOrders: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-            Store Pickup & Counter Orders
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Orders placed by local farmers for in-store pickup and doorstep delivery.
-          </p>
-        </div>
-      </div>
+      <PageHeader
+        variant="dealer"
+        badge="STORE COUNTER & PICKUPS"
+        badgeIcon={ShoppingBag}
+        meta={<Badge variant="amber" size="sm">Sample POS Preview</Badge>}
+        title="Store Pickup & Counter Orders"
+        subtitle="Preview of in-store pickup and counter orders (live dealer POS order sync will appear automatically when enabled)."
+      />
 
       <div className="space-y-4">
         {storeOrders.map((o) => (

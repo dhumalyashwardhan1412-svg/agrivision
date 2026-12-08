@@ -46,7 +46,7 @@ export const WeatherWidget: React.FC<WeatherWidgetProps> = ({
         <span className="text-xs text-slate-400 font-medium">{t('weather.feelsLike', 'Feels like')} {temperature + 2}°C</span>
       </div>
 
-      <div className="mt-6 grid grid-cols-3 gap-3 pt-4 border-t border-white/10 text-xs">
+      <div className="mt-6 grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3 pt-4 border-t border-white/10 text-xs">
         <div className="flex items-center gap-2">
           <Thermometer className="w-4 h-4 text-rose-400 shrink-0" />
           <div>

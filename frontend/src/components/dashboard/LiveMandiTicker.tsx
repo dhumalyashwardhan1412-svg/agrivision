@@ -37,7 +37,7 @@ export const LiveMandiTicker: React.FC<LiveMandiTickerProps> = ({ prices }) => {
                 {isUp ? <TrendingUp className="w-3 h-3 mr-0.5" /> : <TrendingDown className="w-3 h-3 mr-0.5" />}
                 {isUp ? '+' : ''}{p.price_change_7d_percent}%
               </span>
-              <span className="text-[9px] px-1.5 py-0.2 bg-slate-800 text-slate-400 rounded">
+              <span className="text-[9px] px-1.5 py-0.5 bg-slate-800 text-slate-400 rounded">
                 {p.data_type}
               </span>
             </div>

@@ -7,8 +7,10 @@ import { LiveMandiTicker } from '../components/dashboard/LiveMandiTicker';
 import { AgriGuideDrawer } from '../components/ai/AgriGuideDrawer';
 import { LanguageSelector } from '../components/common/LanguageSelector';
 import { NotificationBell } from '../components/common/NotificationBell';
+import { ErrorBoundary } from '../components/common/ErrorBoundary';
 import { marketApi } from '../services/marketApi';
 import { MarketPrice } from '../types';
+import { getDashboardRouteForRole, getRoleDisplayLabel } from '../utils/roleNavigation';
 
 export const MainLayout: React.FC = () => {
   const { user, role, logout } = useAuth();
@@ -30,32 +32,47 @@ export const MainLayout: React.FC = () => {
     fetchPrices();
   }, []);
 
-  const getDashboardRoute = () => {
-    if (role === 'FARMER') return '/farmer';
-    if (role === 'CUSTOMER') return '/customer';
-    if (role === 'SHOPKEEPER') return '/shopkeeper';
-    if (role === 'ADMIN') return '/admin';
-    return '/farmer';
-  };
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileMenuOpen(false);
+    };
+    document.addEventListener('keydown', handleEscape);
+    return () => document.removeEventListener('keydown', handleEscape);
+  }, [mobileMenuOpen]);
+
+  const effectiveRole = user?.role || role;
+  const dashboardRoute = getDashboardRouteForRole(effectiveRole);
+  const dashboardLabel = getRoleDisplayLabel(effectiveRole);
 
   return (
     <div className="min-h-screen flex flex-col bg-[#07130F] text-slate-100 font-sans selection:bg-emerald-500/30 selection:text-emerald-200">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:px-4 focus:py-2 focus:rounded-xl focus:bg-emerald-600 focus:text-white focus:text-xs focus:font-bold focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
       {/* Live Mandi Ticker at Top */}
       <LiveMandiTicker prices={tickerPrices} />
 
       {/* Main Navigation Header */}
       <header className="sticky top-0 z-40 bg-[#07130F]/85 backdrop-blur-xl border-b border-emerald-900/40 shadow-xl shadow-black/20">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
           {/* Brand Logo */}
-          <Link to="/home" className="flex items-center gap-2.5 group">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-emerald-600 via-emerald-500 to-teal-400 flex items-center justify-center text-slate-950 shadow-md shadow-emerald-950/50 group-hover:scale-105 transition-transform border border-emerald-400/30">
-              <Sprout className="w-6 h-6 text-slate-950" />
+          <Link to="/home" className="flex items-center gap-2 sm:gap-2.5 group min-w-0">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-gradient-to-tr from-emerald-600 via-emerald-500 to-teal-400 flex items-center justify-center text-slate-950 shadow-md shadow-emerald-950/50 group-hover:scale-105 transition-transform motion-reduce:transition-none border border-emerald-400/30 shrink-0">
+              <Sprout className="w-5 h-5 sm:w-6 sm:h-6 text-slate-950" aria-hidden="true" />
             </div>
-            <div>
-              <span className="text-lg sm:text-xl font-extrabold tracking-tight text-white flex items-center gap-1">
+            <div className="min-w-0">
+              <span className="text-base sm:text-xl font-extrabold tracking-tight text-white flex items-center gap-1 truncate">
                 Agri<span className="text-emerald-400">Vision</span>
               </span>
-              <span className="text-[10px] tracking-wider uppercase font-bold text-emerald-400/70 block -mt-1">
+              <span className="hidden sm:block text-[10px] tracking-wider uppercase font-bold text-emerald-400/70 -mt-1 truncate">
                 {t('common.appTagline', 'Smart Agriculture & Direct Market Platform')}
               </span>
             </div>
@@ -100,61 +117,72 @@ export const MainLayout: React.FC = () => {
             </Link>
           </nav>
 
-          {/* User Auth Buttons / Role Switcher & Language Selector */}
-          <div className="hidden sm:flex items-center gap-3">
+          {/* Shared Controls + Desktop Auth + Mobile Menu Trigger */}
+          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
             <LanguageSelector variant="dark" />
 
-            {user ? (
-              <div className="flex items-center gap-3">
-                <NotificationBell />
-                <Link
-                  to={getDashboardRoute()}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-emerald-950/80 text-emerald-300 border border-emerald-800/60 hover:bg-emerald-900/80 transition shadow-2xs"
-                >
-                  <LayoutDashboard className="w-4 h-4" />
-                  <span>{user.role} {t('nav.dashboard', 'Dashboard')}</span>
-                </Link>
+            {user && <NotificationBell variant="dark" />}
 
-                <button
-                  onClick={logout}
-                  className="p-2 text-slate-400 hover:text-rose-400 rounded-xl hover:bg-white/5 transition"
-                  title={t('common.signOut', 'Sign Out')}
-                >
-                  <LogOut className="w-4 h-4" />
-                </button>
-              </div>
-            ) : (
-              <div className="flex items-center gap-2.5">
-                <Link
-                  to="/login"
-                  className="px-3.5 py-2 text-xs font-bold text-slate-300 hover:text-white hover:bg-white/5 rounded-xl transition"
-                >
-                  {t('common.signIn', 'Sign In')}
-                </Link>
-                <Link
-                  to="/register"
-                  className="px-4 py-2 text-xs font-extrabold bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-500 hover:to-emerald-400 text-slate-950 rounded-xl shadow-lg shadow-emerald-950/50 transition transform hover:-translate-y-0.5"
-                >
-                  {t('common.getStarted', 'Get Started')}
-                </Link>
-              </div>
-            )}
+            <div className="hidden md:flex items-center gap-2.5">
+              {user ? (
+                <>
+                  <Link
+                    to={dashboardRoute}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-emerald-950/80 text-emerald-300 border border-emerald-800/60 hover:bg-emerald-900/80 transition shadow-sm"
+                  >
+                    <LayoutDashboard className="w-4 h-4" aria-hidden="true" />
+                    <span>{dashboardLabel}</span>
+                  </Link>
+
+                  <button
+                    type="button"
+                    onClick={logout}
+                    className="p-2 text-slate-300 hover:text-rose-400 rounded-xl hover:bg-white/5 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/50"
+                    title={t('common.signOut', 'Sign Out')}
+                    aria-label={t('common.signOut', 'Sign Out')}
+                  >
+                    <LogOut className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                </>
+              ) : (
+                <>
+                  <Link
+                    to="/login"
+                    className="px-3.5 py-2 text-xs font-bold text-slate-300 hover:text-white hover:bg-white/5 rounded-xl transition"
+                  >
+                    {t('common.signIn', 'Sign In')}
+                  </Link>
+                  <Link
+                    to="/register"
+                    className="px-4 py-2 text-xs font-extrabold bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-500 hover:to-emerald-400 text-slate-950 rounded-xl shadow-lg shadow-emerald-950/50 transition transform hover:-translate-y-0.5 motion-reduce:transition-none"
+                  >
+                    {t('common.getStarted', 'Get Started')}
+                  </Link>
+                </>
+              )}
+            </div>
+
+            {/* Mobile menu trigger */}
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              className="md:hidden min-w-[40px] min-h-[40px] p-2 inline-flex items-center justify-center text-slate-200 rounded-xl hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50"
+              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-expanded={mobileMenuOpen}
+              aria-controls="main-mobile-nav"
+            >
+              {mobileMenuOpen ? <X className="w-6 h-6" aria-hidden="true" /> : <Menu className="w-6 h-6" aria-hidden="true" />}
+            </button>
           </div>
-
-          {/* Mobile menu trigger */}
-          <button
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="md:hidden p-2 text-slate-300 rounded-xl hover:bg-white/10"
-            aria-label="Toggle menu"
-          >
-            {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-          </button>
         </div>
 
         {/* Mobile Dropdown */}
         {mobileMenuOpen && (
-          <div className="md:hidden p-4 bg-[#07130F]/95 backdrop-blur-2xl border-b border-emerald-900/50 space-y-3">
-            <nav className="flex flex-col gap-2 font-semibold text-sm">
+          <div
+            id="main-mobile-nav"
+            className="md:hidden p-4 bg-[#07130F]/95 backdrop-blur-2xl border-b border-emerald-900/50 space-y-3"
+          >
+            <nav className="flex flex-col gap-2 font-semibold text-sm" aria-label="Mobile navigation">
               <Link
                 to="/home"
                 onClick={() => setMobileMenuOpen(false)}
@@ -167,7 +195,7 @@ export const MainLayout: React.FC = () => {
                 onClick={() => setMobileMenuOpen(false)}
                 className="px-3 py-2 rounded-lg hover:bg-white/5 text-slate-200 hover:text-emerald-400 flex items-center gap-2"
               >
-                <ShoppingBag className="w-4 h-4 text-emerald-400" />
+                <ShoppingBag className="w-4 h-4 text-emerald-400" aria-hidden="true" />
                 <span>{t('nav.marketplace', 'Marketplace')}</span>
               </Link>
               <Link
@@ -175,7 +203,7 @@ export const MainLayout: React.FC = () => {
                 onClick={() => setMobileMenuOpen(false)}
                 className="px-3 py-2 rounded-lg hover:bg-white/5 text-slate-200 hover:text-emerald-400 flex items-center gap-2"
               >
-                <Compass className="w-4 h-4 text-emerald-400" />
+                <Compass className="w-4 h-4 text-emerald-400" aria-hidden="true" />
                 <span>{t('nav.mandiPrices', 'APMC Mandis')}</span>
               </Link>
               <Link
@@ -183,24 +211,34 @@ export const MainLayout: React.FC = () => {
                 onClick={() => setMobileMenuOpen(false)}
                 className="px-3 py-2 rounded-lg hover:bg-white/5 text-slate-200 hover:text-emerald-400 flex items-center gap-2"
               >
-                <Bot className="w-4 h-4 text-teal-400" />
+                <Bot className="w-4 h-4 text-teal-400" aria-hidden="true" />
                 <span>{t('nav.cropDoctor', 'Crop Doctor AI')}</span>
               </Link>
             </nav>
 
             <div className="pt-3 border-t border-emerald-900/40 space-y-2">
-              <div className="flex items-center justify-between px-1 pb-1">
-                <span className="text-xs font-semibold text-slate-400">{t('common.language', 'Language')}:</span>
-                <LanguageSelector variant="dark" />
-              </div>
               {user ? (
-                <Link
-                  to={getDashboardRoute()}
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="w-full text-center block py-2.5 bg-emerald-600 text-slate-950 font-extrabold rounded-xl text-sm shadow-md"
-                >
-                  {t('farmer.activeFarm', 'Go to')} {user.role} {t('nav.dashboard', 'Dashboard')}
-                </Link>
+                <div className="space-y-2">
+                  <Link
+                    to={dashboardRoute}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="w-full text-center flex items-center justify-center gap-2 py-2.5 bg-emerald-600 text-slate-950 font-extrabold rounded-xl text-sm shadow-md"
+                  >
+                    <LayoutDashboard className="w-4 h-4" aria-hidden="true" />
+                    <span>{dashboardLabel}</span>
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      logout();
+                    }}
+                    className="w-full flex items-center justify-center gap-2 py-2.5 bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 font-bold rounded-xl text-xs transition"
+                  >
+                    <LogOut className="w-4 h-4" aria-hidden="true" />
+                    <span>{t('common.signOut', 'Sign Out')}</span>
+                  </button>
+                </div>
               ) : (
                 <div className="grid grid-cols-2 gap-2">
                   <Link
@@ -225,8 +263,10 @@ export const MainLayout: React.FC = () => {
       </header>
 
       {/* Main Page Content */}
-      <main className="flex-1">
-        <Outlet />
+      <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
+        <ErrorBoundary key={location.pathname} fallbackTitle="Unable to load page">
+          <Outlet />
+        </ErrorBoundary>
       </main>
 
       {/* Footer */}

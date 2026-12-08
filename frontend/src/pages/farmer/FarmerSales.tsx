@@ -4,6 +4,11 @@ import { Card, CardHeader, CardTitle, CardDescription } from '../../components/u
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
 import { Tabs } from '../../components/ui/Tabs';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { CardSkeleton } from '../../components/ui/Skeleton';
+import { ErrorAlert } from '../../components/ui/ErrorAlert';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { useToast } from '../../components/ui/Toast';
 import { OrderStatusBadge } from '../../components/marketplace/OrderStatusBadge';
 import { CreateListingModal } from '../../components/marketplace/CreateListingModal';
 import { marketplaceApi } from '../../services/marketplaceApi';
@@ -11,14 +16,18 @@ import { CropListing, Order, OrderStatus } from '../../types';
 import { formatINR, formatDate } from '../../utils/formatters';
 
 export const FarmerSales: React.FC = () => {
+  const toast = useToast();
   const [activeTab, setActiveTab] = useState<'ORDERS' | 'LISTINGS'>('ORDERS');
   const [listings, setListings] = useState<CropListing[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [statusError, setStatusError] = useState<string | null>(null);
 
   const loadData = async () => {
     setIsLoading(true);
+    setLoadError(null);
     try {
       const [myListings, myOrders] = await Promise.all([
         marketplaceApi.getMyListings(),
@@ -28,6 +37,7 @@ export const FarmerSales: React.FC = () => {
       setOrders(myOrders);
     } catch (err) {
       console.error('Failed to load farmer sales data', err);
+      setLoadError('Unable to load your produce listings and buyer orders. Please try again.');
     } finally {
       setIsLoading(false);
     }
@@ -38,37 +48,38 @@ export const FarmerSales: React.FC = () => {
   }, []);
 
   const handleUpdateStatus = async (orderId: number, nextStatus: OrderStatus) => {
+    setStatusError(null);
     try {
       await marketplaceApi.updateOrderStatus(orderId, nextStatus);
+      toast.success(`Order updated to ${nextStatus.replace('_', ' ').toLowerCase()}.`);
       await loadData();
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to update status', err);
-      alert('Status update failed.');
+      const msg = err?.response?.data?.detail || 'Order status update failed. Please try again.';
+      setStatusError(msg);
+      toast.error(msg);
     }
   };
 
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="bg-gradient-to-r from-agri-900 to-slate-900 text-white rounded-3xl p-6 sm:p-8 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <Badge variant="green" size="sm">DIRECT FARM COMMERCE ENGINE</Badge>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight mt-2">
-            Produce Sales & Buyer Orders
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-300 mt-1">
-            Sell directly to wholesale buyers and end consumers at 0% commission.
-          </p>
-        </div>
-
-        <Button
-          variant="secondary"
-          icon={Plus}
-          onClick={() => setIsCreateModalOpen(true)}
-        >
-          Publish Harvest Listing
-        </Button>
-      </div>
+      <PageHeader
+        variant="farmer"
+        badge="DIRECT FARM COMMERCE ENGINE"
+        badgeIcon={ShoppingBag}
+        title="Produce Sales & Buyer Orders"
+        subtitle="Sell directly to wholesale buyers and end consumers at 0% commission."
+        actions={
+          <Button
+            variant="secondary"
+            icon={Plus}
+            onClick={() => setIsCreateModalOpen(true)}
+          >
+            Publish Harvest Listing
+          </Button>
+        }
+      />
 
       {/* Mode Tabs */}
       <Tabs
@@ -80,27 +91,55 @@ export const FarmerSales: React.FC = () => {
         onChange={(id) => setActiveTab(id as 'ORDERS' | 'LISTINGS')}
       />
 
-      {/* Orders Tab */}
-      {activeTab === 'ORDERS' ? (
+      {loadError ? (
+        <ErrorAlert
+          variant="card"
+          title="Unable to Load Produce Sales"
+          message={loadError}
+          onRetry={loadData}
+        />
+      ) : isLoading ? (
+        <CardSkeleton count={3} columns="grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" />
+      ) : activeTab === 'ORDERS' ? (
         <div className="space-y-4">
+          {statusError && (
+            <ErrorAlert
+              message={statusError}
+              onDismiss={() => setStatusError(null)}
+            />
+          )}
           {orders.length === 0 ? (
-            <Card className="p-12 text-center text-slate-400 space-y-3">
-              <PackageCheck className="w-12 h-12 mx-auto text-slate-300" />
-              <h4 className="font-bold text-slate-700">No Orders Received Yet</h4>
-              <p className="text-xs text-slate-500 max-w-sm mx-auto">
-                Once buyers order your listed produce, delivery requests and payments will appear here.
-              </p>
-            </Card>
+            <EmptyState
+              icon={PackageCheck}
+              title="No Orders Received Yet"
+              description="Once buyers order your listed produce, delivery requests and payment confirmations will appear here."
+              actionLabel="Publish Harvest Listing"
+              onAction={() => setIsCreateModalOpen(true)}
+            />
           ) : (
-            orders.map((ord) => (
+            orders.map((ord) => {
+              const pStatus = (ord.payment_status || 'PENDING').toUpperCase();
+              return (
               <Card key={ord.id} className="p-6 border-slate-200/90 space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
                   <div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="text-xs font-bold text-slate-500">Order #{ord.order_number}</span>
                       <OrderStatusBadge status={ord.status} />
+                      <Badge
+                        variant={pStatus === 'PAID' ? 'green' : pStatus === 'FAILED' ? 'red' : pStatus === 'CANCELLED' ? 'slate' : 'amber'}
+                        size="sm"
+                      >
+                        Payment: {pStatus}
+                      </Badge>
+                      {ord.payment_mode === 'TEST_MODE' && (
+                        <Badge variant="amber" size="sm">TEST MODE</Badge>
+                      )}
                     </div>
-                    <span className="text-xs text-slate-400 mt-0.5 block">Placed on {formatDate(ord.created_at)}</span>
+                    <span className="text-xs text-slate-400 mt-0.5 block">
+                      Placed on {formatDate(ord.created_at)} &middot; Method: {ord.payment_method}
+                      {ord.payment_reference ? ` · Ref: ${ord.payment_reference}` : ''}
+                    </span>
                   </div>
 
                   <div className="text-left sm:text-right">
@@ -115,15 +154,17 @@ export const FarmerSales: React.FC = () => {
                     <span className="font-bold text-slate-800 uppercase text-[10px] block">Order Items:</span>
                     {ord.items.map((item) => (
                       <div key={item.id} className="flex justify-between items-center text-slate-700 font-semibold">
-                        <span>{item.crop_name} × {item.quantity} {item.unit}</span>
+                        <span>{item.item_title || item.crop_name || 'Fresh Produce'} &times; {item.quantity} {item.unit}</span>
                         <span className="font-mono">{formatINR(item.total_price || item.subtotal_inr || 0)}</span>
                       </div>
                     ))}
                   </div>
 
                   <div className="space-y-1.5 p-3.5 bg-slate-50 rounded-2xl">
-                    <span className="font-bold text-slate-800 uppercase text-[10px] block">Delivery & Buyer:</span>
-                    <p className="font-bold text-slate-900">{ord.delivery_contact_name} ({ord.delivery_contact_phone})</p>
+                    <span className="font-bold text-slate-800 uppercase text-[10px] block">Delivery &amp; Buyer:</span>
+                    <p className="font-bold text-slate-900">
+                      {ord.delivery_name || ord.delivery_contact_name} ({ord.delivery_phone || ord.delivery_contact_phone})
+                    </p>
                     <p className="text-slate-600 flex items-start gap-1">
                       <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
                       <span>{ord.delivery_address}, {ord.delivery_city}, {ord.delivery_pincode}</span>
@@ -183,9 +224,18 @@ export const FarmerSales: React.FC = () => {
                   </div>
                 </div>
               </Card>
-            ))
+              );
+            })
           )}
         </div>
+      ) : listings.length === 0 ? (
+        <EmptyState
+          icon={ShoppingBag}
+          title="No Active Produce Listings"
+          description="List your fresh farm harvest so wholesale and retail buyers can place direct orders."
+          actionLabel="Publish Harvest Listing"
+          onAction={() => setIsCreateModalOpen(true)}
+        />
       ) : (
         /* Listings Tab */
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

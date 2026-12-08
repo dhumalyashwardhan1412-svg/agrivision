@@ -1,5 +1,13 @@
 import api from './api';
-import { CropListing, Review, Order, OrderStatus, Notification } from '../types';
+import {
+  CropListing,
+  Review,
+  Order,
+  OrderStatus,
+  OrderPaymentDetails,
+  TestPaymentActionResponse,
+  Notification,
+} from '../types';
 
 export const marketplaceApi = {
   getListings: async (params?: { category?: string; is_organic?: boolean; search?: string; state?: string }): Promise<CropListing[]> => {
@@ -36,7 +44,7 @@ export const marketplaceApi = {
     return res.data;
   },
 
-  // Orders
+  // Orders & Payment
   createOrder: async (data: {
     items: { listing_id: number; quantity: number }[];
     delivery_name?: string;
@@ -47,6 +55,7 @@ export const marketplaceApi = {
     delivery_contact_name?: string;
     delivery_contact_phone?: string;
     payment_method?: string;
+    client_request_id?: string;
   }): Promise<Order> => {
     const payload = {
       items: data.items,
@@ -56,8 +65,29 @@ export const marketplaceApi = {
       delivery_city: data.delivery_city,
       delivery_pincode: data.delivery_pincode,
       payment_method: data.payment_method || 'UPI',
+      client_request_id: data.client_request_id,
     };
     const res = await api.post<Order>('/orders', payload);
+    return res.data;
+  },
+
+  getOrderPaymentDetails: async (orderId: number): Promise<OrderPaymentDetails> => {
+    const res = await api.get<OrderPaymentDetails>(`/orders/${orderId}/payment-details`);
+    return res.data;
+  },
+
+  simulateTestPaymentSuccess: async (orderId: number): Promise<TestPaymentActionResponse> => {
+    const res = await api.post<TestPaymentActionResponse>(`/orders/${orderId}/test-payment/confirm`, {});
+    return res.data;
+  },
+
+  simulateTestPaymentFail: async (orderId: number, reason?: string): Promise<TestPaymentActionResponse> => {
+    const res = await api.post<TestPaymentActionResponse>(`/orders/${orderId}/test-payment/fail`, { reason });
+    return res.data;
+  },
+
+  cancelUnpaidOrder: async (orderId: number, reason?: string): Promise<TestPaymentActionResponse> => {
+    const res = await api.post<TestPaymentActionResponse>(`/orders/${orderId}/test-payment/cancel`, { reason });
     return res.data;
   },
 

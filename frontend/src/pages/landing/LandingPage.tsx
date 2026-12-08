@@ -17,18 +17,22 @@ import {
   Clock,
   Layers,
   Cpu,
+  Handshake,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { cropApi } from '../../services/cropApi';
 import { Crop } from '../../types';
 import { formatINR } from '../../utils/formatters';
+import { getDashboardRouteForRole, getRoleDisplayLabel } from '../../utils/roleNavigation';
 import loginFarmlandBg from '../../assets/login-farmland-bg.jpg';
 
 export const LandingPage: React.FC = () => {
-  const { user } = useAuth();
+  const { user, role } = useAuth();
   const { t } = useLanguage();
   const navigate = useNavigate();
+  const dashboardRoute = getDashboardRouteForRole(user?.role || role);
+  const dashboardLabel = getRoleDisplayLabel(user?.role || role);
   const [crops, setCrops] = useState<Crop[]>([]);
   const [selectedCrop, setSelectedCrop] = useState<string>('Tomato');
   const [calcArea, setCalcArea] = useState<number>(2.0);
@@ -98,7 +102,7 @@ export const LandingPage: React.FC = () => {
             </div>
 
             {/* Main Heading */}
-            <h1 className="text-4xl sm:text-6xl lg:text-7xl font-black text-white tracking-tight max-w-5xl mx-auto leading-[1.1]">
+            <h1 className="text-3xl sm:text-5xl lg:text-7xl font-black text-white tracking-tight max-w-5xl mx-auto leading-[1.1]">
               The Future of Farming <br className="hidden sm:inline" />
               <span className="bg-gradient-to-r from-emerald-400 via-teal-300 to-emerald-200 bg-clip-text text-transparent">
                 Starts With AgriVision.
@@ -111,21 +115,21 @@ export const LandingPage: React.FC = () => {
             </p>
 
             {/* CTA Buttons */}
-            <div className="pt-6 flex flex-wrap items-center justify-center gap-4">
+            <div className="pt-6 flex flex-col sm:flex-row flex-wrap items-center justify-center gap-3 sm:gap-4">
               <button
                 type="button"
-                onClick={() => navigate(user ? '/farmer' : '/register')}
-                className="group px-8 py-4 bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-500 hover:to-emerald-400 text-slate-950 font-black text-sm rounded-2xl shadow-xl shadow-emerald-500/20 transition-all duration-200 transform hover:-translate-y-0.5 flex items-center gap-2.5 cursor-pointer"
+                onClick={() => navigate(user ? dashboardRoute : '/register')}
+                className="group w-full sm:w-auto px-6 sm:px-8 py-4 bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-500 hover:to-emerald-400 text-slate-950 font-black text-sm rounded-2xl shadow-xl shadow-emerald-500/20 transition-all duration-200 transform hover:-translate-y-0.5 motion-reduce:transition-none flex items-center justify-center gap-2.5 cursor-pointer"
               >
-                <Sprout className="w-5 h-5 text-slate-950" />
-                <span>Explore AgriVision</span>
-                <ArrowRight className="w-4 h-4 text-slate-950 transition-transform group-hover:translate-x-1" />
+                <Sprout className="w-5 h-5 text-slate-950" aria-hidden="true" />
+                <span>{user ? `Go to ${dashboardLabel}` : 'Explore AgriVision'}</span>
+                <ArrowRight className="w-4 h-4 text-slate-950 transition-transform group-hover:translate-x-1 motion-reduce:transition-none" aria-hidden="true" />
               </button>
 
               <button
                 type="button"
                 onClick={() => navigate('/marketplace')}
-                className="px-8 py-4 bg-white/10 hover:bg-white/15 text-white font-bold text-sm rounded-2xl border border-white/20 backdrop-blur-md transition-all duration-200 hover:border-emerald-400/40 flex items-center gap-2.5 cursor-pointer"
+                className="w-full sm:w-auto px-6 sm:px-8 py-4 bg-white/10 hover:bg-white/15 text-white font-bold text-sm rounded-2xl border border-white/20 backdrop-blur-md transition-all duration-200 hover:border-emerald-400/40 flex items-center justify-center gap-2.5 cursor-pointer"
               >
                 <ShoppingBag className="w-5 h-5 text-emerald-400" />
                 <span>Explore Marketplace</span>
@@ -135,15 +139,15 @@ export const LandingPage: React.FC = () => {
             {/* Supporting Feature Pills */}
             <div className="pt-10 flex flex-wrap items-center justify-center gap-3 text-xs font-semibold text-slate-300">
               <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/5 border border-white/10 backdrop-blur-md">
-                <span className="text-base">🌾</span>
+                <Sprout className="w-4 h-4 text-emerald-400 shrink-0" aria-hidden="true" />
                 <span>AI-Powered Crop Recommendations</span>
               </div>
               <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/5 border border-white/10 backdrop-blur-md">
-                <span className="text-base">📊</span>
+                <TrendingUp className="w-4 h-4 text-sky-400 shrink-0" aria-hidden="true" />
                 <span>Real-Time Mandi Intelligence</span>
               </div>
               <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/5 border border-white/10 backdrop-blur-md">
-                <span className="text-base">🤝</span>
+                <Handshake className="w-4 h-4 text-teal-400 shrink-0" aria-hidden="true" />
                 <span>Direct Farmer-to-Buyer Marketplace</span>
               </div>
             </div>
@@ -160,7 +164,7 @@ export const LandingPage: React.FC = () => {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
           transition={{ duration: 0.5 }}
-          className="p-6 sm:p-8 bg-[#0D1F18]/90 border border-emerald-900/40 rounded-3xl backdrop-blur-xl shadow-2xl shadow-black/40 grid grid-cols-2 lg:grid-cols-4 gap-6"
+          className="p-4 sm:p-8 bg-[#0D1F18]/90 border border-emerald-900/40 rounded-3xl backdrop-blur-xl shadow-2xl shadow-black/40 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6"
         >
           {/* Stat 1 */}
           <div className="flex items-center gap-4 p-3 rounded-2xl bg-white/[0.02] border border-white/5">
@@ -489,6 +493,8 @@ export const LandingPage: React.FC = () => {
                 <img
                   src={crop.image_url}
                   alt={crop.name}
+                  loading="lazy"
+                  decoding="async"
                   className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#0D1F18] via-transparent to-transparent opacity-80" />
@@ -571,10 +577,10 @@ export const LandingPage: React.FC = () => {
             <div className="pt-4 flex flex-wrap items-center justify-center gap-4">
               <button
                 type="button"
-                onClick={() => navigate(user ? '/farmer' : '/register')}
-                className="px-8 py-4 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm rounded-2xl shadow-xl shadow-emerald-500/30 transition transform hover:-translate-y-0.5 cursor-pointer"
+                onClick={() => navigate(user ? dashboardRoute : '/register')}
+                className="px-8 py-4 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm rounded-2xl shadow-xl shadow-emerald-500/30 transition transform hover:-translate-y-0.5 motion-reduce:transition-none cursor-pointer"
               >
-                Get Started
+                {user ? `Go to ${dashboardLabel}` : 'Get Started'}
               </button>
 
               <button

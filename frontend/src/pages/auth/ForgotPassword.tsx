@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -25,6 +25,12 @@ export const ForgotPassword: React.FC = () => {
 
   // Mode: if token is present, show password reset form; otherwise request email form
   const isResetMode = Boolean(tokenParam && tokenParam.trim().length > 0);
+
+  // Clear previous error messages when mode or token changes
+  useEffect(() => {
+    setRequestError(null);
+    setResetError(null);
+  }, [isResetMode, tokenParam]);
 
   // Request Reset Link state
   const [email, setEmail] = useState('');
@@ -238,7 +244,10 @@ export const ForgotPassword: React.FC = () => {
                         id="new-password"
                         type={showNewPassword ? 'text' : 'password'}
                         value={newPassword}
-                        onChange={(e) => setNewPassword(e.target.value)}
+                        onChange={(e) => {
+                          setNewPassword(e.target.value);
+                          if (resetError) setResetError(null);
+                        }}
                         placeholder="At least 6 characters"
                         required
                         disabled={isResetLoading}
@@ -272,7 +281,10 @@ export const ForgotPassword: React.FC = () => {
                         id="confirm-password"
                         type={showConfirmPassword ? 'text' : 'password'}
                         value={confirmPassword}
-                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        onChange={(e) => {
+                          setConfirmPassword(e.target.value);
+                          if (resetError) setResetError(null);
+                        }}
                         placeholder="Retype your new password"
                         required
                         disabled={isResetLoading}
@@ -336,6 +348,7 @@ export const ForgotPassword: React.FC = () => {
                       type="button"
                       onClick={() => {
                         setRequestSubmitted(false);
+                        setRequestError(null);
                         setEmail('');
                       }}
                       className="w-full py-3 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-bold text-slate-700 transition-colors"
@@ -382,7 +395,10 @@ export const ForgotPassword: React.FC = () => {
                       id="recovery-email"
                       type="email"
                       value={email}
-                      onChange={(e) => setEmail(e.target.value)}
+                      onChange={(e) => {
+                        setEmail(e.target.value);
+                        if (requestError) setRequestError(null);
+                      }}
                       placeholder="e.g. farmer@agrivision.com"
                       required
                       autoComplete="email"

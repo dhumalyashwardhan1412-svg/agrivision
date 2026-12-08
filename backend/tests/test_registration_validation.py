@@ -25,14 +25,15 @@ def test_full_name_validation():
         "email": valid_email,
         "password": "Password@123",
         "full_name": "Rajesh Kumar",
-        "phone_number": "9876543210",
         "role": "FARMER",
         "state": "Maharashtra",
         "district": "Pune",
         "total_land_area": 5.0
     })
     assert res.status_code == 200
-    assert res.json()["full_name"] == "Rajesh Kumar"
+    saved_user = db.query(User).filter(User.email == valid_email).first()
+    assert saved_user is not None
+    assert saved_user.full_name == "Rajesh Kumar"
 
     # 2. Numeric name: 6566 -> rejected
     num_email = f"farmer_{uuid.uuid4().hex[:6]}@test.com"
@@ -40,7 +41,6 @@ def test_full_name_validation():
         "email": num_email,
         "password": "Password@123",
         "full_name": "6566",
-        "phone_number": "9876543210",
         "role": "FARMER"
     })
     assert res.status_code == 422
@@ -53,7 +53,6 @@ def test_full_name_validation():
         "email": mix_email,
         "password": "Password@123",
         "full_name": "Rajesh123",
-        "phone_number": "9876543210",
         "role": "FARMER"
     })
     assert res.status_code == 422
@@ -65,7 +64,6 @@ def test_full_name_validation():
         "email": sp_email,
         "password": "Password@123",
         "full_name": "    ",
-        "phone_number": "9876543210",
         "role": "FARMER"
     })
     assert res.status_code == 422
@@ -77,7 +75,6 @@ def test_full_name_validation():
         "email": mj_email,
         "password": "Password@123",
         "full_name": "Mary-Jane",
-        "phone_number": "9876543210",
         "role": "FARMER",
         "state": "Maharashtra",
         "district": "Pune",
@@ -91,7 +88,6 @@ def test_full_name_validation():
         "email": oc_email,
         "password": "Password@123",
         "full_name": "O'Connor",
-        "phone_number": "9876543210",
         "role": "CUSTOMER",
         "state": "Maharashtra",
         "district": "Pune"
@@ -104,7 +100,6 @@ def test_full_name_validation():
         "email": jg_email,
         "password": "Password@123",
         "full_name": "José García",
-        "phone_number": "9876543210",
         "role": "CUSTOMER",
         "state": "Maharashtra",
         "district": "Pune"
@@ -114,13 +109,14 @@ def test_full_name_validation():
 
 def test_phone_validation():
     db = SessionLocal()
-    # 1. 9876543210 -> accepted
+    # 1. Valid 10-digit Indian mobile number -> accepted
     v_email = f"buyer_{uuid.uuid4().hex[:6]}@test.com"
+    phone = f"8{uuid.uuid4().int % 1_000_000_000:09d}"
     res = client.post("/api/v1/auth/register", json={
         "email": v_email,
         "password": "Password@123",
         "full_name": "Pooja Sharma",
-        "phone_number": "9876543210",
+        "phone_number": phone,
         "role": "CUSTOMER",
         "state": "Delhi",
         "district": "New Delhi"
@@ -208,7 +204,6 @@ def test_location_validation():
         "email": v_email,
         "password": "Password@123",
         "full_name": "Gurpreet Singh",
-        "phone_number": "9876543210",
         "role": "SHOPKEEPER",
         "state": "Maharashtra",
         "district": "Pune"
@@ -221,7 +216,6 @@ def test_location_validation():
         "email": inv_email,
         "password": "Password@123",
         "full_name": "Gurpreet Singh",
-        "phone_number": "9876543210",
         "role": "SHOPKEEPER",
         "state": "456",
         "district": "Pune"
@@ -235,7 +229,6 @@ def test_location_validation():
         "email": inv_email,
         "password": "Password@123",
         "full_name": "Gurpreet Singh",
-        "phone_number": "9876543210",
         "role": "SHOPKEEPER",
         "state": "Maharashtra",
         "district": "f67"
@@ -252,7 +245,6 @@ def test_farm_land_validation():
         "email": v_email,
         "password": "Password@123",
         "full_name": "Sarthak Namdev Chaudhari",
-        "phone_number": "9876543210",
         "role": "FARMER",
         "state": "Maharashtra",
         "district": "Pune",
@@ -267,7 +259,6 @@ def test_farm_land_validation():
         "email": inv_email,
         "password": "Password@123",
         "full_name": "Sarthak Namdev Chaudhari",
-        "phone_number": "9876543210",
         "role": "FARMER",
         "total_land_area": "abc"
     })
@@ -280,7 +271,6 @@ def test_farm_land_validation():
         "email": inv_email,
         "password": "Password@123",
         "full_name": "Sarthak Namdev Chaudhari",
-        "phone_number": "9876543210",
         "role": "FARMER",
         "total_land_area": -5.0
     })
@@ -293,7 +283,6 @@ def test_farm_land_validation():
         "email": inv_email,
         "password": "Password@123",
         "full_name": "Sarthak Namdev Chaudhari",
-        "phone_number": "9876543210",
         "role": "FARMER",
         "total_land_area": 0.0
     })
@@ -306,7 +295,6 @@ def test_farm_land_validation():
         "email": inv_email,
         "password": "Password@123",
         "full_name": "Sarthak Namdev Chaudhari",
-        "phone_number": "9876543210",
         "role": "FARMER",
         "total_land_area": 3.0,
         "irrigation_source": "123"

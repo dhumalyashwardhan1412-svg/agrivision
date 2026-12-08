@@ -7,6 +7,7 @@ from google.genai import types
 
 from app.core.config import settings
 from app.schemas.ai import AIChatResponse
+from app.utils.language_mapping import LANGUAGE_SPECS, normalize_supported_language
 
 
 logger = logging.getLogger("agrivision.ai")
@@ -18,8 +19,7 @@ class AIService:
 
     @staticmethod
     def normalize_language(language: str = "en") -> str:
-        lang = (language or "en").strip().lower()[:2]
-        return lang if lang in {"en", "hi", "mr"} else "en"
+        return normalize_supported_language(language, default="en")
 
     @staticmethod
     def get_suggested_actions(language: str) -> List[str]:
@@ -102,15 +102,21 @@ class AIService:
         lang = cls.normalize_language(language)
         query = (query or "").strip()
 
+        prompts = {
+            "en": "Please enter a farming question.",
+            "hi": "कृपया अपना खेती से जुड़ा प्रश्न लिखें।",
+            "mr": "कृपया तुमचा शेतीविषयक प्रश्न लिहा.",
+        }
+
         if not query:
-            prompts = {
-                "en": "Please enter a farming question.",
-                "hi": "कृपया अपना खेती से जुड़ा प्रश्न लिखें।",
-                "mr": "कृपया तुमचा शेतीविषयक प्रश्न लिहा.",
-            }
+            spec = LANGUAGE_SPECS[lang]
+            fallback_prompt = prompts.get(
+                lang,
+                f"Please enter your farming question (AI AgriGuide will respond in {spec.name}).",
+            )
 
             return AIChatResponse(
-                response=prompts[lang],
+                response=fallback_prompt,
                 suggested_actions=cls.get_suggested_actions(lang),
                 source="AgriVision",
             )
@@ -125,16 +131,12 @@ class AIService:
                 language=lang,
             )
 
-        language_names = {
-            "en": "English",
-            "hi": "Hindi",
-            "mr": "Marathi",
-        }
+        lang_spec = LANGUAGE_SPECS[lang]
 
         system_prompt = (
             "You are AgriGuide AI Assistant inside AgriVision, "
             "helping Indian farmers with practical agricultural guidance.\n\n"
-            f"Always respond in {language_names[lang]}.\n"
+            f"Always respond in {lang_spec.name} ({lang_spec.native_name}).\n"
             "Use simple, concise, farmer-friendly language.\n\n"
             "You can help with crop recommendations, crop diseases, "
             "pest management, soil health, fertilizers, irrigation, "

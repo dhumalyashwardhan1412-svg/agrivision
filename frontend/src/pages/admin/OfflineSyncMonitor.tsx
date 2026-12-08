@@ -14,6 +14,12 @@ import {
 import { Card, CardHeader, CardTitle, CardDescription } from '../../components/ui/Card';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { StatCardSkeleton, TableSkeleton } from '../../components/ui/Skeleton';
+import { ErrorAlert } from '../../components/ui/ErrorAlert';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { DataTable } from '../../components/ui/DataTable';
+import { useToast } from '../../components/ui/Toast';
 import { adminV3Api } from '../../services/adminV3Api';
 import { OfflineSyncStats, OfflineSyncMonitorItem } from '../../types';
 
@@ -23,6 +29,7 @@ export const OfflineSyncMonitor: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [retryingId, setRetryingId] = useState<number | null>(null);
+  const toast = useToast();
 
   const fetchStats = async () => {
     try {
@@ -47,9 +54,10 @@ export const OfflineSyncMonitor: React.FC = () => {
     try {
       setRetryingId(recordId);
       await adminV3Api.retryOfflineSync(recordId);
+      toast.success('Offline sync record retried successfully.');
       await fetchStats();
     } catch (err: any) {
-      alert(err.response?.data?.detail || 'Retry execution failed.');
+      toast.error(err.response?.data?.detail || 'Retry execution failed.');
     } finally {
       setRetryingId(null);
     }
@@ -72,38 +80,39 @@ export const OfflineSyncMonitor: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-              Offline Mutation Queue & Sync Monitor
-            </h1>
-            <Badge variant="blue" size="sm">PWA Resiliency Engine</Badge>
-          </div>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Supervise field mutations generated under zero or intermittent internet connectivity across rural APMC mandis and farms.
-          </p>
-        </div>
-
-        <Button
-          onClick={fetchStats}
-          disabled={loading}
-          variant="outline"
-          className="self-start sm:self-auto gap-2"
-        >
-          <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-          <span>Refresh Queue</span>
-        </Button>
-      </div>
+      <PageHeader
+        variant="admin"
+        badge="PWA RESILIENCY ENGINE"
+        badgeIcon={Database}
+        title="Offline Mutation Queue & Sync Monitor"
+        subtitle="Supervise field mutations generated under zero or intermittent internet connectivity across rural APMC mandis and farms."
+        actions={
+          <Button
+            onClick={fetchStats}
+            disabled={loading}
+            variant="secondary"
+            size="sm"
+            className="gap-2 bg-white/10 text-white border-white/20 hover:bg-white/20"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            <span>Refresh Queue</span>
+          </Button>
+        }
+      />
 
       {error && (
-        <div className="p-4 bg-rose-50 border border-rose-200 rounded-2xl text-rose-800 text-xs font-semibold">
-          {error}
-        </div>
+        <ErrorAlert
+          variant="card"
+          title="Could Not Load Sync Status"
+          message={error}
+          onRetry={fetchStats}
+        />
       )}
 
       {/* KPI Stats */}
+      {loading && !stats && (
+        <StatCardSkeleton count={4} />
+      )}
       {stats && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <Card className="p-4">
@@ -184,77 +193,118 @@ export const OfflineSyncMonitor: React.FC = () => {
         </CardHeader>
 
         {loading ? (
-          <div className="py-12 text-center text-slate-400 text-xs">
-            <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-slate-400" />
-            Loading sync telemetry records...
-          </div>
+          <TableSkeleton rows={5} cols={7} />
         ) : !stats || stats.records.length === 0 ? (
-          <div className="py-12 text-center text-slate-400 text-xs">
-            No offline sync records logged under this status.
-          </div>
+          <EmptyState
+            icon={Database}
+            title="No Sync Records Logged"
+            description="No offline sync events match the selected filter status."
+            actionLabel={statusFilter !== 'ALL' ? 'Show All Events' : 'Refresh Queue'}
+            onAction={() => (statusFilter !== 'ALL' ? setStatusFilter('ALL') : fetchStats())}
+            className="border-0 shadow-none p-6"
+          />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left">
-              <thead className="bg-slate-50 text-slate-500 font-bold border-b border-slate-100 uppercase text-[10px]">
-                <tr>
-                  <th className="py-3 px-4">Record ID</th>
-                  <th className="py-3 px-4">User</th>
-                  <th className="py-3 px-4">Action Type</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4">Attempts</th>
-                  <th className="py-3 px-4">Error / Diagnosis</th>
-                  <th className="py-3 px-4">Reconciled At</th>
-                  <th className="py-3 px-4 text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
-                {stats.records.map((r) => (
-                  <tr key={r.id} className="hover:bg-slate-50/70 transition">
-                    <td className="py-3.5 px-4 font-mono font-bold text-slate-400">
-                      #{r.id}
-                    </td>
-                    <td className="py-3.5 px-4">
-                      <div className="font-bold text-slate-900">{r.user_name || `User #${r.user_id}`}</div>
-                      <div className="text-[10px] text-slate-400">{r.user_role}</div>
-                    </td>
-                    <td className="py-3.5 px-4 font-mono text-[11px] text-slate-700">
-                      {r.sync_item_type}
-                    </td>
-                    <td className="py-3.5 px-4">
-                      {getStatusBadge(r.status)}
-                    </td>
-                    <td className="py-3.5 px-4 font-mono text-slate-600">
-                      {r.retry_count}
-                    </td>
-                    <td className="py-3.5 px-4 max-w-xs truncate text-[11px]">
-                      {r.error_message ? (
-                        <span className="text-rose-600 font-mono">{r.error_message}</span>
-                      ) : (
-                        <span className="text-slate-400 font-mono">None</span>
-                      )}
-                    </td>
-                    <td className="py-3.5 px-4 font-mono text-[11px] text-slate-500">
-                      {r.synced_at ? new Date(r.synced_at).toLocaleTimeString() : 'Pending'}
-                    </td>
-                    <td className="py-3.5 px-4 text-right">
-                      {(r.status === 'FAILED' || r.status === 'PENDING') && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => handleRetry(r.id)}
-                          disabled={retryingId === r.id}
-                          className="h-7 px-2 text-[11px] gap-1 text-sky-700 border-sky-200 hover:bg-sky-50"
-                        >
-                          <RotateCcw className={`w-3 h-3 ${retryingId === r.id ? 'animate-spin' : ''}`} />
-                          <span>Retry</span>
-                        </Button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <DataTable
+            data={stats.records}
+            keyExtractor={(r) => r.id}
+            columns={[
+              {
+                key: 'id',
+                header: 'Record ID',
+                render: (r) => <span className="font-mono font-bold text-slate-400">#{r.id}</span>,
+              },
+              {
+                key: 'user',
+                header: 'User',
+                render: (r) => (
+                  <div>
+                    <div className="font-bold text-slate-900">{r.user_name || `User #${r.user_id}`}</div>
+                    <div className="text-[10px] text-slate-400">{r.user_role}</div>
+                  </div>
+                ),
+              },
+              {
+                key: 'type',
+                header: 'Action Type',
+                render: (r) => <span className="font-mono text-[11px] text-slate-700">{r.sync_item_type}</span>,
+              },
+              { key: 'status', header: 'Status', render: (r) => getStatusBadge(r.status) },
+              {
+                key: 'attempts',
+                header: 'Attempts',
+                render: (r) => <span className="font-mono text-slate-600">{r.retry_count}</span>,
+              },
+              {
+                key: 'error',
+                header: 'Error / Diagnosis',
+                className: 'max-w-xs truncate text-[11px]',
+                render: (r) =>
+                  r.error_message ? (
+                    <span className="text-rose-600 font-mono">{r.error_message}</span>
+                  ) : (
+                    <span className="text-slate-400 font-mono">None</span>
+                  ),
+              },
+              {
+                key: 'reconciled',
+                header: 'Reconciled At',
+                render: (r) => (
+                  <span className="font-mono text-[11px] text-slate-500">
+                    {r.synced_at ? new Date(r.synced_at).toLocaleTimeString() : 'Pending'}
+                  </span>
+                ),
+              },
+              {
+                key: 'action',
+                header: 'Action',
+                align: 'right',
+                render: (r) =>
+                  r.status === 'FAILED' || r.status === 'PENDING' ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleRetry(r.id)}
+                      disabled={retryingId === r.id}
+                      className="px-2.5 text-[11px] gap-1 text-sky-700 border-sky-200 hover:bg-sky-50"
+                    >
+                      <RotateCcw className={`w-3 h-3 ${retryingId === r.id ? 'animate-spin' : ''}`} />
+                      <span>Retry</span>
+                    </Button>
+                  ) : null,
+              },
+            ]}
+            renderMobileCard={(r) => (
+              <div className="space-y-2 text-xs">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="font-bold text-slate-900">{r.user_name || `User #${r.user_id}`}</div>
+                    <div className="font-mono text-[11px] text-slate-500">#{r.id} · {r.sync_item_type}</div>
+                  </div>
+                  {getStatusBadge(r.status)}
+                </div>
+                {r.error_message && (
+                  <div className="text-[11px] text-rose-600 font-mono break-all">{r.error_message}</div>
+                )}
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                  <span className="text-[11px] text-slate-500">
+                    Attempts: <strong>{r.retry_count}</strong> · {r.synced_at ? new Date(r.synced_at).toLocaleTimeString() : 'Pending'}
+                  </span>
+                  {(r.status === 'FAILED' || r.status === 'PENDING') && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleRetry(r.id)}
+                      disabled={retryingId === r.id}
+                      className="gap-1 text-sky-700 border-sky-200 hover:bg-sky-50"
+                    >
+                      <RotateCcw className={`w-3.5 h-3.5 ${retryingId === r.id ? 'animate-spin' : ''}`} />
+                      <span>Retry</span>
+                    </Button>
+                  )}
+                </div>
+              </div>
+            )}
+          />
         )}
       </Card>
     </div>

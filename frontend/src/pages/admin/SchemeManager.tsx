@@ -14,7 +14,14 @@ import {
 import { Card, CardHeader, CardTitle, CardDescription } from '../../components/ui/Card';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
+import { PageHeader } from '../../components/ui/PageHeader';
 import { Modal } from '../../components/ui/Modal';
+import { TableSkeleton } from '../../components/ui/Skeleton';
+import { ErrorAlert } from '../../components/ui/ErrorAlert';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { DataTable } from '../../components/ui/DataTable';
+import { useToast } from '../../components/ui/Toast';
+import { useConfirm } from '../../components/ui/ConfirmModal';
 import { adminV3Api } from '../../services/adminV3Api';
 import { GovernmentScheme, SchemeCategory, GovernmentType } from '../../types';
 
@@ -50,6 +57,8 @@ export const SchemeManager: React.FC = () => {
   });
 
   const [actionLoading, setActionLoading] = useState(false);
+  const toast = useToast();
+  const confirmAction = useConfirm();
 
   const fetchSchemes = async () => {
     try {
@@ -122,13 +131,15 @@ export const SchemeManager: React.FC = () => {
       setActionLoading(true);
       if (isEditing && selectedSchemeId) {
         await adminV3Api.updateScheme(selectedSchemeId, formData);
+        toast.success('Government scheme updated.');
       } else {
         await adminV3Api.createScheme(formData);
+        toast.success('Government scheme created.');
       }
       setModalOpen(false);
       await fetchSchemes();
     } catch (err: any) {
-      alert(err.response?.data?.detail || 'Failed to save scheme.');
+      toast.error(err.response?.data?.detail || 'Failed to save scheme.');
     } finally {
       setActionLoading(false);
     }
@@ -138,22 +149,30 @@ export const SchemeManager: React.FC = () => {
     try {
       setActionLoading(true);
       await adminV3Api.verifyScheme(id);
+      toast.success('Scheme verified.');
       await fetchSchemes();
     } catch (err: any) {
-      alert(err.response?.data?.detail || 'Failed to verify scheme.');
+      toast.error(err.response?.data?.detail || 'Failed to verify scheme.');
     } finally {
       setActionLoading(false);
     }
   };
 
   const handleDelete = async (id: number) => {
-    if (!window.confirm('Are you sure you want to deactivate/delete this scheme?')) return;
+    const confirmed = await confirmAction({
+      title: 'Delete Government Scheme',
+      message: 'Are you sure you want to deactivate or delete this scheme?',
+      confirmLabel: 'Delete Scheme',
+      variant: 'danger',
+    });
+    if (!confirmed) return;
     try {
       setActionLoading(true);
       await adminV3Api.deleteScheme(id);
+      toast.success('Scheme deleted.');
       await fetchSchemes();
     } catch (err: any) {
-      alert(err.response?.data?.detail || 'Failed to delete scheme.');
+      toast.error(err.response?.data?.detail || 'Failed to delete scheme.');
     } finally {
       setActionLoading(false);
     }
@@ -170,35 +189,38 @@ export const SchemeManager: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
+      <PageHeader
+        variant="admin"
+        badge="ADMIN SCHEME GOVERNANCE"
+        badgeIcon={Landmark}
+        title="Government Schemes Registry"
+        subtitle="Maintain verified Central & State agricultural welfare initiatives with official portal links and eligibility rules."
+        actions={
           <div className="flex items-center gap-2">
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-              Government Schemes Registry
-            </h1>
-            <Badge variant="purple" size="sm">Admin Scheme Governance</Badge>
+            <Button onClick={handleOpenAdd} variant="primary" size="sm" icon={Plus}>
+              Add Official Scheme
+            </Button>
+            <Button
+              onClick={fetchSchemes}
+              disabled={loading}
+              variant="secondary"
+              size="sm"
+              aria-label="Refresh Schemes"
+              className="bg-white/10 text-white border-white/20 hover:bg-white/20"
+            >
+              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            </Button>
           </div>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Maintain verified Central & State agricultural welfare initiatives with official portal links and eligibility rules.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <Button onClick={handleOpenAdd} className="bg-purple-700 hover:bg-purple-800 text-white gap-1.5">
-            <Plus className="w-4 h-4" />
-            <span>Add Official Scheme</span>
-          </Button>
-          <Button onClick={fetchSchemes} disabled={loading} variant="outline" className="gap-1.5">
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-          </Button>
-        </div>
-      </div>
+        }
+      />
 
       {error && (
-        <div className="p-4 bg-rose-50 border border-rose-200 rounded-2xl text-rose-800 text-xs font-semibold">
-          {error}
-        </div>
+        <ErrorAlert
+          variant="card"
+          title="Could Not Load Schemes"
+          message={error}
+          onRetry={fetchSchemes}
+        />
       )}
 
       {/* Filter Bar */}
@@ -243,103 +265,183 @@ export const SchemeManager: React.FC = () => {
         </CardHeader>
 
         {loading ? (
-          <div className="py-12 text-center text-slate-400 text-xs">
-            <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-slate-400" />
-            Loading schemes directory...
-          </div>
+          <TableSkeleton rows={5} cols={6} />
         ) : filteredSchemes.length === 0 ? (
-          <div className="py-12 text-center text-slate-400 text-xs">
-            No schemes found matching the search criteria.
-          </div>
+          <EmptyState
+            icon={Landmark}
+            title="No Schemes Match Criteria"
+            description="Adjust your search or category filter, or add a new government scheme."
+            actionLabel={searchQuery || categoryFilter !== 'ALL' ? 'Reset Filters' : 'Add Official Scheme'}
+            onAction={() => {
+              if (searchQuery || categoryFilter !== 'ALL') {
+                setSearchQuery('');
+                setCategoryFilter('ALL');
+              } else {
+                handleOpenAdd();
+              }
+            }}
+            className="border-0 shadow-none p-6"
+          />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left">
-              <thead className="bg-slate-50 text-slate-500 font-bold border-b border-slate-100 uppercase text-[10px]">
-                <tr>
-                  <th className="py-3 px-4">Scheme Details</th>
-                  <th className="py-3 px-4">Type / Jurisdiction</th>
-                  <th className="py-3 px-4">Category</th>
-                  <th className="py-3 px-4">Key Benefits</th>
-                  <th className="py-3 px-4">Official Verification</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
-                {filteredSchemes.map((s) => (
-                  <tr key={s.id} className="hover:bg-slate-50/70 transition">
-                    <td className="py-3.5 px-4 max-w-xs">
-                      <div className="font-bold text-slate-900 text-sm">{s.name}</div>
-                      <div className="text-[11px] text-slate-400 font-mono mt-0.5">{s.scheme_code}</div>
-                      {s.official_website_url && (
-                        <a
-                          href={s.official_website_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-[11px] text-sky-700 hover:underline mt-1 font-semibold"
-                        >
-                          <ExternalLink className="w-3 h-3" /> Official Portal
-                        </a>
-                      )}
-                    </td>
-                    <td className="py-3.5 px-4">
-                      <Badge variant={s.government_type === 'CENTRAL' ? 'blue' : 'purple'} size="sm">
-                        {s.government_type}
-                      </Badge>
-                      <div className="text-[11px] text-slate-500 mt-1">{s.state}</div>
-                    </td>
-                    <td className="py-3.5 px-4">
-                      <span className="bg-slate-100 text-slate-700 px-2 py-0.5 rounded text-[10px] font-bold uppercase">
-                        {s.category}
+          <DataTable
+            data={filteredSchemes}
+            keyExtractor={(s) => s.id}
+            columns={[
+              {
+                key: 'details',
+                header: 'Scheme Details',
+                className: 'max-w-xs',
+                render: (s) => (
+                  <div>
+                    <div className="font-bold text-slate-900 text-sm">{s.name}</div>
+                    <div className="text-[11px] text-slate-400 font-mono mt-0.5">{s.scheme_code}</div>
+                    {s.official_website_url && (
+                      <a
+                        href={s.official_website_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-[11px] text-sky-700 hover:underline mt-1 font-semibold"
+                      >
+                        <ExternalLink className="w-3 h-3" /> Official Portal
+                      </a>
+                    )}
+                  </div>
+                ),
+              },
+              {
+                key: 'type',
+                header: 'Type / Jurisdiction',
+                render: (s) => (
+                  <div>
+                    <Badge variant={s.government_type === 'CENTRAL' ? 'blue' : 'purple'} size="sm">
+                      {s.government_type}
+                    </Badge>
+                    <div className="text-[11px] text-slate-500 mt-1">{s.state}</div>
+                  </div>
+                ),
+              },
+              {
+                key: 'category',
+                header: 'Category',
+                render: (s) => (
+                  <span className="bg-slate-100 text-slate-700 px-2 py-0.5 rounded text-[10px] font-bold uppercase">
+                    {s.category}
+                  </span>
+                ),
+              },
+              {
+                key: 'benefits',
+                header: 'Key Benefits',
+                className: 'max-w-xs text-slate-600',
+                render: (s) => <span className="line-clamp-2">{s.benefits}</span>,
+              },
+              {
+                key: 'verified',
+                header: 'Official Verification',
+                render: (s) =>
+                  s.is_verified ? (
+                    <div>
+                      <span className="inline-flex items-center gap-1 text-emerald-700 font-bold text-[11px]">
+                        <CheckCircle className="w-3.5 h-3.5" /> Verified
                       </span>
-                    </td>
-                    <td className="py-3.5 px-4 max-w-xs text-slate-600 line-clamp-2">
-                      {s.benefits}
-                    </td>
-                    <td className="py-3.5 px-4">
-                      {s.is_verified ? (
-                        <div>
-                          <span className="inline-flex items-center gap-1 text-emerald-700 font-bold text-[11px]">
-                            <CheckCircle className="w-3.5 h-3.5" /> Verified
-                          </span>
-                          <div className="text-[10px] text-slate-400 font-mono mt-0.5">
-                            {s.last_verified_date || 'Active'}
-                          </div>
-                        </div>
-                      ) : (
-                        <Button
-                          size="sm"
-                          onClick={() => handleVerify(s.id)}
-                          className="h-6 px-2 text-[10px] bg-emerald-700 hover:bg-emerald-800 text-white gap-1"
-                        >
-                          <ShieldCheck className="w-3 h-3" /> Verify Now
-                        </Button>
-                      )}
-                    </td>
-                    <td className="py-3.5 px-4 text-right">
-                      <div className="flex items-center justify-end gap-1.5">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => handleOpenEdit(s)}
-                          className="h-7 px-2 text-[11px] gap-1"
-                        >
-                          <Edit2 className="w-3 h-3" />
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => handleDelete(s.id)}
-                          className="h-7 px-2 text-[11px] text-rose-600 border-rose-200 hover:bg-rose-50"
-                        >
-                          <Trash2 className="w-3 h-3" />
-                        </Button>
+                      <div className="text-[10px] text-slate-400 font-mono mt-0.5">
+                        {s.last_verified_date || 'Active'}
                       </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                    </div>
+                  ) : (
+                    <Button
+                      size="sm"
+                      onClick={() => handleVerify(s.id)}
+                      className="px-2.5 text-[10px] bg-emerald-700 hover:bg-emerald-800 text-white gap-1"
+                    >
+                      <ShieldCheck className="w-3 h-3" /> Verify Now
+                    </Button>
+                  ),
+              },
+              {
+                key: 'actions',
+                header: 'Actions',
+                align: 'right',
+                render: (s) => (
+                  <div className="flex items-center justify-end gap-1.5">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      aria-label={`Edit ${s.name}`}
+                      onClick={() => handleOpenEdit(s)}
+                      className="px-2.5 text-[11px]"
+                    >
+                      <Edit2 className="w-3.5 h-3.5" />
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      aria-label={`Delete ${s.name}`}
+                      onClick={() => handleDelete(s.id)}
+                      className="px-2.5 text-[11px] text-rose-600 border-rose-200 hover:bg-rose-50"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </Button>
+                  </div>
+                ),
+              },
+            ]}
+            renderMobileCard={(s) => (
+              <div className="space-y-2.5 text-xs">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="font-bold text-slate-900 text-sm break-words">{s.name}</div>
+                    <div className="text-[11px] text-slate-400 font-mono">{s.scheme_code} · {s.state}</div>
+                  </div>
+                  <Badge variant={s.government_type === 'CENTRAL' ? 'blue' : 'purple'} size="sm">
+                    {s.government_type}
+                  </Badge>
+                </div>
+                <p className="text-slate-600 line-clamp-2">{s.benefits}</p>
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                  <span className="bg-slate-100 text-slate-700 px-2 py-0.5 rounded text-[10px] font-bold uppercase">
+                    {s.category}
+                  </span>
+                  {s.is_verified ? (
+                    <span className="inline-flex items-center gap-1 text-emerald-700 font-bold text-[11px]">
+                      <CheckCircle className="w-3.5 h-3.5" /> Verified
+                    </span>
+                  ) : (
+                    <Button
+                      size="sm"
+                      onClick={() => handleVerify(s.id)}
+                      className="bg-emerald-700 hover:bg-emerald-800 text-white gap-1"
+                    >
+                      <ShieldCheck className="w-3.5 h-3.5" /> Verify Now
+                    </Button>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                  {s.official_website_url && (
+                    <a
+                      href={s.official_website_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-xs text-sky-700 hover:underline font-semibold mr-auto"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" /> Portal
+                    </a>
+                  )}
+                  <Button size="sm" variant="outline" onClick={() => handleOpenEdit(s)} className="gap-1">
+                    <Edit2 className="w-3.5 h-3.5" /> Edit
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => handleDelete(s.id)}
+                    className="text-rose-600 border-rose-200 hover:bg-rose-50 gap-1"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" /> Delete
+                  </Button>
+                </div>
+              </div>
+            )}
+          />
         )}
       </Card>
 

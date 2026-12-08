@@ -20,7 +20,8 @@ export const Progress: React.FC<ProgressProps> = ({
   size = 'md',
   className,
 }) => {
-  const percentage = Math.min(100, Math.max(0, (value / max) * 100));
+  const safeMax = max > 0 ? max : 100;
+  const percentage = Math.min(100, Math.max(0, (value / safeMax) * 100));
 
   const colors = {
     green: 'bg-emerald-600',
@@ -44,9 +45,16 @@ export const Progress: React.FC<ProgressProps> = ({
           {showValue && <span>{Math.round(percentage)}%</span>}
         </div>
       )}
-      <div className={clsx('w-full bg-slate-100 rounded-full overflow-hidden', sizes[size])}>
+      <div
+        role="progressbar"
+        aria-label={label || 'Progress'}
+        aria-valuenow={Math.round(percentage)}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        className={clsx('w-full bg-slate-100 rounded-full overflow-hidden', sizes[size])}
+      >
         <div
-          className={clsx('h-full transition-all duration-500 rounded-full', colors[color])}
+          className={clsx('h-full transition-all duration-500 motion-reduce:transition-none rounded-full', colors[color])}
           style={{ width: `${percentage}%` }}
         />
       </div>

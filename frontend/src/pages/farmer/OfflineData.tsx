@@ -13,6 +13,9 @@ import {
   Send
 } from 'lucide-react';
 import { ConnectivityBadge } from '../../components/common/ConnectivityBadge';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { Button } from '../../components/ui/Button';
+import { Tabs } from '../../components/ui/Tabs';
 import {
   cacheDataItems,
   getCachedDataItems,
@@ -24,8 +27,10 @@ import { schemesApi } from '../../services/schemesApi';
 import { marketApi } from '../../services/marketApi';
 import { cropApi } from '../../services/cropApi';
 import { GovernmentScheme } from '../../types';
+import { useToast } from '../../components/ui/Toast';
 
 export const OfflineData: React.FC = () => {
+  const toast = useToast();
   const [isOnline, setIsOnline] = useState<boolean>(navigator.onLine);
   const [downloading, setDownloading] = useState<boolean>(false);
   const [downloadSuccess, setDownloadSuccess] = useState<string | null>(null);
@@ -79,7 +84,7 @@ export const OfflineData: React.FC = () => {
 
   const handleDownloadAll = async () => {
     if (!navigator.onLine) {
-      alert('You need an active internet connection to download data for offline use.');
+      toast.warning('You need an active internet connection to download data for offline use.');
       return;
     }
     setDownloading(true);
@@ -104,10 +109,11 @@ export const OfflineData: React.FC = () => {
 
       await loadOfflineData();
       setDownloadSuccess('Offline agricultural database successfully updated and saved locally!');
+      toast.success('Offline datasets cached successfully.');
       setTimeout(() => setDownloadSuccess(null), 4000);
     } catch (err) {
       console.error('Download offline data failed:', err);
-      alert('Failed to download some offline datasets.');
+      toast.error('Failed to download some offline datasets.');
     } finally {
       setDownloading(false);
     }
@@ -115,13 +121,13 @@ export const OfflineData: React.FC = () => {
 
   const handleManualSync = async () => {
     if (!navigator.onLine) {
-      alert('Connect to internet to sync offline changes.');
+      toast.warning('Connect to internet to sync offline changes.');
       return;
     }
     setSyncing(true);
     try {
       const res = await syncPendingMutationsNow();
-      alert(`Sync completed! ${res.synced} mutations synchronized to server.`);
+      toast.success(`${res.synced} mutations synchronized to server.`, 'Sync Completed');
       await loadOfflineData();
     } finally {
       setSyncing(false);
@@ -131,33 +137,26 @@ export const OfflineData: React.FC = () => {
   return (
     <div className="space-y-6 pb-12">
       {/* Top Banner */}
-      <div className="flex flex-wrap items-center justify-between gap-4 bg-gradient-to-r from-emerald-800 to-emerald-950 text-white p-6 rounded-2xl shadow-lg">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-full bg-emerald-700/80 text-[11px] font-bold tracking-wide uppercase">
-              PWA Offline Engine
-            </span>
-            <ConnectivityBadge />
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-black">Offline & Low-Internet Data Center</h1>
-          <p className="text-xs sm:text-sm text-emerald-100/90 max-w-2xl">
-            Keep farming with confidence even in remote fields without cell coverage. Cache official schemes, mandi prices, and crop guides for offline access, and auto-sync your actions when you return online.
-          </p>
-        </div>
-
-        <button
-          onClick={handleDownloadAll}
-          disabled={downloading || !isOnline}
-          className={`flex items-center gap-2 px-5 py-3 rounded-xl text-xs font-bold transition shadow-md ${
-            isOnline
-              ? 'bg-emerald-500 hover:bg-emerald-400 text-white shadow-emerald-900/30'
-              : 'bg-slate-700 text-slate-400 cursor-not-allowed'
-          }`}
-        >
-          <Download className={`w-4 h-4 ${downloading ? 'animate-bounce' : ''}`} />
-          <span>{downloading ? 'Downloading...' : 'Download for Offline Use'}</span>
-        </button>
-      </div>
+      <PageHeader
+        variant="farmer"
+        badge="PWA Offline Engine"
+        badgeIcon={Database}
+        meta={<ConnectivityBadge />}
+        title="Offline & Low-Internet Data Center"
+        subtitle="Keep farming with confidence even in remote fields without cell coverage. Cache official schemes, mandi prices, and crop guides for offline access, and auto-sync your actions when you return online."
+        actions={
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={Download}
+            onClick={handleDownloadAll}
+            disabled={downloading || !isOnline}
+            isLoading={downloading}
+          >
+            {downloading ? 'Downloading...' : 'Download for Offline Use'}
+          </Button>
+        }
+      />
 
       {downloadSuccess && (
         <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs font-semibold flex items-center gap-2 animate-in fade-in">
@@ -215,37 +214,29 @@ export const OfflineData: React.FC = () => {
 
       {/* Tabs */}
       <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-5">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-          <div className="flex items-center gap-2">
-            {[
-              { id: 'SCHEMES', label: `Government Schemes (${cachedSchemes.length})` },
-              { id: 'PRICES', label: `Mandi Prices (${cachedPrices.length})` },
-              { id: 'GUIDES', label: `Farming Guides (${cachedGuides.length})` },
-              { id: 'QUEUE', label: `Sync Queue (${pendingQueue.length})` }
-            ].map((t) => (
-              <button
-                key={t.id}
-                onClick={() => setActiveTab(t.id as any)}
-                className={`px-3.5 py-1.5 text-xs font-bold rounded-xl transition ${
-                  activeTab === t.id
-                    ? 'bg-slate-900 text-white shadow-sm'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+          <Tabs
+            tabs={[
+              { id: 'SCHEMES', label: 'Government Schemes', badge: cachedSchemes.length, icon: FileText },
+              { id: 'PRICES', label: 'Mandi Prices', badge: cachedPrices.length, icon: TrendingUp },
+              { id: 'GUIDES', label: 'Farming Guides', badge: cachedGuides.length, icon: BookOpen },
+              { id: 'QUEUE', label: 'Sync Queue', badge: pendingQueue.length, icon: Send },
+            ]}
+            activeTab={activeTab}
+            onChange={(id) => setActiveTab(id as any)}
+          />
 
           {activeTab === 'QUEUE' && pendingQueue.length > 0 && (
-            <button
+            <Button
+              size="sm"
+              variant="primary"
+              icon={RefreshCw}
               onClick={handleManualSync}
               disabled={syncing || !isOnline}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition disabled:opacity-50"
+              isLoading={syncing}
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
-              <span>Sync All Now</span>
-            </button>
+              Sync All Now
+            </Button>
           )}
         </div>
 
@@ -309,7 +300,7 @@ export const OfflineData: React.FC = () => {
                     </div>
                     <div className="text-xs text-slate-500">{p.market_name || p.district}, {p.state}</div>
                     <div className="text-base font-black text-emerald-700">
-                      ₹{p.modal_price || p.current_price}/Quintal
+                      ₹{p.modal_price_per_quintal ?? p.modal_price ?? p.current_price ?? 0}/Quintal
                     </div>
                   </div>
                 ))}

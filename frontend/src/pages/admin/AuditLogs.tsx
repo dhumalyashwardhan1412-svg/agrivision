@@ -12,7 +12,12 @@ import {
 import { Card, CardHeader, CardTitle, CardDescription } from '../../components/ui/Card';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
+import { PageHeader } from '../../components/ui/PageHeader';
 import { Modal } from '../../components/ui/Modal';
+import { TableSkeleton } from '../../components/ui/Skeleton';
+import { ErrorAlert } from '../../components/ui/ErrorAlert';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { DataTable } from '../../components/ui/DataTable';
 import { adminV3Api } from '../../services/adminV3Api';
 import { AuditLog } from '../../types';
 
@@ -76,35 +81,33 @@ export const AuditLogs: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-              Platform Audit Trail & Security Logs
-            </h1>
-            <Badge variant="purple" size="sm">Immutable Ledger</Badge>
-          </div>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Tamper-evident logs of negotiations, price acceptances, inventory movements, scheme verifications, and user state changes.
-          </p>
-        </div>
-
-        <Button
-          onClick={fetchLogs}
-          disabled={loading}
-          variant="outline"
-          className="self-start sm:self-auto gap-2"
-        >
-          <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-          <span>Refresh Logs</span>
-        </Button>
-      </div>
+      <PageHeader
+        variant="admin"
+        badge="IMMUTABLE LEDGER"
+        badgeIcon={Shield}
+        title="Platform Audit Trail & Security Logs"
+        subtitle="Tamper-evident logs of negotiations, price acceptances, inventory movements, scheme verifications, and user state changes."
+        actions={
+          <Button
+            onClick={fetchLogs}
+            disabled={loading}
+            variant="secondary"
+            size="sm"
+            className="gap-2 bg-white/10 text-white border-white/20 hover:bg-white/20"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            <span>Refresh Logs</span>
+          </Button>
+        }
+      />
 
       {error && (
-        <div className="p-4 bg-rose-50 border border-rose-200 rounded-2xl text-rose-800 text-xs font-semibold">
-          {error}
-        </div>
+        <ErrorAlert
+          variant="card"
+          title="Could Not Load Audit Logs"
+          message={error}
+          onRetry={fetchLogs}
+        />
       )}
 
       {/* Filter Bar */}
@@ -166,72 +169,121 @@ export const AuditLogs: React.FC = () => {
         </CardHeader>
 
         {loading ? (
-          <div className="py-12 text-center text-slate-400 text-xs">
-            <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-slate-400" />
-            Loading system audit logs...
-          </div>
+          <TableSkeleton rows={5} cols={6} />
         ) : filteredLogs.length === 0 ? (
-          <div className="py-12 text-center text-slate-400 text-xs">
-            No audit records found matching the active filters.
-          </div>
+          <EmptyState
+            icon={FileText}
+            title="No Audit Records Found"
+            description="No audit trail events match the active search or action filters."
+            actionLabel={searchQuery || actionFilter !== 'ALL' || entityFilter !== 'ALL' ? 'Reset Filters' : 'Refresh Logs'}
+            onAction={() => {
+              if (searchQuery || actionFilter !== 'ALL' || entityFilter !== 'ALL') {
+                setSearchQuery('');
+                setActionFilter('ALL');
+                setEntityFilter('ALL');
+              } else {
+                fetchLogs();
+              }
+            }}
+            className="border-0 shadow-none p-6"
+          />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left">
-              <thead className="bg-slate-50 text-slate-500 font-bold border-b border-slate-100 uppercase text-[10px]">
-                <tr>
-                  <th className="py-3 px-4">Event Time</th>
-                  <th className="py-3 px-4">Initiator</th>
-                  <th className="py-3 px-4">Action</th>
-                  <th className="py-3 px-4">Target Entity</th>
-                  <th className="py-3 px-4">Event Summary</th>
-                  <th className="py-3 px-4 text-right">Details</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
-                {filteredLogs.map((l) => (
-                  <tr key={l.id} className="hover:bg-slate-50/70 transition">
-                    <td className="py-3.5 px-4 font-mono text-[11px] text-slate-500 whitespace-nowrap">
-                      {new Date(l.created_at).toLocaleString('en-IN', {
-                        day: '2-digit',
-                        month: 'short',
-                        hour: '2-digit',
-                        minute: '2-digit',
-                        second: '2-digit'
-                      })}
-                    </td>
-                    <td className="py-3.5 px-4">
-                      <div className="font-bold text-slate-900">{l.user_name || 'System'}</div>
-                      <div className="text-[10px] text-slate-400">{l.user_role || 'AUTOMATED'}</div>
-                    </td>
-                    <td className="py-3.5 px-4">
-                      {getActionBadge(l.action)}
-                    </td>
-                    <td className="py-3.5 px-4 font-mono text-[11px] text-slate-600">
-                      {l.entity_type} {l.entity_id ? `#${l.entity_id}` : ''}
-                    </td>
-                    <td className="py-3.5 px-4 max-w-sm truncate text-slate-800">
-                      {l.description}
-                    </td>
-                    <td className="py-3.5 px-4 text-right">
-                      {(l.before_state || l.after_state) ? (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => handleInspect(l)}
-                          className="h-7 px-2 text-[11px] gap-1 text-purple-700 border-purple-200 hover:bg-purple-50"
-                        >
-                          <Eye className="w-3 h-3" />
-                          <span>Diff</span>
-                        </Button>
-                      ) : (
-                        <span className="text-slate-300 text-[11px] font-mono">—</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <DataTable
+            data={filteredLogs}
+            keyExtractor={(l) => l.id}
+            columns={[
+              {
+                key: 'time',
+                header: 'Event Time',
+                render: (l) => (
+                  <span className="font-mono text-[11px] text-slate-500 whitespace-nowrap">
+                    {new Date(l.created_at).toLocaleString('en-IN', {
+                      day: '2-digit',
+                      month: 'short',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                      second: '2-digit',
+                    })}
+                  </span>
+                ),
+              },
+              {
+                key: 'initiator',
+                header: 'Initiator',
+                render: (l) => (
+                  <div>
+                    <div className="font-bold text-slate-900">{l.user_name || 'System'}</div>
+                    <div className="text-[10px] text-slate-400">{l.user_role || 'AUTOMATED'}</div>
+                  </div>
+                ),
+              },
+              { key: 'action', header: 'Action', render: (l) => getActionBadge(l.action) },
+              {
+                key: 'entity',
+                header: 'Target Entity',
+                render: (l) => (
+                  <span className="font-mono text-[11px] text-slate-600">
+                    {l.entity_type} {l.entity_id ? `#${l.entity_id}` : ''}
+                  </span>
+                ),
+              },
+              {
+                key: 'summary',
+                header: 'Event Summary',
+                className: 'max-w-sm truncate text-slate-800',
+                render: (l) => l.description,
+              },
+              {
+                key: 'details',
+                header: 'Details',
+                align: 'right',
+                render: (l) =>
+                  l.before_state || l.after_state ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleInspect(l)}
+                      className="px-2.5 text-[11px] gap-1 text-purple-700 border-purple-200 hover:bg-purple-50"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      <span>Diff</span>
+                    </Button>
+                  ) : (
+                    <span className="text-slate-300 text-[11px] font-mono">—</span>
+                  ),
+              },
+            ]}
+            renderMobileCard={(l) => (
+              <div className="space-y-2 text-xs">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="font-bold text-slate-900">{l.user_name || 'System'}</div>
+                    <div className="font-mono text-[10px] text-slate-400">
+                      {new Date(l.created_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                    </div>
+                  </div>
+                  {getActionBadge(l.action)}
+                </div>
+                <p className="text-slate-700 break-words">{l.description}</p>
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                  <span className="font-mono text-[11px] text-slate-500">
+                    {l.entity_type} {l.entity_id ? `#${l.entity_id}` : ''}
+                  </span>
+                  {(l.before_state || l.after_state) && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleInspect(l)}
+                      className="gap-1 text-purple-700 border-purple-200 hover:bg-purple-50"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      <span>Inspect Diff</span>
+                    </Button>
+                  )}
+                </div>
+              </div>
+            )}
+          />
         )}
       </Card>
 
