@@ -99,9 +99,10 @@ export const MotionCard: React.FC<MotionCardProps> = ({
   style,
 }) => {
   const animate = useMotionEnabled();
+  const mergedClass = `h-full ${className}`.trim();
   if (!animate) {
     return (
-      <div id={id} style={style} className={className}>
+      <div id={id} style={style} className={mergedClass}>
         {children}
       </div>
     );
@@ -120,7 +121,7 @@ export const MotionCard: React.FC<MotionCardProps> = ({
         },
       }}
       whileHover={hoverEffect ? { y: -2, transition: { duration: 0.18 } } : undefined}
-      className={className}
+      className={mergedClass}
     >
       {children}
     </motion.div>

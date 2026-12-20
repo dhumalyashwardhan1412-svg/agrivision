@@ -35,6 +35,11 @@ import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { Farm, SoilTest, CropRecommendation, MarketPrice, Order, CropListing, EquipmentRental } from '../../types';
 import { formatINR } from '../../utils/formatters';
+import {
+  localizeRecommendationCopy,
+  translateCropName,
+  translateDomainValue,
+} from '../../utils/i18nDomain';
 
 const FarmerAnalyticsSection = lazy(() =>
   import('../../components/analytics/FarmerAnalyticsSection').then((m) => ({
@@ -44,7 +49,7 @@ const FarmerAnalyticsSection = lazy(() =>
 
 export const FarmerDashboard: React.FC = () => {
   const { user } = useAuth();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [farms, setFarms] = useState<Farm[]>([]);
   const [activeFarm, setActiveFarm] = useState<Farm | null>(null);
   const [latestSoil, setLatestSoil] = useState<SoilTest | null>(null);
@@ -96,7 +101,7 @@ export const FarmerDashboard: React.FC = () => {
       setFarmerRentals(myRentals);
     } catch (err) {
       console.error('Error loading farmer dashboard', err);
-      setError('Unable to load your farm dashboard right now. Please check your connection and try again.');
+      setError(t('farmer.dashboardLoadError', 'Unable to load your farm dashboard right now. Please check your connection and try again.'));
     } finally {
       setIsLoading(false);
     }
@@ -109,8 +114,8 @@ export const FarmerDashboard: React.FC = () => {
   const topRec = recommendations.length > 0 ? recommendations[0] : null;
 
   // Dynamic values derived from active farm and authenticated user
-  const farmerFirstName = user?.full_name ? user.full_name.trim().split(' ')[0] : 'My';
-  const displayFarmName = activeFarm?.name || `${farmerFirstName}'s Farm`;
+  const farmerFirstName = user?.full_name ? user.full_name.trim().split(' ')[0] : '';
+  const displayFarmName = activeFarm?.name || (farmerFirstName ? `${farmerFirstName}` : t('farmer.defaultFarmName', 'Registered Farm'));
 
   const displayLocation =
     activeFarm?.location_name ||
@@ -118,19 +123,24 @@ export const FarmerDashboard: React.FC = () => {
     (user?.district && user?.state ? `${user.district}, ${user.state}` : '') ||
     user?.district ||
     user?.state ||
-    'Registered Farm';
+    t('farmer.defaultFarmName', 'Registered Farm');
 
   const displayAcreage =
     activeFarm?.total_area_acres ??
     (user?.farmer_profile?.total_land_area ?? user?.total_farm_land ?? 1.0);
 
-  const displaySoil = activeFarm?.primary_soil_type || 'Healthy Native';
-  const displayIrrigation =
+  const displaySoil = activeFarm?.primary_soil_type
+    ? translateDomainValue('soilType', activeFarm.primary_soil_type, t)
+    : translateDomainValue('soilType', 'Loamy', t);
+  const displayIrrigation = translateDomainValue(
+    'irrigationSystem',
     activeFarm?.irrigation_system ||
-    activeFarm?.water_source ||
-    user?.farmer_profile?.irrigation_source ||
-    user?.irrigation_source ||
-    'Borewell';
+      activeFarm?.water_source ||
+      user?.farmer_profile?.irrigation_source ||
+      user?.irrigation_source ||
+      'Borewell',
+    t
+  );
 
   const weatherLocation =
     (activeFarm?.district && activeFarm?.state ? `${activeFarm.district}, ${activeFarm.state}` : '') ||
@@ -140,10 +150,10 @@ export const FarmerDashboard: React.FC = () => {
 
   if (isLoading) {
     return (
-      <div className="space-y-6">
-        <div className="h-44 bg-slate-200/80 rounded-3xl animate-pulse motion-reduce:animate-none" aria-hidden="true" />
+      <div className="space-y-5">
+        <div className="h-36 bg-slate-200/80 rounded-3xl animate-pulse motion-reduce:animate-none" aria-hidden="true" />
         <StatCardSkeleton count={4} />
-        <CardSkeleton count={2} columns="grid-cols-1 lg:grid-cols-2 gap-6" />
+        <CardSkeleton count={2} columns="grid-cols-1 lg:grid-cols-2 gap-5" />
       </div>
     );
   }
@@ -152,7 +162,7 @@ export const FarmerDashboard: React.FC = () => {
     return (
       <ErrorAlert
         variant="card"
-        title="Dashboard Unavailable"
+        title={t('farmer.dashboardUnavailable', 'Dashboard Unavailable')}
         message={error}
         onRetry={loadDashboardData}
       />
@@ -160,7 +170,7 @@ export const FarmerDashboard: React.FC = () => {
   }
 
   return (
-    <MotionPage className="space-y-6">
+    <MotionPage className="space-y-5">
       {/* Welcome Banner */}
       <PageHeader
         variant="farmer"
@@ -180,7 +190,7 @@ export const FarmerDashboard: React.FC = () => {
         subtitle={`${displayAcreage} ${t('common.acres', 'Acres')} · ${displaySoil} · ${displayIrrigation}`}
         actions={
           <Link to="/farmer/report">
-            <Button size="sm" className="bg-white text-agri-900 hover:bg-slate-100 font-bold" icon={FileText}>
+            <Button variant="white" size="sm" className="font-bold" icon={FileText}>
               {t('farmer.downloadPdf', 'Download PDF Report')}
             </Button>
           </Link>
@@ -193,7 +203,7 @@ export const FarmerDashboard: React.FC = () => {
           <StatCard
             title={t('farmer.totalArea', 'Total Farm Area')}
             value={`${displayAcreage} ${t('common.acres', 'Acres')}`}
-            subtitle="100% precision mapped"
+            subtitle={t('farmer.precisionMapped', '100% precision mapped')}
             icon={Sprout}
             color="green"
           />
@@ -201,8 +211,8 @@ export const FarmerDashboard: React.FC = () => {
         <MotionCard hoverEffect={false}>
           <StatCard
             title={t('farmer.soilGrade', 'Soil Health Grade')}
-            value={latestSoil?.health_grade || 'Grade A (Prime)'}
-            subtitle={latestSoil?.npk_status?.slice(0, 30) || 'N-P-K Well Balanced'}
+            value={latestSoil?.health_grade || t('farmer.defaultSoilGrade', 'Grade A (Prime)')}
+            subtitle={latestSoil?.npk_status?.slice(0, 30) || t('farmer.defaultNpkStatus', 'N-P-K Well Balanced')}
             icon={FlaskConical}
             color="blue"
           />
@@ -210,8 +220,8 @@ export const FarmerDashboard: React.FC = () => {
         <MotionCard hoverEffect={false}>
           <StatCard
             title={t('farmer.topRecommendation', 'Top AI Recommendation')}
-            value={topRec?.crop?.name || 'Tomato (Hybrid)'}
-            subtitle={`Suitability: ${topRec?.overall_suitability_score || 92.5}%`}
+            value={translateCropName(topRec?.crop?.name || 'Tomato (Hybrid)', t)}
+            subtitle={t('farmer.suitabilityInline', 'Suitability: {score}%', { score: topRec?.overall_suitability_score || 92.5 })}
             icon={Sparkles}
             color="amber"
           />
@@ -220,7 +230,7 @@ export const FarmerDashboard: React.FC = () => {
           <StatCard
             title={t('farmer.estNetProfit', 'Est. Net Profit (Season)')}
             value={topRec ? formatINR(topRec.estimated_profit_inr) : formatINR(Math.round(45000 * Number(displayAcreage)))}
-            subtitle={`Projected ROI: ${topRec?.roi_percentage || 115}%`}
+            subtitle={t('farmer.projectedRoiInline', 'Projected ROI: {roi}%', { roi: topRec?.roi_percentage || 115 })}
             icon={TrendingUp}
             color="purple"
           />
@@ -228,21 +238,21 @@ export const FarmerDashboard: React.FC = () => {
       </MotionGrid>
 
       {/* Main Grid: Weather + Crop Advisory */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-stretch">
         {/* Weather Card */}
-        <MotionItem className="lg:col-span-1">
+        <MotionItem className="lg:col-span-1 h-full">
           <WeatherWidget locationName={weatherLocation} />
         </MotionItem>
 
         {/* Top Recommendation Highlight Card */}
-        <MotionItem className="lg:col-span-2">
-          <Card className="h-full flex flex-col justify-between dashboard-card-hover">
+        <MotionItem className="lg:col-span-2 h-full">
+          <Card className="h-full p-5 flex flex-col justify-between dashboard-card-hover">
             <div>
               <CardHeader>
                 <div>
-                  <Badge variant="green" size="sm">HYBRID MULTI-FACTOR MATCH</Badge>
+                  <Badge variant="green" size="sm">{t('farmer.hybridMatchBadge', 'HYBRID MULTI-FACTOR MATCH')}</Badge>
                   <CardTitle className="mt-1 text-xl">{t('farmer.topRecommendation', 'Top Agronomic Recommendation')}</CardTitle>
-                  <CardDescription>Scientific scoring based on soil, climate, water, and APMC market prices</CardDescription>
+                  <CardDescription>{t('farmer.hybridMatchSubtitle', 'Scientific scoring based on soil, climate, water, and APMC market prices')}</CardDescription>
                 </div>
                 <Link to="/farmer/recommendations">
                   <Button variant="ghost" size="sm" icon={ArrowRight} iconPosition="right">
@@ -257,12 +267,12 @@ export const FarmerDashboard: React.FC = () => {
                     <div className="flex items-center gap-3.5">
                       <img
                         src={topRec.crop.image_url || 'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?w=600&auto=format&fit=crop&q=80'}
-                        alt={topRec.crop.name}
+                        alt={translateCropName(topRec.crop.name, t)}
                         className="w-16 h-16 rounded-2xl object-cover shadow-sm transition-transform duration-300 hover:scale-105"
                       />
                       <div>
-                        <h4 className="font-extrabold text-base text-slate-900">{topRec.crop.name}</h4>
-                        <span className="text-xs text-slate-500 font-medium">{topRec.crop.variety || 'High Yield Hybrid'} • {topRec.crop.duration_days} Days</span>
+                        <h4 className="font-extrabold text-base text-slate-900">{translateCropName(topRec.crop.name, t)}</h4>
+                        <span className="text-xs text-slate-500 font-medium">{topRec.crop.variety || t('farmer.highYieldHybrid', 'High Yield Hybrid')} • {topRec.crop.duration_days} {t('common.days', 'Days')}</span>
                         <div className="mt-1 flex items-center gap-2">
                           <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
                             {topRec.overall_suitability_score}% {t('farmer.scientificScore', 'Suitability')}
@@ -274,7 +284,7 @@ export const FarmerDashboard: React.FC = () => {
                     <div className="text-left sm:text-right border-t sm:border-t-0 pt-2 sm:pt-0 border-slate-200">
                       <span className="text-[10px] uppercase font-bold text-slate-400 block">{t('farmer.estNetProfit', 'Estimated Profit')}</span>
                       <span className="text-xl font-extrabold text-emerald-700">{formatINR(topRec.estimated_profit_inr)}</span>
-                      <span className="text-xs text-slate-500 block">ROI: {topRec.roi_percentage}%</span>
+                      <span className="text-xs text-slate-500 block">{t('farmer.roiInline', 'ROI: {roi}%', { roi: topRec.roi_percentage })}</span>
                     </div>
                   </div>
 
@@ -328,7 +338,7 @@ export const FarmerDashboard: React.FC = () => {
                     <div className="text-xs text-slate-600 leading-relaxed bg-emerald-50/50 p-3 rounded-xl border border-emerald-100/60 flex items-start gap-2">
                       <Sparkles className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" aria-hidden="true" />
                       <p>
-                        <strong>{t('farmer.aiInsight', 'AI Agronomy Insight')}:</strong> {topRec.ai_explanation}
+                        <strong>{t('farmer.aiInsight', 'AI Agronomy Insight')}:</strong> {localizeRecommendationCopy(topRec, t, language).explanation}
                       </p>
                     </div>
                   )}
@@ -340,7 +350,7 @@ export const FarmerDashboard: React.FC = () => {
               )}
             </div>
 
-            <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-3">
+            <div className="pt-4 mt-4 border-t border-slate-100 flex flex-wrap items-center justify-end gap-2.5">
               <Link to="/farmer/profit">
                 <Button variant="outline" size="sm" icon={Calculator}>
                   {t('farmer.simulateScenarios', 'Simulate Profit Scenarios')}
@@ -432,9 +442,9 @@ export const FarmerDashboard: React.FC = () => {
           {recentPrices.length === 0 ? (
             <EmptyState
               icon={TrendingUp}
-              title="No Spot Price Feeds Available"
-              description="Refresh or open Full Market Intelligence to browse regional mandi rates."
-              actionLabel="Open Market Intelligence"
+              title={t('farmer.noMandiFeeds', 'No Spot Price Feeds Available')}
+              description={t('farmer.noMandiFeedsDesc', 'Refresh or open Full Market Intelligence to browse regional mandi rates.')}
+              actionLabel={t('farmer.openMarketIntel', 'Open Market Intelligence')}
               actionTo="/farmer/market"
               className="border-0 shadow-none p-6"
             />
@@ -446,12 +456,12 @@ export const FarmerDashboard: React.FC = () => {
                 {
                   key: 'commodity',
                   header: t('farmer.commodity', 'Commodity'),
-                  render: (p) => <span className="font-bold text-slate-900">{p.commodity}</span>,
+                  render: (p) => <span className="font-bold text-slate-900">{translateCropName(p.commodity, t)}</span>,
                 },
                 {
                   key: 'market',
                   header: t('farmer.mandiMarket', 'Mandi / Market'),
-                  render: (p) => <span>{p.market_name} ({p.state})</span>,
+                  render: (p) => <span>{p.market_name} ({translateDomainValue('states', p.state, t)})</span>,
                 },
                 {
                   key: 'modal',
@@ -461,7 +471,7 @@ export const FarmerDashboard: React.FC = () => {
                 {
                   key: 'priceKg',
                   header: t('farmer.priceKg', 'Price / kg'),
-                  render: (p) => <span className="font-mono text-emerald-700 font-bold">₹{p.price_per_kg}/kg</span>,
+                  render: (p) => <span className="font-mono text-emerald-700 font-bold">₹{p.price_per_kg}/{t('common.kg', 'kg')}</span>,
                 },
                 {
                   key: 'trend',
@@ -478,7 +488,7 @@ export const FarmerDashboard: React.FC = () => {
                   render: (p) => (
                     <Badge variant={p.data_type === 'LIVE' ? 'green' : 'slate'} size="sm">
                       {p.data_type === 'LIVE' && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 status-dot-pulse mr-1" />}
-                      {p.data_type}
+                      {translateDomainValue('dataType', p.data_type, t)}
                     </Badge>
                   ),
                 },
@@ -487,24 +497,24 @@ export const FarmerDashboard: React.FC = () => {
                 <div className="space-y-2 text-xs">
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <div className="font-bold text-slate-900 text-sm">{p.commodity}</div>
-                      <div className="text-slate-500">{p.market_name} ({p.state})</div>
+                      <div className="font-bold text-slate-900 text-sm">{translateCropName(p.commodity, t)}</div>
+                      <div className="text-slate-500">{p.market_name} ({translateDomainValue('states', p.state, t)})</div>
                     </div>
                     <Badge variant={p.data_type === 'LIVE' ? 'green' : 'slate'} size="sm">
-                      {p.data_type}
+                      {translateDomainValue('dataType', p.data_type, t)}
                     </Badge>
                   </div>
                   <div className="grid grid-cols-3 gap-2 pt-1 border-t border-slate-100">
                     <div>
-                      <span className="text-[10px] text-slate-400 block">Modal/Qtl</span>
+                      <span className="text-[10px] text-slate-400 block">{t('farmer.mobileModalQtl', 'Modal/Qtl')}</span>
                       <span className="font-mono font-bold text-slate-900">₹{p.modal_price_per_quintal}</span>
                     </div>
                     <div>
-                      <span className="text-[10px] text-slate-400 block">Per kg</span>
-                      <span className="font-mono font-bold text-emerald-700">₹{p.price_per_kg}/kg</span>
+                      <span className="text-[10px] text-slate-400 block">{t('farmer.mobilePerKg', 'Per kg')}</span>
+                      <span className="font-mono font-bold text-emerald-700">₹{p.price_per_kg}/{t('common.kg', 'kg')}</span>
                     </div>
                     <div className="text-right">
-                      <span className="text-[10px] text-slate-400 block">7D Trend</span>
+                      <span className="text-[10px] text-slate-400 block">{t('farmer.mobileTrend7d', '7D Trend')}</span>
                       <span className={`font-bold ${p.price_change_7d_percent >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
                         {p.price_change_7d_percent >= 0 ? '+' : ''}{p.price_change_7d_percent}%
                       </span>

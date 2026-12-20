@@ -4,6 +4,8 @@ import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { ShoppingBag, Star, MapPin, User, Check, Leaf } from 'lucide-react';
 import { formatINR } from '../../utils/formatters';
+import { useLanguage } from '../../context/LanguageContext';
+import { translateDomainValue, translateStateName } from '../../utils/i18nDomain';
 
 interface ListingCardProps {
   listing: CropListing;
@@ -11,6 +13,7 @@ interface ListingCardProps {
 }
 
 export const ListingCard: React.FC<ListingCardProps> = ({ listing, onBuyNow }) => {
+  const { t } = useLanguage();
   return (
     <div className="bg-white rounded-3xl border border-slate-200/90 overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col group">
       {/* Image & Badges */}
@@ -25,11 +28,11 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing, onBuyNow }) =
         <div className="absolute top-3 left-3 flex flex-col gap-1">
           {listing.is_organic && (
             <Badge variant="green" size="sm" icon={Leaf}>
-              100% ORGANIC
+              {t('marketplace.organicOnly', 'Organic Only')}
             </Badge>
           )}
           <span className="text-[10px] font-bold px-2 py-0.5 bg-slate-900/80 backdrop-blur-md text-white rounded-full">
-            {listing.category}
+            {translateDomainValue('category', listing.category, t)}
           </span>
         </div>
 
@@ -44,7 +47,7 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing, onBuyNow }) =
         <div>
           <div className="flex items-center gap-1.5 text-xs text-slate-500">
             <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-            <span>{listing.location_city}, {listing.state}</span>
+            <span>{listing.location_city}, {translateStateName(listing.state, t)}</span>
           </div>
 
           <h4 className="font-bold text-slate-900 text-base mt-1 line-clamp-1 group-hover:text-agri-700 transition">
@@ -58,18 +61,18 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing, onBuyNow }) =
           )}
 
           <div className="mt-3 flex items-center justify-between text-xs py-2 border-y border-slate-100">
-            <span className="text-slate-500">Available Stock</span>
-            <span className="font-bold text-slate-800">{listing.quantity_available} {listing.unit}</span>
+            <span className="text-slate-500">{t('marketplace.inStock', 'In Stock')}</span>
+            <span className="font-bold text-slate-800">{listing.quantity_available} {translateDomainValue('unit', listing.unit, t)}</span>
           </div>
         </div>
 
         {/* Pricing & CTA */}
         <div className="pt-2 flex items-center justify-between">
           <div>
-            <span className="text-[10px] font-bold uppercase text-slate-400 block">Direct Farm Price</span>
+            <span className="text-[10px] font-bold uppercase text-slate-400 block">{t('marketplace.pricePerKg', 'Price / kg')}</span>
             <div className="flex items-baseline gap-1">
               <span className="text-xl font-extrabold text-agri-800">{formatINR(listing.price_per_unit)}</span>
-              <span className="text-xs text-slate-500 font-medium">/{listing.unit}</span>
+              <span className="text-xs text-slate-500 font-medium">/{translateDomainValue('unit', listing.unit, t)}</span>
             </div>
           </div>
 
@@ -80,7 +83,7 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing, onBuyNow }) =
             onClick={() => onBuyNow(listing)}
             disabled={listing.quantity_available <= 0}
           >
-            {listing.quantity_available > 0 ? 'Buy Fresh' : 'Sold Out'}
+            {listing.quantity_available > 0 ? t('marketplace.buyNow', 'Buy Now') : t('domain.status.inactive', 'Sold Out')}
           </Button>
         </div>
       </div>

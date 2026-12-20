@@ -3,6 +3,7 @@ import clsx from 'clsx';
 import { motion, useReducedMotion } from 'framer-motion';
 import { LucideIcon } from 'lucide-react';
 import { shouldAnimate } from '../../utils/animationConfig';
+import { useLanguage } from '../../context/LanguageContext';
 
 export interface TabItem {
   id: string;
@@ -24,8 +25,9 @@ export const Tabs: React.FC<TabsProps> = ({
   activeTab,
   onChange,
   className,
-  ariaLabel = 'Section tabs',
+  ariaLabel,
 }) => {
+  const { t } = useLanguage();
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const prefersReduced = useReducedMotion();
   const animate = !prefersReduced && shouldAnimate();
@@ -53,7 +55,7 @@ export const Tabs: React.FC<TabsProps> = ({
   return (
     <div
       role="tablist"
-      aria-label={ariaLabel}
+      aria-label={ariaLabel || t('ui.sectionTabsAria', 'Section tabs')}
       className={clsx('flex items-center space-x-1.5 p-1.5 bg-slate-100/90 border border-slate-200/70 rounded-2xl overflow-x-auto', className)}
     >
       {tabs.map((tab, index) => {

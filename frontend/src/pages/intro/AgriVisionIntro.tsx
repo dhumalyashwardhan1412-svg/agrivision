@@ -4,11 +4,13 @@ import { Sprout, Handshake, ChartNoAxesCombined, ArrowRight, LogIn, Compass } fr
 import GlyphPortal from '../../components/ui/glyph-portal';
 import { HeroNatureDecorations } from '../../components/landing/HeroNatureDecorations';
 import heroLandscapeFull from '../../assets/hero-landscape-full.jpg';
+import { useLanguage } from '../../context/LanguageContext';
 
 const family = '"Plus Jakarta Sans", "Inter", "Segoe UI", system-ui, -apple-system, sans-serif';
 
 export const AgriVisionIntro: React.FC = () => {
   const navigate = useNavigate();
+  const { t } = useLanguage();
   const [face, setFace] = useState<string>(family);
 
   useEffect(() => {
@@ -23,7 +25,7 @@ export const AgriVisionIntro: React.FC = () => {
       data-agrivision-portal
       tabIndex={0}
       role="region"
-      aria-label="AgriVision. Scroll to explore the smart agriculture ecosystem."
+      aria-label={t('intro.ariaLabel', 'AgriVision. Scroll to explore the smart agriculture ecosystem.')}
       style={{
         width: '100%',
         minHeight: '100svh',
@@ -378,7 +380,7 @@ export const AgriVisionIntro: React.FC = () => {
         scrollLength={2.4}
         interactive={true}
         annotations={false}
-        enterLabel="Enter AgriVision"
+        enterLabel={t('intro.enterLabel', 'Enter AgriVision')}
         fontFamily={face ?? 'Arial, sans-serif'}
         fontWeight={900}
         style={{ fontFamily: face ?? 'Arial, sans-serif' }}
@@ -498,18 +500,18 @@ export const AgriVisionIntro: React.FC = () => {
                 </div>
                 <span>AgriVision</span>
               </div>
-              <span data-agri-badge>Smart Agriculture Ecosystem</span>
+              <span data-agri-badge>{t('intro.headerBadge', 'Smart Agriculture Ecosystem')}</span>
             </header>
             <HeroNatureDecorations />
 
-            <p data-agri-eyebrow>The Future of Farming Starts Here.</p>
-            <p data-agri-secondary>Grow Smarter. Sell Better. Earn More.</p>
+            <p data-agri-eyebrow>{t('intro.eyebrow', 'The Future of Farming Starts Here.')}</p>
+            <p data-agri-secondary>{t('intro.tagline', 'Grow Smarter. Sell Better. Earn More.')}</p>
 
             <div data-agri-scroll-indicator>
               <div data-agri-mouse-icon>
                 <div data-agri-mouse-wheel />
               </div>
-              <span>Scroll to explore</span>
+              <span>{t('intro.scrollPrompt', 'Scroll to explore')}</span>
               <svg width="12" height="7" viewBox="0 0 12 7" fill="none">
                 <path d="M1 1L6 6L11 1" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
@@ -535,11 +537,11 @@ export const AgriVisionIntro: React.FC = () => {
               }}
             >
               <Sprout size={16} />
-              <span>Next-Generation Agriculture</span>
+              <span>{t('intro.sectionBadge', 'Next-Generation Agriculture')}</span>
             </div>
-            <h2>One Platform. A Smarter Agricultural Future.</h2>
+            <h2>{t('intro.sectionHeading', 'One Platform. A Smarter Agricultural Future.')}</h2>
             <p data-agri-desc style={{ marginTop: '1rem' }}>
-              AgriVision connects farmers, buyers and agricultural dealers through smart farming
+              {t('intro.sectionDesc', 'AgriVision empowers growers, buyers, and agricultural dealers with intelligent advisory, fair market discovery, and direct farm commerce.')}
               tools, direct markets, intelligent insights and transparent digital commerce.
             </p>
           </div>
@@ -551,11 +553,11 @@ export const AgriVisionIntro: React.FC = () => {
                   <Sprout size={22} strokeWidth={2.2} />
                 </div>
                 <h3>
-                  <span data-agri-no>01</span>Farm Smarter
+                  <span data-agri-no>01</span>{t('intro.card1Title', '01 Farm Smarter').replace(/^01\s*/, '')}
                 </h3>
               </div>
               <p>
-                AI crop doctor, yield predictions, weather intelligence, and personalized farming
+                {t('intro.card1Desc', 'Match your soil profile, climate, and water budget with data-backed crop selection and stage schedules.')}
                 schedules to maximize output and crop health.
               </p>
             </div>
@@ -566,11 +568,11 @@ export const AgriVisionIntro: React.FC = () => {
                   <Handshake size={22} strokeWidth={2.2} />
                 </div>
                 <h3>
-                  <span data-agri-no>02</span>Connect Directly
+                  <span data-agri-no>02</span>{t('intro.card2Title', '02 Connect Directly').replace(/^02\s*/, '')}
                 </h3>
               </div>
               <p>
-                Disintermediate agricultural supply chains with real-time bidding, counter-offers,
+                {t('intro.card2Desc', 'Trade fresh harvests directly with verified buyers without unnecessary middleman deductions.')}
                 fair pricing, and verified direct trade.
               </p>
             </div>
@@ -581,11 +583,11 @@ export const AgriVisionIntro: React.FC = () => {
                   <ChartNoAxesCombined size={22} strokeWidth={2.2} />
                 </div>
                 <h3>
-                  <span data-agri-no>03</span>Decide Better
+                  <span data-agri-no>03</span>{t('intro.card3Title', '03 Decide Better').replace(/^03\s*/, '')}
                 </h3>
               </div>
               <p>
-                Mandi price analytics, buyer demand forecasting, and inventory optimization for
+                {t('intro.card3Desc', 'Simulate profit, track live APMC mandis, and access AI crop disease diagnostics in your language.')}
                 data-backed growth and sustainable farming.
               </p>
             </div>
@@ -620,7 +622,7 @@ export const AgriVisionIntro: React.FC = () => {
                 e.currentTarget.style.transform = 'translateY(0)';
               }}
             >
-              <span>Get Started</span>
+              <span>{t('intro.ctaGetStarted', 'Get Started')}</span>
               <ArrowRight size={18} />
             </button>
 
@@ -652,7 +654,7 @@ export const AgriVisionIntro: React.FC = () => {
               }}
             >
               <LogIn size={18} />
-              <span>Login</span>
+              <span>{t('intro.ctaLogin', 'Login')}</span>
             </button>
 
             <button
@@ -683,7 +685,7 @@ export const AgriVisionIntro: React.FC = () => {
               }}
             >
               <Compass size={18} />
-              <span>Explore Platform</span>
+              <span>{t('intro.ctaExplore', 'Explore Platform')}</span>
             </button>
           </div>
         </div>

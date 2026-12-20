@@ -14,9 +14,12 @@ import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../components/ui/Toast';
 import { Shop, Equipment, Farm, EquipmentRental } from '../../types';
 import { formatINR } from '../../utils/formatters';
+import { useLanguage } from '../../context/LanguageContext';
+import { translateDomainValue } from '../../utils/i18nDomain';
 
 export const EquipmentAndShops: React.FC = () => {
   const { user } = useAuth();
+  const { t } = useLanguage();
   const toast = useToast();
   const [farms, setFarms] = useState<Farm[]>([]);
   const [activeFarm, setActiveFarm] = useState<Farm | null>(null);
@@ -56,7 +59,7 @@ export const EquipmentAndShops: React.FC = () => {
       setMyRentals(rentals);
     } catch (err) {
       console.error('Failed to load equipment and shops', err);
-      setError('Unable to load nearby agricultural dealers and rental fleet right now.');
+      setError(t('machinery.loadError', 'Unable to load nearby agricultural dealers and rental fleet right now.'));
     } finally {
       setIsLoading(false);
     }
@@ -93,10 +96,10 @@ export const EquipmentAndShops: React.FC = () => {
       });
       setIsRentModalOpen(false);
       await loadData();
-      toast.success(`Booking confirmed for ${selectedEquipment.name}!`, 'Rental Booked');
+      toast.success(t('machinery.bookingConfirmed', 'Booking confirmed for {name}!', { name: selectedEquipment.name }), t('machinery.confirmBooking', 'Rental Booked'));
     } catch (err) {
       console.error('Rental failed', err);
-      toast.error('Failed to book rental.');
+      toast.error(t('machinery.bookingFailed', 'Failed to book rental.'));
     } finally {
       setIsSubmitting(false);
     }
@@ -107,14 +110,14 @@ export const EquipmentAndShops: React.FC = () => {
       {/* Header */}
       <PageHeader
         variant="farmer"
-        badge="FARM MECHANIZATION & INPUT DEALERS"
+        badge={t('machinery.badge', 'FARM MECHANIZATION & INPUT DEALERS')}
         badgeIcon={Wrench}
-        title="Machinery Rentals & Nearby Agricultural Stores"
-        subtitle="Rent high-efficiency tractors, laser levelers, and drone sprayers, or locate certified seed & fertilizer outlets."
+        title={t('machinery.title', 'Machinery Rentals & Nearby Agricultural Stores')}
+        subtitle={t('machinery.subtitle', 'Rent high-efficiency tractors, laser levelers, and drone sprayers, or locate certified seed & fertilizer outlets.')}
         actions={
           farms.length > 1 ? (
             <select
-              aria-label="Center map on farm"
+              aria-label={t('machinery.centerMapAria', 'Center map on farm')}
               value={activeFarm?.id || ''}
               onChange={(e) => handleSelectFarm(Number(e.target.value))}
               className="rounded-xl border border-slate-700 bg-slate-800 text-white px-3 py-2 text-xs font-bold focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
@@ -132,7 +135,7 @@ export const EquipmentAndShops: React.FC = () => {
       {error && (
         <ErrorAlert
           variant="card"
-          title="Could Not Load Map & Dealers"
+          title={t('farmer.dashboardUnavailable', 'Could Not Load Map & Dealers')}
           message={error}
           onRetry={() => loadData(activeFarm?.id)}
         />
@@ -149,7 +152,7 @@ export const EquipmentAndShops: React.FC = () => {
             shops={shops}
             farmLat={activeFarm?.latitude || user?.latitude || 18.5204}
             farmLng={activeFarm?.longitude || user?.longitude || 73.8567}
-            farmName={activeFarm?.name || (user?.full_name ? `${user.full_name.split(' ')[0]}'s Farm` : 'My Farm')}
+            farmName={activeFarm?.name || (user?.full_name ? `${user.full_name.split(' ')[0]}` : t('machinery.myFarmFallback', 'My Farm'))}
           />
         </div>
       )}
@@ -158,8 +161,8 @@ export const EquipmentAndShops: React.FC = () => {
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="text-xl font-extrabold text-slate-900">Custom Hiring Centers & Machinery Rental</h3>
-            <p className="text-xs text-slate-500">Rent certified farm equipment by the day or hour</p>
+            <h3 className="text-xl font-extrabold text-slate-900">{t('machinery.rentalListTitle', 'Custom Hiring Centers & Machinery Rental')}</h3>
+            <p className="text-xs text-slate-500">{t('machinery.subtitle', 'Rent tractors, rotavators, harvesters, and find nearby certified agricultural input dealers.')}</p>
           </div>
         </div>
 
@@ -173,11 +176,11 @@ export const EquipmentAndShops: React.FC = () => {
                   className="w-full h-full object-cover"
                 />
                 <div className="absolute top-3 left-3">
-                  <Badge variant="amber" size="sm">{eq.category}</Badge>
+                  <Badge variant="amber" size="sm">{translateDomainValue('category', eq.category, t)}</Badge>
                 </div>
                 {eq.power_hp && eq.power_hp > 0 && (
                   <div className="absolute bottom-3 right-3 bg-black/80 backdrop-blur-md text-white text-[11px] font-bold px-2 py-0.5 rounded-md">
-                    {eq.power_hp} HP Engine
+                    {t('machinery.hpEngine', '{hp} HP Engine', { hp: eq.power_hp })}
                   </div>
                 )}
               </div>
@@ -190,9 +193,9 @@ export const EquipmentAndShops: React.FC = () => {
 
                 <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
                   <div>
-                    <span className="text-[10px] text-slate-400 block uppercase font-bold">Daily Rental Rate</span>
+                    <span className="text-[10px] text-slate-400 block uppercase font-bold">{t('machinery.dailyRentalRate', 'Daily Rental Rate')}</span>
                     <span className="text-lg font-extrabold text-amber-700">{formatINR(eq.daily_rental_rate_inr)}</span>
-                    <span className="text-xs text-slate-500"> / day</span>
+                    <span className="text-xs text-slate-500"> / {t('common.day', 'day')}</span>
                   </div>
 
                   <Button
@@ -204,7 +207,7 @@ export const EquipmentAndShops: React.FC = () => {
                       setIsRentModalOpen(true);
                     }}
                   >
-                    Rent Now
+                    {t('machinery.rentNow', 'Rent Now')}
                   </Button>
                 </div>
               </div>
@@ -215,7 +218,7 @@ export const EquipmentAndShops: React.FC = () => {
 
       {/* Nearby Agri Shops Cards */}
       <div className="space-y-4 pt-4">
-        <h3 className="text-xl font-extrabold text-slate-900">Nearby Certified Input Dealers ({shops.length})</h3>
+        <h3 className="text-xl font-extrabold text-slate-900">{t('machinery.nearbyShops', 'Nearby Certified Input Dealers')} ({shops.length})</h3>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {shops.map((shop) => (
@@ -223,7 +226,7 @@ export const EquipmentAndShops: React.FC = () => {
               <div className="space-y-2">
                 <div className="flex items-start justify-between">
                   <div>
-                    <Badge variant="blue" size="sm">{shop.shop_type}</Badge>
+                    <Badge variant="blue" size="sm">{translateDomainValue('category', shop.shop_type, t)}</Badge>
                     <h4 className="font-bold text-slate-900 text-base mt-1">{shop.shop_name}</h4>
                     <p className="text-xs text-slate-500 mt-0.5">{shop.address}</p>
                   </div>
@@ -233,7 +236,7 @@ export const EquipmentAndShops: React.FC = () => {
                   <span className="flex items-center gap-1 text-amber-600 font-bold">
                     <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" /> {shop.rating}
                   </span>
-                  <span className="font-bold text-slate-800">{shop.distance_km || 3.5} km away</span>
+                  <span className="font-bold text-slate-800">{shop.distance_km || 3.5} km</span>
                 </div>
               </div>
 
@@ -242,7 +245,7 @@ export const EquipmentAndShops: React.FC = () => {
                   href={`tel:${shop.contact_phone}`}
                   className="flex-1 py-2 text-xs font-bold text-center bg-slate-900 text-white rounded-xl hover:bg-slate-800 transition flex items-center justify-center gap-1.5"
                 >
-                  <Phone className="w-3.5 h-3.5" /> Call Store
+                  <Phone className="w-3.5 h-3.5" /> {t('machinery.callStore', 'Call Store')}
                 </a>
               </div>
             </Card>
@@ -255,29 +258,29 @@ export const EquipmentAndShops: React.FC = () => {
         <Modal
           isOpen={isRentModalOpen}
           onClose={() => setIsRentModalOpen(false)}
-          title={`Rent ${selectedEquipment.name}`}
-          description="Book farm machinery for dispatch to your farm location."
+          title={t('machinery.rentModalTitle', 'Rent {name}', { name: selectedEquipment.name })}
+          description={t('machinery.bookRental', 'Book Equipment Rental')}
           maxWidth="md"
         >
           <form onSubmit={handleBookRental} className="space-y-4 text-xs sm:text-sm">
             <div className="p-3 bg-amber-50 rounded-xl border border-amber-200/80 flex items-center justify-between">
               <div>
-                <span className="text-[10px] uppercase font-bold text-amber-800 block">Rental Rate</span>
-                <span className="font-extrabold text-base text-amber-900">{formatINR(selectedEquipment.daily_rental_rate_inr)} / day</span>
+                <span className="text-[10px] uppercase font-bold text-amber-800 block">{t('machinery.rentalRateLabel', 'Rental Rate')}</span>
+                <span className="font-extrabold text-base text-amber-900">{formatINR(selectedEquipment.daily_rental_rate_inr)} / {t('common.day', 'day')}</span>
               </div>
-              <Badge variant="amber" size="sm">Available Immediately</Badge>
+              <Badge variant="amber" size="sm">{t('machinery.availableImmediately', 'Available Immediately')}</Badge>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <Input
-                label="Rental Start Date"
+                label={t('machinery.startDate', 'Rental Start Date')}
                 type="date"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
                 required
               />
               <Input
-                label="Rental Return Date"
+                label={t('machinery.returnDate', 'Rental Return Date')}
                 type="date"
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
@@ -286,11 +289,11 @@ export const EquipmentAndShops: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Special Instructions / Operator Request</label>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">{t('machinery.specialInstructions', 'Special Instructions / Operator Request')}</label>
               <textarea
                 value={rentalNotes}
                 onChange={(e) => setRentalNotes(e.target.value)}
-                placeholder="e.g. Need certified tractor driver and laser transmitter tripod..."
+                placeholder={t('machinery.specialInstructionsPlaceholder', 'e.g. Need operator with rotavator attachment...')}
                 rows={3}
                 className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-agri-600/30"
               />
@@ -298,10 +301,10 @@ export const EquipmentAndShops: React.FC = () => {
 
             <div className="pt-4 flex items-center justify-end gap-3 border-t border-slate-100">
               <Button variant="outline" type="button" onClick={() => setIsRentModalOpen(false)}>
-                Cancel
+                {t('common.cancel', 'Cancel')}
               </Button>
               <Button variant="amber" type="submit" isLoading={isSubmitting}>
-                Confirm Rental Booking
+                {t('machinery.confirmBooking', 'Confirm Rental Booking')}
               </Button>
             </div>
           </form>

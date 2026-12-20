@@ -22,31 +22,33 @@ export const WeatherWidget: React.FC<WeatherWidgetProps> = ({
   const displayCondition = condition || t('weather.partlySunny', 'Partly Sunny / Optimal Sowing');
 
   return (
-    <div className="bg-gradient-to-br from-slate-900 via-agri-950 to-slate-900 text-white rounded-3xl p-6 shadow-lg border border-agri-800/40 relative overflow-hidden dashboard-card-hover">
+    <div className="h-full flex flex-col justify-between bg-gradient-to-br from-slate-900 via-agri-950 to-slate-900 text-white rounded-3xl p-5 sm:p-6 shadow-lg border border-agri-800/40 relative overflow-hidden dashboard-card-hover">
       {/* Background glow decoration */}
       <div className="absolute -right-8 -top-8 w-40 h-40 bg-agri-500/10 rounded-full blur-3xl pointer-events-none animate-pulse-subtle" />
 
-      <div className="flex items-start justify-between">
-        <div>
-          <div className="flex items-center gap-1.5 text-xs text-emerald-400 font-semibold tracking-wider uppercase">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 status-dot-pulse" />
-            <Compass className="w-3.5 h-3.5" />
-            <span>{t('weather.liveTitle', 'Farm Agro-Weather Live')}</span>
+      <div>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-1.5 text-xs text-emerald-400 font-semibold tracking-wider uppercase">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 status-dot-pulse" />
+              <Compass className="w-3.5 h-3.5" />
+              <span>{t('weather.liveTitle', 'Farm Agro-Weather Live')}</span>
+            </div>
+            <h4 className="text-lg font-bold text-white mt-1.5">{locationName}</h4>
+            <p className="text-xs text-slate-300 mt-0.5">{displayCondition}</p>
           </div>
-          <h4 className="text-lg font-bold text-white mt-1">{locationName}</h4>
-          <p className="text-xs text-slate-300 mt-0.5">{displayCondition}</p>
+          <div className="p-3 bg-white/10 backdrop-blur-md rounded-2xl border border-white/10 animate-float-gentle shrink-0">
+            <CloudSun className="w-8 h-8 text-amber-400" />
+          </div>
         </div>
-        <div className="p-3 bg-white/10 backdrop-blur-md rounded-2xl border border-white/10 animate-float-gentle">
-          <CloudSun className="w-8 h-8 text-amber-400" />
+
+        <div className="mt-6 flex items-baseline gap-2.5">
+          <span className="text-4xl sm:text-5xl font-extrabold tracking-tight text-white">{temperature}°C</span>
+          <span className="text-xs text-slate-400 font-medium">{t('weather.feelsLike', 'Feels like')} {temperature + 2}°C</span>
         </div>
       </div>
 
-      <div className="mt-6 flex items-baseline gap-2">
-        <span className="text-4xl font-extrabold tracking-tight text-white">{temperature}°C</span>
-        <span className="text-xs text-slate-400 font-medium">{t('weather.feelsLike', 'Feels like')} {temperature + 2}°C</span>
-      </div>
-
-      <div className="mt-6 grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3 pt-4 border-t border-white/10 text-xs">
+      <div className="mt-6 grid grid-cols-3 gap-2.5 pt-4 border-t border-white/10 text-xs">
         <div className="flex items-center gap-2">
           <Thermometer className="w-4 h-4 text-rose-400 shrink-0" />
           <div>
@@ -65,7 +67,7 @@ export const WeatherWidget: React.FC<WeatherWidgetProps> = ({
           <Wind className="w-4 h-4 text-emerald-400 shrink-0" />
           <div>
             <span className="text-slate-400 block text-[10px]">{t('weather.wind', 'Wind')}</span>
-            <span className="font-semibold text-slate-100">{windSpeed} km/h</span>
+            <span className="font-semibold text-slate-100">{windSpeed} {t('weather.kmh', 'km/h')}</span>
           </div>
         </div>
       </div>

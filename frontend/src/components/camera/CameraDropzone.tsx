@@ -2,6 +2,7 @@ import React, { useState, useRef } from 'react';
 import { Camera, UploadCloud, RefreshCw, CheckCircle, Image as ImageIcon, X } from 'lucide-react';
 import { Button } from '../ui/Button';
 import { useToast } from '../ui/Toast';
+import { useLanguage } from '../../context/LanguageContext';
 
 interface CameraDropzoneProps {
   onImageSelected: (file: File) => void;
@@ -13,9 +14,12 @@ interface CameraDropzoneProps {
 export const CameraDropzone: React.FC<CameraDropzoneProps> = ({
   onImageSelected,
   isLoading = false,
-  title = 'Upload or Capture Crop Photo',
-  subtitle = 'Take a clear close-up of the leaf, disease spot, or topsoil surface',
+  title,
+  subtitle,
 }) => {
+  const { t } = useLanguage();
+  const resolvedTitle = title || t('cropDoctor.dropzoneTitle', 'Drop leaf image or open camera');
+  const resolvedSubtitle = subtitle || t('cropDoctor.dropzoneSubtitle', 'Clear daylight photos help improve screening accuracy');
   const [preview, setPreview] = useState<string | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isCameraActive, setIsCameraActive] = useState<boolean>(false);
@@ -36,8 +40,7 @@ export const CameraDropzone: React.FC<CameraDropzoneProps> = ({
     } catch (err) {
       console.error('Camera access error', err);
       toast.error(
-        'Unable to access device camera. Please check browser permissions or upload an image file.',
-        'Camera Unavailable'
+        t('cropDoctor.cameraError', 'Unable to access device camera. Check camera permissions or upload an image file.')
       );
       setIsCameraActive(false);
     }
@@ -115,17 +118,17 @@ export const CameraDropzone: React.FC<CameraDropzoneProps> = ({
           </div>
           <div className="flex items-center gap-3">
             <Button variant="primary" icon={Camera} onClick={capturePhoto}>
-              Capture Snapshot
+              {t('cropDoctor.captureSnapshot', 'Capture Snapshot')}
             </Button>
             <Button variant="outline" onClick={stopCamera}>
-              Cancel
+              {t('common.cancel', 'Cancel')}
             </Button>
           </div>
         </div>
       ) : preview ? (
         <div className="w-full max-w-md flex flex-col items-center space-y-4">
           <div className="relative w-full aspect-video rounded-2xl overflow-hidden shadow-md border border-slate-200 group">
-            <img src={preview} alt="Crop preview" className="w-full h-full object-cover" />
+            <img src={preview} alt={t('cropDoctor.capturedPhoto', 'Captured Photo')} className="w-full h-full object-cover" />
             <button
               onClick={clearSelection}
               className="absolute top-3 right-3 p-1.5 bg-black/60 text-white rounded-full hover:bg-black transition"
@@ -135,7 +138,7 @@ export const CameraDropzone: React.FC<CameraDropzoneProps> = ({
           </div>
           <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full">
             <CheckCircle className="w-4 h-4" />
-            <span>Image loaded: {selectedFile?.name || 'Captured Photo'}</span>
+            <span>{t('cropDoctor.imageLoaded', 'Image loaded: {name}', { name: selectedFile?.name || t('cropDoctor.capturedPhoto', 'Captured Photo') })}</span>
           </div>
         </div>
       ) : (
@@ -144,8 +147,8 @@ export const CameraDropzone: React.FC<CameraDropzoneProps> = ({
             <UploadCloud className="w-8 h-8" />
           </div>
           <div>
-            <h4 className="text-base font-bold text-slate-800">{title}</h4>
-            <p className="text-xs text-slate-500 mt-1">{subtitle}</p>
+            <h4 className="text-base font-bold text-slate-800">{resolvedTitle}</h4>
+            <p className="text-xs text-slate-500 mt-1">{resolvedSubtitle}</p>
           </div>
 
           <div className="flex items-center justify-center gap-3 pt-2">
@@ -155,7 +158,7 @@ export const CameraDropzone: React.FC<CameraDropzoneProps> = ({
               icon={ImageIcon}
               onClick={() => fileInputRef.current?.click()}
             >
-              Browse Files
+              {t('cropDoctor.browseFiles', 'Browse Files')}
             </Button>
             <Button
               variant="primary"
@@ -163,10 +166,10 @@ export const CameraDropzone: React.FC<CameraDropzoneProps> = ({
               icon={Camera}
               onClick={startCamera}
             >
-              Open Camera
+              {t('cropDoctor.openCamera', 'Open Camera')}
             </Button>
           </div>
-          <p className="text-[11px] text-slate-400">Supports JPG, PNG, WEBP up to 10MB</p>
+          <p className="text-[11px] text-slate-400">{t('cropDoctor.supportsHint', 'Supports JPG, PNG, WEBP up to 10MB')}</p>
         </div>
       )}
     </div>

@@ -415,6 +415,13 @@ class BlockedMockSMSProvider(BaseSMSProvider):
         )
 
 
+class DisabledSMSProvider(BaseSMSProvider):
+    """Explicit disabled provider when SMS OTP delivery is intentionally turned off (SMS_PROVIDER=disabled)."""
+
+    def send_otp(self, phone_number: str, otp: str) -> Tuple[bool, Optional[str]]:
+        return False, "SMS OTP delivery is disabled in this environment (SMS_PROVIDER=disabled)."
+
+
 class UnconfiguredSMSProvider(BaseSMSProvider):
     """Explicit failure provider when SMS_PROVIDER is empty or unrecognized."""
 
@@ -424,7 +431,7 @@ class UnconfiguredSMSProvider(BaseSMSProvider):
     def send_otp(self, phone_number: str, otp: str) -> Tuple[bool, Optional[str]]:
         return (
             False,
-            f"SMS provider '{self.provider_name}' is not configured. Configure 'mock' (local dev only), 'twilio', 'msg91', or 'fast2sms'.",
+            f"SMS provider '{self.provider_name}' is not configured. Configure 'mock' (local dev only), 'disabled', 'twilio', 'msg91', or 'fast2sms'.",
         )
 
 
@@ -432,6 +439,8 @@ def get_sms_provider() -> BaseSMSProvider:
     """Returns the active SMS provider instance based on settings and environment guardrails."""
     provider_name = (settings.SMS_PROVIDER or "").strip().lower()
 
+    if provider_name == "disabled":
+        return DisabledSMSProvider()
     if provider_name == "twilio":
         return TwilioSMSProvider()
     if provider_name == "msg91":

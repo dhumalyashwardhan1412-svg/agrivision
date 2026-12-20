@@ -6,37 +6,45 @@ import { Badge } from '../ui/Badge';
 import { SkeletonText } from '../ui/Skeleton';
 import { ErrorAlert } from '../ui/ErrorAlert';
 import { shouldAnimate } from '../../utils/animationConfig';
+import { getIntlLocale } from '../../utils/formatters';
 
 export const useChartAnimation = (): boolean => {
   const prefersReduced = useReducedMotion();
   return !prefersReduced && shouldAnimate();
 };
 
-export const formatCompactINR = (value: number): string => {
+const COMPACT_UNITS: Record<string, { cr: string; l: string; k: string }> = {
+  en: { cr: 'Cr', l: 'L', k: 'k' },
+  hi: { cr: 'करोड़', l: 'लाख', k: 'हज़ार' },
+  mr: { cr: 'कोटी', l: 'लाख', k: 'हजार' },
+};
+
+export const formatCompactINR = (value: number, language: string = 'en'): string => {
   if (!Number.isFinite(value)) return '₹0';
+  const units = COMPACT_UNITS[language] || COMPACT_UNITS.en;
   const abs = Math.abs(value);
   const sign = value < 0 ? '-' : '';
   if (abs >= 10000000) {
-    return `${sign}₹${(abs / 10000000).toFixed(1)}Cr`;
+    return `${sign}₹${(abs / 10000000).toFixed(1)}${units.cr}`;
   }
   if (abs >= 100000) {
     const l = abs / 100000;
-    return `${sign}₹${l >= 10 ? l.toFixed(0) : l.toFixed(1)}L`;
+    return `${sign}₹${l >= 10 ? l.toFixed(0) : l.toFixed(1)}${units.l}`;
   }
   if (abs >= 1000) {
     const k = abs / 1000;
-    return `${sign}₹${abs % 1000 === 0 ? k.toFixed(0) : k.toFixed(1)}k`;
+    return `${sign}₹${abs % 1000 === 0 ? k.toFixed(0) : k.toFixed(1)}${units.k}`;
   }
   return `${sign}₹${Math.round(abs)}`;
 };
 
-export const formatShortDate = (raw: string): string => {
+export const formatShortDate = (raw: string, language: string = 'en'): string => {
   if (!raw) return '';
   const parsed = new Date(raw);
   if (Number.isNaN(parsed.getTime())) {
     return raw.length > 10 ? raw.slice(0, 10) : raw;
   }
-  return parsed.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
+  return parsed.toLocaleDateString(getIntlLocale(language), { day: '2-digit', month: 'short' });
 };
 
 export const truncateLabel = (label: string, maxLen = 14): string => {
@@ -97,17 +105,17 @@ export const ChartCard: React.FC<ChartCardProps> = ({
   children,
 }) => {
   return (
-    <Card className={`p-5 sm:p-6 flex flex-col justify-between dashboard-card-hover ${className}`}>
-      <CardHeader className="px-0 pt-0 mb-3 flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-        <div className="min-w-0">
+    <Card className={`h-full p-5 flex flex-col dashboard-card-hover ${className}`}>
+      <CardHeader className="px-0 pt-0 pb-3 mb-3 flex flex-wrap items-start justify-between gap-2.5">
+        <div className="min-w-0 flex-1">
           {badge && (
             <Badge variant={badgeVariant} size="sm" className="mb-1.5">
               {badge}
             </Badge>
           )}
-          <CardTitle className="text-base sm:text-lg flex items-center gap-2 text-slate-900">
+          <CardTitle className="text-base sm:text-lg flex items-center gap-2 text-slate-900 leading-snug">
             {Icon && <Icon className="w-4 h-4 text-emerald-700 shrink-0" aria-hidden="true" />}
-            <span className="truncate">{title}</span>
+            <span>{title}</span>
           </CardTitle>
           {subtitle && (
             <CardDescription className="text-xs text-slate-500 mt-0.5 leading-relaxed">
@@ -115,17 +123,19 @@ export const ChartCard: React.FC<ChartCardProps> = ({
             </CardDescription>
           )}
         </div>
-        {actions && <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div>}
+        {actions && <div className="flex flex-wrap items-center gap-1.5 shrink-0">{actions}</div>}
       </CardHeader>
 
       {isLoading ? (
-        <div className="py-6">
+        <div className="py-6 flex-1 flex flex-col justify-center">
           <SkeletonText lines={6} />
         </div>
       ) : error ? (
-        <ErrorAlert message={error} onRetry={onRetry} />
+        <div className="flex-1 flex flex-col justify-center">
+          <ErrorAlert message={error} onRetry={onRetry} />
+        </div>
       ) : (
-        <div className="w-full min-w-0">{children}</div>
+        <div className="w-full min-w-0 flex-1 flex flex-col justify-center">{children}</div>
       )}
     </Card>
   );

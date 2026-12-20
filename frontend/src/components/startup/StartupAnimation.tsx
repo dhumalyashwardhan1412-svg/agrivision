@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Sparkles, Sprout, Cpu, ArrowRight } from 'lucide-react';
+import { useLanguage } from '../../context/LanguageContext';
 
 interface StartupAnimationProps {
   onComplete: () => void;
@@ -11,6 +12,7 @@ export const StartupAnimation: React.FC<StartupAnimationProps> = ({
   onComplete,
   durationMs = 3200,
 }) => {
+  const { t } = useLanguage();
   const [isVisible, setIsVisible] = useState<boolean>(true);
 
   useEffect(() => {
@@ -48,7 +50,7 @@ export const StartupAnimation: React.FC<StartupAnimationProps> = ({
             onClick={handleSkip}
             className="absolute top-6 right-6 z-50 text-[11px] font-bold text-emerald-400/70 hover:text-emerald-300 bg-emerald-950/40 hover:bg-emerald-900/50 border border-emerald-500/20 rounded-full px-3.5 py-1.5 backdrop-blur-md transition flex items-center gap-1 group"
           >
-            <span>Skip</span>
+            <span>{t('ui.skipSplash', 'Skip')}</span>
             <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
           </button>
 
@@ -128,7 +130,7 @@ export const StartupAnimation: React.FC<StartupAnimationProps> = ({
               {/* Sub-badge */}
               <div className="flex items-center justify-center gap-1.5 text-[10px] uppercase font-extrabold tracking-[0.25em] text-emerald-400/90">
                 <Cpu className="w-3 h-3 text-emerald-400" />
-                <span>Smart Agriculture Intelligence</span>
+                <span>{t('ui.splashSubtitle', 'Smart Agriculture Intelligence')}</span>
               </div>
             </motion.div>
 
@@ -139,11 +141,7 @@ export const StartupAnimation: React.FC<StartupAnimationProps> = ({
               transition={{ duration: 0.6, delay: 1.1, ease: 'easeOut' }}
               className="mt-5 flex items-center justify-center gap-2 text-xs sm:text-sm font-medium text-slate-300"
             >
-              <span className="text-emerald-300 font-semibold">Grow Smarter.</span>
-              <span className="text-slate-500">•</span>
-              <span className="text-teal-300 font-semibold">Sell Better.</span>
-              <span className="text-slate-500">•</span>
-              <span className="text-amber-300 font-semibold">Earn More.</span>
+              <span className="text-emerald-300 font-semibold">{t('ui.splashTagline', 'Grow Smarter. • Sell Better. • Earn More.')}</span>
             </motion.div>
 
             {/* 4. Elegant Glowing Progress Bar */}

@@ -12,6 +12,7 @@
 
 <br>
 
+![Version](https://img.shields.io/badge/Version-3.0.0-079B70?style=for-the-badge)
 ![React](https://img.shields.io/badge/React-Frontend-61DAFB?style=for-the-badge&logo=react&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite-Build_Tool-646CFF?style=for-the-badge&logo=vite&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-Backend-009688?style=for-the-badge&logo=fastapi&logoColor=white)
@@ -216,4 +217,85 @@ AgriVision
 ├── 📦 Order Management
 │
 └── 📍 Location-Based Services
+```
+
+---
+
+## 🚀 Version 3.0.0 Highlights
+
+- **Four Role-Based Dashboards:** Dedicated portals for **Farmer**, **Buyer/Customer**, **Dealer/Shopkeeper**, and **Admin** with independent sidebar and content scrolling and responsive mobile/tablet/desktop layouts.
+- **14 Indian UI Languages & State-Based Regional Mapping:** Centralized localization across English, Hindi, Marathi, Gujarati, Bengali, Kannada, Telugu, Tamil, Punjabi, Odia, Urdu, Malayalam, Assamese, and Nepali, with automatic state-to-language recommendations during registration and profile persistence.
+- **AgriGuide AI & Crop Doctor:** Multilingual agricultural chat assistant (text + browser Web Speech API voice input/playback where supported) and Crop Doctor image diagnostics.
+- **Direct Marketplace, Live Order Tracking & UPI Payments:** Harvest listings, buyer offers/negotiations, dealer input store, low-stock and discount management, real-time order tracking, and Razorpay/UPI payment flows.
+- **Email OTP & Auth:** Email-only OTP registration verification, JWT + RBAC protection, optional Google OAuth, and optional standalone phone OTP endpoints.
+
+---
+
+## 🛠️ Local Development Setup
+
+### 1. Backend (FastAPI)
+
+```bash
+cd backend
+python -m venv venv
+# Windows: venv\Scripts\activate
+# macOS/Linux: source venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+uvicorn app.main:app --host 127.0.0.1 --port 8001
+```
+
+- Health check: `http://127.0.0.1:8001/health`
+- Interactive API docs: `http://127.0.0.1:8001/docs`
+
+### 2. Frontend (React + Vite)
+
+```bash
+cd frontend
+npm install
+cp .env.example .env
+npm run dev
+```
+
+- Local app URL: `http://localhost:5173` (proxies `/api` and `/uploads` to `http://127.0.0.1:8001`).
+
+---
+
+## ✅ Testing & Verification
+
+```bash
+# Backend test suite (recommended with an isolated test DB)
+cd backend
+python -m pytest tests/ -v --tb=short
+
+# Frontend type-checking, linting, and production build
+cd frontend
+npx tsc -b
+npm run lint
+npm run build
+```
+
+---
+
+## ☁️ Production Deployment Notes (Railway + Vercel)
+
+### Backend on Railway
+- Start command: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+- Required environment variables:
+  - `APP_ENV=production`
+  - `SECRET_KEY` and `OTP_SECRET_KEY` (32+ char random secrets)
+  - `DATABASE_URL` (PostgreSQL recommended; local SQLite is ephemeral across container restarts)
+  - `SMS_PROVIDER=disabled` (or a configured provider such as `twilio`/`msg91`/`fast2sms`; startup rejects `mock`/`console` in production)
+  - `EMAIL_PROVIDER=resend` (with `RESEND_API_KEY` / `RESEND_FROM_EMAIL`) or SMTP credentials
+  - `FRONTEND_ORIGIN=https://<your-vercel-app>.vercel.app` (or `FRONTEND_ORIGINS` comma-separated)
+  - `DEMO_MODE=False`, `ENABLE_TEST_PAYMENTS=False`, `SEED_DATABASE=false` (after initial database seed)
+- Persistent media: attach a Railway Volume for `UPLOAD_DIR` or configure object storage (`VERCEL_BLOB_READ_WRITE_TOKEN` / Cloudinary).
+
+### Frontend on Vercel
+- Root directory: `frontend` (includes `frontend/vercel.json` SPA rewrite)
+- Build command: `npm run build` | Output directory: `dist`
+- Environment variables:
+  - `VITE_API_URL=https://<your-railway-backend>.up.railway.app`
+  - `VITE_GOOGLE_CLIENT_ID=<your-google-oauth-client-id>` (optional)
+
 

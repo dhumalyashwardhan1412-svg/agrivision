@@ -11,6 +11,7 @@ import { PieChart as PieIcon } from 'lucide-react';
 import { CostBreakdown } from '../../types';
 import { EmptyState } from '../ui/EmptyState';
 import { formatINR } from '../../utils/formatters';
+import { useLanguage } from '../../context/LanguageContext';
 import {
   CHART_TOOLTIP_STYLE,
   CHART_TOOLTIP_ITEM_STYLE,
@@ -33,19 +34,20 @@ const COLORS = [
 ];
 
 export const CostPieChart: React.FC<CostPieChartProps> = React.memo(({ costBreakdown }) => {
+  const { t } = useLanguage();
   const animate = useChartAnimation();
 
   const { data, total } = useMemo(() => {
     const items = [
-      { name: 'Seeds', value: costBreakdown.seed_cost_inr },
-      { name: 'Fertilizers', value: costBreakdown.fertilizer_cost_inr },
-      { name: 'Labour', value: costBreakdown.labour_cost_inr },
-      { name: 'Irrigation', value: costBreakdown.irrigation_cost_inr },
-      { name: 'Equipment', value: costBreakdown.equipment_cost_inr },
-      { name: 'Fuel & Power', value: costBreakdown.electricity_fuel_cost_inr },
-      { name: 'Crop Care', value: costBreakdown.crop_protection_cost_inr },
+      { name: t('profit.costCategories.seeds', 'Seeds'), value: costBreakdown.seed_cost_inr },
+      { name: t('profit.costCategories.fertilizers', 'Fertilizers'), value: costBreakdown.fertilizer_cost_inr },
+      { name: t('profit.costCategories.labour', 'Labour'), value: costBreakdown.labour_cost_inr },
+      { name: t('profit.costCategories.irrigation', 'Irrigation'), value: costBreakdown.irrigation_cost_inr },
+      { name: t('profit.costCategories.equipment', 'Equipment'), value: costBreakdown.equipment_cost_inr },
+      { name: t('profit.costCategories.fuelPower', 'Fuel & Power'), value: costBreakdown.electricity_fuel_cost_inr },
+      { name: t('profit.costCategories.cropCare', 'Crop Care'), value: costBreakdown.crop_protection_cost_inr },
       {
-        name: 'Post-Harvest',
+        name: t('profit.costCategories.postHarvest', 'Post-Harvest'),
         value:
           costBreakdown.transportation_cost_inr +
           costBreakdown.packaging_cost_inr +
@@ -54,14 +56,14 @@ export const CostPieChart: React.FC<CostPieChartProps> = React.memo(({ costBreak
     ].filter((d) => Number(d.value) > 0);
     const sum = items.reduce((acc, item) => acc + item.value, 0);
     return { data: items, total: sum };
-  }, [costBreakdown]);
+  }, [costBreakdown, t]);
 
   if (data.length === 0 || total <= 0) {
     return (
       <EmptyState
         icon={PieIcon}
-        title="No Cost Inputs Entered"
-        description="Add cultivation or post-harvest cost estimates to view your expense distribution."
+        title={t('profit.costPieEmptyTitle', 'No Cost Inputs Entered')}
+        description={t('profit.costPieEmptyDesc', 'Add cultivation or post-harvest cost estimates to view your expense distribution.')}
         className="border-0 shadow-none p-6"
       />
     );

@@ -4,6 +4,7 @@ import {
   getSpeechLocaleForLanguage,
   normalizeLanguageCode,
 } from '../utils/indianLanguages';
+import { useLanguage } from '../context/LanguageContext';
 
 export interface UseSpeechSynthesisReturn {
   isSpeaking: boolean;
@@ -19,6 +20,7 @@ export interface UseSpeechSynthesisReturn {
 }
 
 export const useSpeechSynthesis = (): UseSpeechSynthesisReturn => {
+  const { t } = useLanguage();
   const [isSpeaking, setIsSpeaking] = useState<boolean>(false);
   const [isPaused, setIsPaused] = useState<boolean>(false);
   const [currentSpeakingText, setCurrentSpeakingText] = useState<string | null>(null);
@@ -42,6 +44,11 @@ export const useSpeechSynthesis = (): UseSpeechSynthesisReturn => {
     if (window.speechSynthesis.onvoiceschanged !== undefined) {
       window.speechSynthesis.onvoiceschanged = updateVoices;
     }
+    return () => {
+      if (window.speechSynthesis.onvoiceschanged === updateVoices) {
+        window.speechSynthesis.onvoiceschanged = null;
+      }
+    };
   }, [isSupported]);
 
   // Clean markdown for pleasant audio narration
@@ -50,7 +57,7 @@ export const useSpeechSynthesis = (): UseSpeechSynthesisReturn => {
       .replace(/\*\*(.*?)\*\*/g, '$1') // remove bold
       .replace(/\*(.*?)\*/g, '$1')     // remove italic
       .replace(/#{1,6}\s+/g, '')       // remove headings
-      .replace(/•|\*|-/g, ', ')        // bullet to pause
+      .replace(/(^|\s)[•*-]\s+/gm, '$1, ') // list bullets to pauses without breaking 19-19-19
       .replace(/\[(.*?)\]\(.*?\)/g, '$1') // links
       .replace(/`{1,3}.*?`{1,3}/gs, '') // code blocks
       .trim();
@@ -93,11 +100,14 @@ export const useSpeechSynthesis = (): UseSpeechSynthesisReturn => {
       setVoiceNotice(null);
 
       if (!isSupported) {
-        setErrorMessage('Text-to-speech is not supported in this browser. You can still read responses normally.');
+        setErrorMessage(
+          t('voice.ttsUnsupported', 'Text-to-speech is not supported in this browser. You can still read responses normally.')
+        );
         return;
       }
 
-      // Stop any existing playback
+      // Stop any existing playback before assigning new utterance ref
+      currentUtteranceRef.current = null;
       window.speechSynthesis.cancel();
 
       const cleanedText = cleanMarkdownForSpeech(text);
@@ -108,14 +118,22 @@ export const useSpeechSynthesis = (): UseSpeechSynthesisReturn => {
 
       if (!voice && voices.length > 0) {
         setVoiceNotice(
-          `Native ${meta.name} (${meta.native}) voice is unavailable in this browser. Audio output was skipped; you can read the response above or switch to Hindi/English for spoken playback.`
+          t(
+            'voice.ttsVoiceUnavailable',
+            'Native {name} ({native}) voice is unavailable in this browser. Audio output was skipped; you can read the response above or switch to Hindi/English for spoken playback.',
+            { name: meta.name, native: meta.native }
+          )
         );
         return;
       }
 
       if (!isExactMatch && voice) {
         setVoiceNotice(
-          `Native ${meta.name} voice is unavailable on this device; playing using ${voice.lang} fallback voice.`
+          t(
+            'voice.ttsFallbackNotice',
+            'Native {name} voice is unavailable on this device; playing using {fallbackLang} fallback voice.',
+            { name: meta.name, fallbackLang: voice.lang }
+          )
         );
       }
 
@@ -132,32 +150,41 @@ export const useSpeechSynthesis = (): UseSpeechSynthesisReturn => {
         utterance.pitch = 1.0;
 
         utterance.onstart = () => {
+          if (currentUtteranceRef.current !== utterance) return;
           setIsSpeaking(true);
           setIsPaused(false);
           setCurrentSpeakingText(text);
         };
 
         utterance.onend = () => {
+          if (currentUtteranceRef.current !== utterance) return;
           setIsSpeaking(false);
           setIsPaused(false);
           setCurrentSpeakingText(null);
         };
 
         utterance.onerror = (e) => {
+          if (currentUtteranceRef.current !== utterance) return;
           console.warn('SpeechSynthesis error:', e);
           setIsSpeaking(false);
           setIsPaused(false);
           setCurrentSpeakingText(null);
           setErrorMessage(
-            `Unable to play ${meta.name} voice audio in this browser. Written responses remain available.`
+            t(
+              'voice.ttsPlaybackError',
+              'Unable to play {name} voice audio in this browser. Written responses remain available.',
+              { name: meta.name }
+            )
           );
         };
 
         utterance.onpause = () => {
+          if (currentUtteranceRef.current !== utterance) return;
           setIsPaused(true);
         };
 
         utterance.onresume = () => {
+          if (currentUtteranceRef.current !== utterance) return;
           setIsPaused(false);
         };
 
@@ -165,10 +192,10 @@ export const useSpeechSynthesis = (): UseSpeechSynthesisReturn => {
       } catch (err: any) {
         setIsSpeaking(false);
         setIsPaused(false);
-        setErrorMessage('Failed to play audio response.');
+        setErrorMessage(t('voice.ttsStartFailed', 'Failed to play audio response.'));
       }
     },
-    [isSupported, voices]
+    [isSupported, voices, t]
   );
 
   const pause = useCallback(() => {

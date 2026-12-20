@@ -1,6 +1,6 @@
 import React from 'react';
-import { Volume2, VolumeX, Pause, Play, Square } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { Volume2, Pause, Play, Square } from 'lucide-react';
+import { motion, useReducedMotion } from 'framer-motion';
 import { useLanguage } from '../../context/LanguageContext';
 
 interface VoiceOutputControlProps {
@@ -25,16 +25,17 @@ export const VoiceOutputControl: React.FC<VoiceOutputControlProps> = ({
   className = ''
 }) => {
   const { t } = useLanguage();
+  const prefersReducedMotion = useReducedMotion();
 
   if (!isSpeakingThis) {
     return (
       <button
         type="button"
         onClick={onSpeak}
-        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/80 transition-all active:scale-95 shadow-sm ${className}`}
+        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold text-emerald-800 bg-emerald-50/85 hover:bg-emerald-100 border border-emerald-200/70 transition-all active:scale-95 motion-reduce:transform-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${className}`}
         title={t('agriGuide.listen', 'Listen to response')}
       >
-        <Volume2 className="w-3.5 h-3.5 text-emerald-700" />
+        <Volume2 className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" />
         <span>{t('agriGuide.listen', 'Listen')}</span>
       </button>
     );
@@ -42,23 +43,23 @@ export const VoiceOutputControl: React.FC<VoiceOutputControlProps> = ({
 
   return (
     <div
-      className={`inline-flex items-center gap-1.5 px-3 py-1 bg-slate-900 text-white rounded-xl text-[11px] font-bold border border-slate-700 shadow-md ${className}`}
+      className={`inline-flex items-center gap-1.5 px-3 py-1 bg-[#062d20] text-white rounded-full text-[11px] font-bold border border-emerald-700/70 shadow-sm ${className}`}
     >
       {/* Wave animation */}
-      <div className="flex items-center gap-0.5 px-1">
+      <div className="flex items-center gap-0.5 px-1 h-3.5" aria-hidden="true">
         {[0, 1, 2, 3].map((i) => (
           <motion.span
             key={i}
-            className="w-1 bg-emerald-400 rounded-full"
+            className="w-0.5 bg-emerald-400 rounded-full"
             animate={
-              isPaused
-                ? { height: 4 }
+              isPaused || prefersReducedMotion
+                ? { height: 6 }
                 : {
-                    height: [4, 12, 6, 14, 4],
+                    height: [4, 12, 6, 13, 4],
                     transition: {
-                      duration: 0.8,
+                      duration: 0.78,
                       repeat: Infinity,
-                      delay: i * 0.15,
+                      delay: i * 0.14,
                       ease: 'easeInOut'
                     }
                   }

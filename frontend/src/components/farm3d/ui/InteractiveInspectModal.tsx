@@ -1,6 +1,7 @@
 import React from 'react';
 import { X, Sparkles, CheckCircle2, ChevronRight, Activity } from 'lucide-react';
 import { POIType } from '../state/useFarm3DStore';
+import { useLanguage } from '../../../context/LanguageContext';
 
 interface InteractiveInspectModalProps {
   selectedPOI: POIType | null;
@@ -11,6 +12,7 @@ export const InteractiveInspectModal: React.FC<InteractiveInspectModalProps> = (
   selectedPOI,
   onClose,
 }) => {
+  const { t } = useLanguage();
   if (!selectedPOI) return null;
 
   const data = {
@@ -144,6 +146,7 @@ export const InteractiveInspectModal: React.FC<InteractiveInspectModalProps> = (
         {/* Close Button */}
         <button
           onClick={onClose}
+          aria-label={t('ui.closeModalAria', 'Close modal')}
           className="absolute top-5 right-5 p-2 rounded-xl text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 transition"
         >
           <X className="w-4 h-4" />
@@ -180,7 +183,7 @@ export const InteractiveInspectModal: React.FC<InteractiveInspectModalProps> = (
         <div className="p-3.5 bg-emerald-500/10 border border-emerald-500/30 rounded-2xl text-xs text-emerald-200 leading-relaxed flex items-start gap-2.5">
           <Sparkles className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
           <div>
-            <strong className="text-emerald-400 font-bold block mb-0.5">AgriVision Twin Advisory:</strong>
+            <strong className="text-emerald-400 font-bold block mb-0.5">{t('farm3d.twinAdvisoryPrefix', 'AgriVision Twin Advisory:')}</strong>
             {data.insight}
           </div>
         </div>
@@ -190,7 +193,7 @@ export const InteractiveInspectModal: React.FC<InteractiveInspectModalProps> = (
           onClick={onClose}
           className="w-full py-3 bg-gradient-to-r from-emerald-600 to-teal-500 text-slate-950 font-extrabold text-xs tracking-wider uppercase rounded-2xl shadow-lg shadow-emerald-500/20 hover:scale-[1.02] transition flex items-center justify-center gap-1.5"
         >
-          <span>Resume Interactive 3D Farm</span>
+          <span>{t('farm3d.resume3d', 'Resume Interactive 3D Farm')}</span>
           <ChevronRight className="w-4 h-4" />
         </button>
       </div>

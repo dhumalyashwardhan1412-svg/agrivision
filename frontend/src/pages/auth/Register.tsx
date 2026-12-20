@@ -27,6 +27,7 @@ import {
   Sparkles,
   Cpu,
   TrendingUp,
+  Globe,
 } from 'lucide-react';
 import loginFarmlandBg from '../../assets/login-farmland-bg.jpg';
 
@@ -320,17 +321,65 @@ export const Register: React.FC = () => {
   };
 
   return (
-    <div className="w-full min-h-[calc(100vh-4rem)] bg-[#F7FAF7] py-6 sm:py-8 lg:py-10 px-4 sm:px-6 lg:px-8 flex items-center justify-center">
+    <div className="w-full min-h-[calc(100vh-3rem)] sm:min-h-[calc(100vh-3.5rem)] xl:min-h-[calc(100vh-4rem)] bg-[#F6FAF8] xl:bg-[#F7FAF7] pt-2.5 pb-24 sm:pt-6 md:pt-8 xl:py-10 px-3 sm:px-6 xl:px-8 flex items-start xl:items-center justify-center">
       <motion.div
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, ease: 'easeOut' }}
-        className="w-full max-w-7xl mx-auto bg-white rounded-3xl shadow-xl shadow-slate-900/5 border border-slate-200/80 overflow-hidden grid grid-cols-1 lg:grid-cols-12 min-h-[740px]"
+        transition={{ duration: 0.45, ease: 'easeOut' }}
+        className="w-full max-w-lg sm:max-w-2xl lg:max-w-[780px] xl:max-w-7xl mx-auto bg-white rounded-2xl sm:rounded-3xl shadow-[0_12px_36px_-12px_rgba(6,61,46,0.10)] xl:shadow-xl xl:shadow-slate-900/5 border border-[#E3ECE7] xl:border-slate-200/80 overflow-hidden grid grid-cols-1 xl:grid-cols-12 xl:min-h-[740px]"
       >
         {/* ========================================================= */}
-        {/* LEFT COLUMN: BRAND STORYTELLING (~42% desktop width)      */}
+        {/* MOBILE & TABLET COMPACT WELCOME BANNER (< 1280px only)    */}
         {/* ========================================================= */}
-        <div className="lg:col-span-5 relative overflow-hidden flex flex-col justify-between p-8 sm:p-10 lg:p-12 text-white min-h-[460px] lg:min-h-full">
+        <div className="xl:hidden relative overflow-hidden px-4 py-3.5 sm:px-8 sm:py-6 text-white border-b border-[#063D2E]/10">
+          <div
+            className="absolute inset-0 bg-cover bg-center bg-no-repeat scale-105"
+            style={{ backgroundImage: `url(${loginFarmlandBg})` }}
+            aria-hidden="true"
+          />
+          <div
+            className="absolute inset-0 bg-gradient-to-br from-[#063D2E]/95 via-[#074A38]/90 to-[#04281E]/95"
+            aria-hidden="true"
+          />
+          <div
+            className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(7,155,112,0.32),transparent_65%)]"
+            aria-hidden="true"
+          />
+          {/* Subtle organic contour rings */}
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 240 120"
+            className="pointer-events-none absolute -right-8 -bottom-6 w-52 h-28 text-emerald-300/15"
+            fill="none"
+          >
+            <circle cx="170" cy="70" r="64" stroke="currentColor" strokeWidth="1" />
+            <circle cx="170" cy="70" r="44" stroke="currentColor" strokeWidth="1" />
+            <circle cx="170" cy="70" r="24" stroke="currentColor" strokeWidth="1" />
+          </svg>
+
+          <div className="relative z-10 flex items-center justify-between gap-4">
+            <div className="min-w-0 space-y-1.5">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#E9F8F1]/12 border border-emerald-300/25 text-[#E9F8F1] text-[10px] font-bold tracking-wider uppercase backdrop-blur-sm">
+                <Sparkles className="w-3 h-3 text-emerald-300 shrink-0" aria-hidden="true" />
+                <span>{t('auth.platformSubtitle', 'Smart Farming Platform')}</span>
+              </div>
+              <h1 className="text-[20px] sm:text-[24px] font-extrabold tracking-tight text-white leading-tight">
+                {t('auth.compactHeroHeadline', 'Grow Smarter. Harvest Better.')}
+              </h1>
+              <p className="text-xs sm:text-[13px] text-[#E9F8F1]/85 font-medium leading-snug">
+                {t('auth.compactHeroSubtitle', 'Your smart farming journey starts here.')}
+              </p>
+            </div>
+            <div className="flex w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br from-[#079B70]/40 to-[#063D2E]/60 border border-emerald-300/30 items-center justify-center shrink-0 text-[#E9F8F1] shadow-inner backdrop-blur-sm">
+              <Sprout className="w-5 h-5 sm:w-6 sm:h-6" aria-hidden="true" />
+            </div>
+          </div>
+        </div>
+
+        {/* ========================================================= */}
+        {/* LEFT COLUMN: DESKTOP BRAND STORYTELLING (>= 1280px only)  */}
+        {/* ========================================================= */}
+        <div className="hidden xl:flex xl:col-span-5 relative overflow-hidden flex-col justify-between p-8 sm:p-10 xl:p-12 text-white min-h-[460px] xl:min-h-full">
           {/* Background Farmland Landscape Photography */}
           <div
             className="absolute inset-0 bg-cover bg-center bg-no-repeat transition-transform duration-1000 scale-105"
@@ -354,29 +403,25 @@ export const Register: React.FC = () => {
                     Agri<span className="text-emerald-400">Vision</span>
                   </span>
                   <span className="text-[10px] tracking-wider uppercase font-bold text-emerald-200/80 block -mt-1">
-                    Smart Farming Platform
+                    {t('auth.platformSubtitle', 'Smart Farming Platform')}
                   </span>
                 </div>
               </Link>
 
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/25 text-emerald-300 text-[10px] font-bold tracking-widest uppercase backdrop-blur-md">
                 <Sparkles className="w-3 h-3 text-emerald-400" />
-                SMART FARMING & DIRECT MARKET PLATFORM
+                {t('auth.heroEyebrow', 'SMART FARMING & DIRECT MARKET PLATFORM')}
               </div>
             </div>
 
             {/* Central Narrative & Core Value Proposition */}
-            <div className="space-y-6 my-auto py-4 lg:py-0">
+            <div className="space-y-6 my-auto py-4 xl:py-0">
               <div className="space-y-3">
-                <h1 className="text-3xl sm:text-4xl lg:text-[40px] font-black tracking-tight leading-[1.15] text-white">
-                  Grow Smarter.<br />
-                  Harvest Better.<br />
-                  <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-teal-300 to-emerald-200">
-                    Earn More.
-                  </span>
+                <h1 className="text-3xl sm:text-4xl xl:text-[40px] font-black tracking-tight leading-[1.15] text-white">
+                  {t('auth.heroHeadline', 'Grow Smarter. Harvest Better. Earn More.')}
                 </h1>
                 <p className="text-xs sm:text-sm text-emerald-100/85 leading-relaxed max-w-md pt-1">
-                  Your farm deserves smarter decisions. Discover AI-powered farming insights, monitor market prices, and connect directly with buyers through one intelligent agricultural platform.
+                  {t('auth.heroBody', 'Connect soil intelligence, crop advisory, mandi pricing, and direct buyer markets in one unified agricultural workspace.')}
                 </p>
               </div>
 
@@ -387,8 +432,8 @@ export const Register: React.FC = () => {
                     <Cpu className="w-4 h-4" />
                   </div>
                   <div>
-                    <h4 className="text-xs sm:text-sm font-bold text-white">AI-Powered Farming</h4>
-                    <p className="text-[11px] sm:text-xs text-emerald-200/75">Make smarter cultivation decisions.</p>
+                    <h4 className="text-xs sm:text-sm font-bold text-white">{t('auth.featAiTitle', 'AI-Powered Farming')}</h4>
+                    <p className="text-[11px] sm:text-xs text-emerald-200/75">{t('auth.featAiDesc', 'Personalized crop schedules and soil nutrition guidance.')}</p>
                   </div>
                 </div>
 
@@ -397,8 +442,8 @@ export const Register: React.FC = () => {
                     <TrendingUp className="w-4 h-4" />
                   </div>
                   <div>
-                    <h4 className="text-xs sm:text-sm font-bold text-white">Live Mandi Insights</h4>
-                    <p className="text-[11px] sm:text-xs text-emerald-200/75">Compare market prices before selling.</p>
+                    <h4 className="text-xs sm:text-sm font-bold text-white">{t('auth.featMandiTitle', 'Live Mandi Insights')}</h4>
+                    <p className="text-[11px] sm:text-xs text-emerald-200/75">{t('auth.featMandiDesc', 'Track regional APMC modal rates and seasonal price shifts.')}</p>
                   </div>
                 </div>
 
@@ -407,8 +452,8 @@ export const Register: React.FC = () => {
                     <ShoppingBag className="w-4 h-4" />
                   </div>
                   <div>
-                    <h4 className="text-xs sm:text-sm font-bold text-white">Direct Marketplace</h4>
-                    <p className="text-[11px] sm:text-xs text-emerald-200/75">Connect with buyers and grow your business.</p>
+                    <h4 className="text-xs sm:text-sm font-bold text-white">{t('auth.featMarketTitle', 'Direct Marketplace')}</h4>
+                    <p className="text-[11px] sm:text-xs text-emerald-200/75">{t('auth.featMarketDesc', 'Connect directly with verified buyers and input dealers.')}</p>
                   </div>
                 </div>
               </div>
@@ -420,7 +465,7 @@ export const Register: React.FC = () => {
                 <ShieldCheck className="w-4 h-4" />
               </div>
               <p className="text-xs text-emerald-100/90 font-medium">
-                Built for the next generation of Indian agriculture.
+                {t('auth.heroBottomTagline', 'Built for the next generation of Indian agriculture.')}
               </p>
             </div>
           </div>
@@ -429,54 +474,58 @@ export const Register: React.FC = () => {
         {/* ========================================================= */}
         {/* RIGHT COLUMN: REGISTRATION EXPERIENCE (~58% desktop width) */}
         {/* ========================================================= */}
-        <div className="lg:col-span-7 bg-[#F9FBFA] p-6 sm:p-10 lg:p-12 flex flex-col justify-between border-t lg:border-t-0 lg:border-l border-slate-100">
-          <div className="space-y-6">
+        <div className="register-refined xl:col-span-7 bg-white xl:bg-[#F9FBFA] p-3.5 sm:p-7 md:p-9 xl:p-12 flex flex-col justify-between xl:border-l border-slate-100">
+          <div className="space-y-4 sm:space-y-5 xl:space-y-6">
             {/* Header Intro */}
-            <div className="space-y-1.5">
+            <div className="space-y-1 xl:space-y-1.5">
               <div className="flex items-center gap-2">
-                <div className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse" />
-                <span className="text-[11px] font-extrabold uppercase tracking-widest text-emerald-700">
-                  JOIN AGRIVISION
+                <div className="w-2 h-2 rounded-full bg-[#079B70] xl:bg-emerald-600 animate-pulse motion-reduce:animate-none" />
+                <span className="text-[11px] font-extrabold uppercase tracking-widest text-[#079B70] xl:text-emerald-700">
+                  {t('auth.joinBadge', 'JOIN AGRIVISION')}
                 </span>
               </div>
-              <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+              <h2 className="text-xl sm:text-2xl xl:text-3xl font-extrabold text-[#172B25] xl:text-slate-900 tracking-tight">
                 {t('auth.registerTitle', 'Create your account')}
               </h2>
-              <p className="text-xs sm:text-sm text-slate-500">
+              <p className="text-xs sm:text-sm text-[#718078] xl:text-slate-500">
                 {t('auth.registerSubtitle', 'Start making smarter farming and business decisions today.')}
               </p>
             </div>
 
             {/* Account-Type Selection Cards */}
             <div className="space-y-2">
-              <label className="block text-xs font-semibold text-slate-700 tracking-wide">
-                Select Account Type
+              <label className="block text-xs font-semibold text-[#172B25] xl:text-slate-700 tracking-wide">
+                {t('auth.selectAccountType', 'Select Account Type')}
               </label>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-3 gap-2 sm:gap-3">
                 {/* Farmer Option */}
                 <button
                   type="button"
                   onClick={() => handleRoleChange('FARMER')}
-                  className={`relative p-3.5 sm:p-4 rounded-2xl border text-left sm:text-center transition-all duration-200 cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-600/30 ${
+                  aria-pressed={role === 'FARMER'}
+                  className={`relative p-2.5 sm:p-3.5 xl:p-4 min-h-[84px] sm:min-h-[112px] xl:min-h-0 rounded-xl sm:rounded-2xl border flex flex-col items-center justify-center xl:block text-center transition-all duration-200 cursor-pointer active:scale-[0.98] xl:active:scale-100 motion-reduce:transform-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#079B70]/40 xl:focus:ring-2 xl:focus:ring-emerald-600/30 min-w-0 ${
                     role === 'FARMER'
-                      ? 'border-emerald-600 bg-emerald-50/70 shadow-sm ring-2 ring-emerald-600/15'
-                      : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/70 text-slate-700'
+                      ? 'border-[#079B70] bg-[#E9F8F1] ring-1 ring-[#079B70]/25 shadow-sm xl:border-emerald-600 xl:bg-emerald-50/70 xl:ring-2 xl:ring-emerald-600/15'
+                      : 'border-[#E3ECE7] bg-white hover:border-[#079B70]/40 hover:bg-[#F6FAF8] text-[#172B25] xl:border-slate-200 xl:hover:border-slate-300 xl:hover:bg-slate-50/70 xl:text-slate-700'
                   }`}
                 >
                   {role === 'FARMER' && (
-                    <div className="absolute top-2.5 right-2.5 text-emerald-600">
-                      <CheckCircle2 className="w-4 h-4 fill-emerald-100" />
+                    <div className="absolute top-1.5 right-1.5 sm:top-2.5 sm:right-2.5 text-[#079B70] xl:text-emerald-600">
+                      <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-emerald-100" aria-hidden="true" />
                     </div>
                   )}
-                  <div className={`w-9 h-9 rounded-xl flex items-center justify-center sm:mx-auto mb-2 transition-colors ${
-                    role === 'FARMER' ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-700/20' : 'bg-emerald-50 text-emerald-700'
+                  <div className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center mx-auto mb-1.5 sm:mb-2 transition-colors ${
+                    role === 'FARMER'
+                      ? 'bg-[#079B70] text-white shadow-sm shadow-[#063D2E]/15 xl:bg-emerald-600 xl:shadow-emerald-700/20'
+                      : 'bg-[#E9F8F1] text-[#063D2E] xl:bg-emerald-50 xl:text-emerald-700'
                   }`}>
-                    <Sprout className="w-5 h-5" />
+                    <Sprout className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
                   </div>
-                  <span className={`text-sm font-bold block ${role === 'FARMER' ? 'text-emerald-950 font-extrabold' : 'text-slate-800'}`}>
-                    {t('auth.farmer', 'Farmer')}
+                  <span className={`text-xs sm:text-sm font-bold block truncate max-w-full ${role === 'FARMER' ? 'text-[#063D2E] xl:text-emerald-950 font-extrabold' : 'text-[#172B25] xl:text-slate-800'}`}>
+                    <span className="sm:hidden">{t('common.farmer', 'Farmer')}</span>
+                    <span className="hidden sm:inline">{t('auth.farmer', 'Farmer')}</span>
                   </span>
-                  <span className="text-[11px] text-slate-500 block mt-0.5 font-medium leading-tight">
+                  <span className="hidden sm:block text-[11px] text-[#718078] xl:text-slate-500 mt-0.5 font-medium leading-tight">
                     {t('auth.farmerSub', 'Growers & Producers')}
                   </span>
                 </button>
@@ -485,26 +534,30 @@ export const Register: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => handleRoleChange('CUSTOMER')}
-                  className={`relative p-3.5 sm:p-4 rounded-2xl border text-left sm:text-center transition-all duration-200 cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-600/30 ${
+                  aria-pressed={role === 'CUSTOMER'}
+                  className={`relative p-2.5 sm:p-3.5 xl:p-4 min-h-[84px] sm:min-h-[112px] xl:min-h-0 rounded-xl sm:rounded-2xl border flex flex-col items-center justify-center xl:block text-center transition-all duration-200 cursor-pointer active:scale-[0.98] xl:active:scale-100 motion-reduce:transform-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#079B70]/40 xl:focus:ring-2 xl:focus:ring-emerald-600/30 min-w-0 ${
                     role === 'CUSTOMER'
-                      ? 'border-emerald-600 bg-emerald-50/70 shadow-sm ring-2 ring-emerald-600/15'
-                      : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/70 text-slate-700'
+                      ? 'border-[#079B70] bg-[#E9F8F1] ring-1 ring-[#079B70]/25 shadow-sm xl:border-emerald-600 xl:bg-emerald-50/70 xl:ring-2 xl:ring-emerald-600/15'
+                      : 'border-[#E3ECE7] bg-white hover:border-[#079B70]/40 hover:bg-[#F6FAF8] text-[#172B25] xl:border-slate-200 xl:hover:border-slate-300 xl:hover:bg-slate-50/70 xl:text-slate-700'
                   }`}
                 >
                   {role === 'CUSTOMER' && (
-                    <div className="absolute top-2.5 right-2.5 text-emerald-600">
-                      <CheckCircle2 className="w-4 h-4 fill-emerald-100" />
+                    <div className="absolute top-1.5 right-1.5 sm:top-2.5 sm:right-2.5 text-[#079B70] xl:text-emerald-600">
+                      <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-emerald-100" aria-hidden="true" />
                     </div>
                   )}
-                  <div className={`w-9 h-9 rounded-xl flex items-center justify-center sm:mx-auto mb-2 transition-colors ${
-                    role === 'CUSTOMER' ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-700/20' : 'bg-teal-50 text-teal-700'
+                  <div className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center mx-auto mb-1.5 sm:mb-2 transition-colors ${
+                    role === 'CUSTOMER'
+                      ? 'bg-[#079B70] text-white shadow-sm shadow-[#063D2E]/15 xl:bg-emerald-600 xl:shadow-emerald-700/20'
+                      : 'bg-[#E9F8F1] text-[#063D2E] xl:bg-teal-50 xl:text-teal-700'
                   }`}>
-                    <ShoppingBag className="w-5 h-5" />
+                    <ShoppingBag className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
                   </div>
-                  <span className={`text-sm font-bold block ${role === 'CUSTOMER' ? 'text-emerald-950 font-extrabold' : 'text-slate-800'}`}>
-                    {t('auth.buyer', 'Buyer / Customer')}
+                  <span className={`text-xs sm:text-sm font-bold block truncate max-w-full ${role === 'CUSTOMER' ? 'text-[#063D2E] xl:text-emerald-950 font-extrabold' : 'text-[#172B25] xl:text-slate-800'}`}>
+                    <span className="sm:hidden">{t('common.buyer', 'Buyer')}</span>
+                    <span className="hidden sm:inline">{t('auth.buyer', 'Buyer / Customer')}</span>
                   </span>
-                  <span className="text-[11px] text-slate-500 block mt-0.5 font-medium leading-tight">
+                  <span className="hidden sm:block text-[11px] text-[#718078] xl:text-slate-500 mt-0.5 font-medium leading-tight">
                     {t('auth.buyerSub', 'Direct Farm Produce')}
                   </span>
                 </button>
@@ -513,26 +566,30 @@ export const Register: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => handleRoleChange('SHOPKEEPER')}
-                  className={`relative p-3.5 sm:p-4 rounded-2xl border text-left sm:text-center transition-all duration-200 cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-600/30 ${
+                  aria-pressed={role === 'SHOPKEEPER'}
+                  className={`relative p-2.5 sm:p-3.5 xl:p-4 min-h-[84px] sm:min-h-[112px] xl:min-h-0 rounded-xl sm:rounded-2xl border flex flex-col items-center justify-center xl:block text-center transition-all duration-200 cursor-pointer active:scale-[0.98] xl:active:scale-100 motion-reduce:transform-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#079B70]/40 xl:focus:ring-2 xl:focus:ring-emerald-600/30 min-w-0 ${
                     role === 'SHOPKEEPER'
-                      ? 'border-emerald-600 bg-emerald-50/70 shadow-sm ring-2 ring-emerald-600/15'
-                      : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/70 text-slate-700'
+                      ? 'border-[#079B70] bg-[#E9F8F1] ring-1 ring-[#079B70]/25 shadow-sm xl:border-emerald-600 xl:bg-emerald-50/70 xl:ring-2 xl:ring-emerald-600/15'
+                      : 'border-[#E3ECE7] bg-white hover:border-[#079B70]/40 hover:bg-[#F6FAF8] text-[#172B25] xl:border-slate-200 xl:hover:border-slate-300 xl:hover:bg-slate-50/70 xl:text-slate-700'
                   }`}
                 >
                   {role === 'SHOPKEEPER' && (
-                    <div className="absolute top-2.5 right-2.5 text-emerald-600">
-                      <CheckCircle2 className="w-4 h-4 fill-emerald-100" />
+                    <div className="absolute top-1.5 right-1.5 sm:top-2.5 sm:right-2.5 text-[#079B70] xl:text-emerald-600">
+                      <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-emerald-100" aria-hidden="true" />
                     </div>
                   )}
-                  <div className={`w-9 h-9 rounded-xl flex items-center justify-center sm:mx-auto mb-2 transition-colors ${
-                    role === 'SHOPKEEPER' ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-700/20' : 'bg-sky-50 text-sky-700'
+                  <div className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center mx-auto mb-1.5 sm:mb-2 transition-colors ${
+                    role === 'SHOPKEEPER'
+                      ? 'bg-[#079B70] text-white shadow-sm shadow-[#063D2E]/15 xl:bg-emerald-600 xl:shadow-emerald-700/20'
+                      : 'bg-[#E9F8F1] text-[#063D2E] xl:bg-sky-50 xl:text-sky-700'
                   }`}>
-                    <Store className="w-5 h-5" />
+                    <Store className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
                   </div>
-                  <span className={`text-sm font-bold block ${role === 'SHOPKEEPER' ? 'text-emerald-950 font-extrabold' : 'text-slate-800'}`}>
-                    {t('auth.dealer', 'Dealer / Rental')}
+                  <span className={`text-xs sm:text-sm font-bold block truncate max-w-full ${role === 'SHOPKEEPER' ? 'text-[#063D2E] xl:text-emerald-950 font-extrabold' : 'text-[#172B25] xl:text-slate-800'}`}>
+                    <span className="sm:hidden">{t('common.dealer', 'Dealer')}</span>
+                    <span className="hidden sm:inline">{t('auth.dealer', 'Dealer / Rental')}</span>
                   </span>
-                  <span className="text-[11px] text-slate-500 block mt-0.5 font-medium leading-tight">
+                  <span className="hidden sm:block text-[11px] text-[#718078] xl:text-slate-500 mt-0.5 font-medium leading-tight">
                     {t('auth.dealerSub', 'Inputs & Machinery')}
                   </span>
                 </button>
@@ -540,7 +597,7 @@ export const Register: React.FC = () => {
             </div>
 
             {/* Registration Form with Sectioned Grouping */}
-            <form onSubmit={handleSubmit} noValidate className="space-y-5 text-xs sm:text-sm">
+            <form onSubmit={handleSubmit} noValidate className="space-y-4 xl:space-y-5 text-xs sm:text-sm">
               {error && (
                 <div role="alert" className="p-3.5 bg-red-50 border border-red-200 rounded-2xl text-xs font-semibold text-red-700 flex items-center gap-2">
                   <div className="w-2 h-2 rounded-full bg-red-600 shrink-0" aria-hidden="true" />
@@ -548,13 +605,15 @@ export const Register: React.FC = () => {
                 </div>
               )}
 
-              {/* SECTION A: PERSONAL INFORMATION */}
-              <div className="space-y-3">
-                <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                  <User className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>Personal Information</span>
+              {/* SECTION 1: PERSONAL INFORMATION */}
+              <div className="space-y-3 pb-4 xl:pb-0 border-b xl:border-b-0 border-[#E3ECE7]">
+                <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-[#172B25] xl:text-slate-500">
+                  <span className="w-5 h-5 xl:w-auto xl:h-auto rounded-md bg-[#E9F8F1] xl:bg-transparent flex items-center justify-center shrink-0">
+                    <User className="w-3.5 h-3.5 text-[#079B70] xl:text-emerald-600" aria-hidden="true" />
+                  </span>
+                  <span>{t('auth.personalInfo', 'Personal Information')}</span>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-3.5">
                   <Input
                     label={t('auth.fullName', 'Full Name')}
                     icon={User}
@@ -562,7 +621,7 @@ export const Register: React.FC = () => {
                     onChange={(e) => handleFieldChange('fullName', e.target.value, setFullName)}
                     onBlur={() => handleBlur('fullName', fullName)}
                     error={touched.fullName ? fieldErrors.fullName : undefined}
-                    placeholder="e.g. Rajesh Kumar"
+                    placeholder={t('auth.namePlaceholder', 'e.g. Rajesh Kumar')}
                     maxLength={100}
                     required
                   />
@@ -575,7 +634,7 @@ export const Register: React.FC = () => {
                     onChange={(e) => handlePhoneChange(e.target.value)}
                     onBlur={() => handleBlur('phone', phone)}
                     error={touched.phone ? fieldErrors.phone : undefined}
-                    placeholder="9876543210"
+                    placeholder={t('auth.phonePlaceholder', '9876543210')}
                     maxLength={10}
                     required
                   />
@@ -588,18 +647,20 @@ export const Register: React.FC = () => {
                   onChange={(e) => handleFieldChange('email', e.target.value, setEmail)}
                   onBlur={() => handleBlur('email', email)}
                   error={touched.email ? fieldErrors.email : undefined}
-                  placeholder="user@agrivision.com"
+                  placeholder={t('auth.emailPlaceholder', 'user@agrivision.com')}
                   required
                 />
               </div>
 
-              {/* SECTION B: ACCOUNT SECURITY */}
-              <div className="space-y-3 pt-1">
-                <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                  <Key className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>Account Security</span>
+              {/* SECTION 2: ACCOUNT SECURITY */}
+              <div className="space-y-3 pt-1 pb-4 xl:pb-0 border-b xl:border-b-0 border-[#E3ECE7]">
+                <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-[#172B25] xl:text-slate-500">
+                  <span className="w-5 h-5 xl:w-auto xl:h-auto rounded-md bg-[#E9F8F1] xl:bg-transparent flex items-center justify-center shrink-0">
+                    <Key className="w-3.5 h-3.5 text-[#079B70] xl:text-emerald-600" aria-hidden="true" />
+                  </span>
+                  <span>{t('auth.accountSecurity', 'Account Security')}</span>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-3.5">
                   <Input
                     label={t('auth.createPassword', 'Create Password')}
                     type={showPassword ? 'text' : 'password'}
@@ -614,7 +675,7 @@ export const Register: React.FC = () => {
                         onClick={() => setShowPassword(!showPassword)}
                         className="text-slate-500 hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 p-1 rounded-lg transition-colors cursor-pointer"
                         aria-pressed={showPassword}
-                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                        aria-label={showPassword ? t('auth.hidePassword', 'Hide password') : t('auth.showPassword', 'Show password')}
                       >
                         {showPassword ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
                       </button>
@@ -636,7 +697,7 @@ export const Register: React.FC = () => {
                         onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                         className="text-slate-500 hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 p-1 rounded-lg transition-colors cursor-pointer"
                         aria-pressed={showConfirmPassword}
-                        aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
+                        aria-label={showConfirmPassword ? t('auth.hideConfirmPassword', 'Hide confirm password') : t('auth.showConfirmPassword', 'Show confirm password')}
                       >
                         {showConfirmPassword ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
                       </button>
@@ -647,13 +708,15 @@ export const Register: React.FC = () => {
                 </div>
               </div>
 
-              {/* SECTION C: LOCATION & FARM DETAILS */}
+              {/* SECTION 3: LOCATION & FARM DETAILS */}
               <div className="space-y-3 pt-1">
-                <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                  <MapPin className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>{role === 'FARMER' ? 'Farm & Location Details' : 'Location Details'}</span>
+                <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-[#172B25] xl:text-slate-500">
+                  <span className="w-5 h-5 xl:w-auto xl:h-auto rounded-md bg-[#E9F8F1] xl:bg-transparent flex items-center justify-center shrink-0">
+                    <MapPin className="w-3.5 h-3.5 text-[#079B70] xl:text-emerald-600" aria-hidden="true" />
+                  </span>
+                  <span>{role === 'FARMER' ? t('auth.farmLocationDetails', 'Farm & Location Details') : t('auth.locationDetails', 'Location Details')}</span>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-3.5">
                   <StateSelector
                     label={t('auth.state', 'State')}
                     value={state}
@@ -670,56 +733,67 @@ export const Register: React.FC = () => {
                     onChange={(e) => handleFieldChange('district', e.target.value, setDistrict)}
                     onBlur={() => handleBlur('district', district)}
                     error={touched.district ? fieldErrors.district : undefined}
-                    placeholder="e.g. Pune"
+                    placeholder={t('auth.districtPlaceholder', 'e.g. Pune')}
                     maxLength={100}
                     required
                   />
                 </div>
 
-                {/* State-Based Preferred Language Selection */}
-                <div className="p-3.5 bg-slate-50/90 border border-slate-200/80 rounded-2xl">
-                  <PreferredLanguagePicker
-                    stateValue={state}
-                    value={preferredLanguage}
-                    onChange={(code) => setPreferredLanguage(code)}
-                    label={t('auth.preferredLanguage', 'Preferred Language')}
-                  />
-                </div>
+                <div className="flex flex-col gap-3.5 xl:gap-3">
+                  {/* Farmer-Specific Land and Irrigation Inputs */}
+                  {role === 'FARMER' && (
+                    <div className="order-1 xl:order-2 grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-3.5 p-3.5 sm:p-4 bg-[#E9F8F1]/65 xl:bg-emerald-50/60 border border-[#079B70]/20 xl:border-emerald-100/90 rounded-2xl xl:mt-1">
+                      <Input
+                        label={t('auth.farmLand', 'Total Farm Land (Acres)')}
+                        type="number"
+                        step="0.1"
+                        min="0.1"
+                        max="10000"
+                        value={landArea}
+                        onChange={(e) => handleFieldChange('landArea', e.target.value, setLandArea)}
+                        onBlur={() => handleBlur('landArea', landArea)}
+                        error={touched.landArea ? fieldErrors.landArea : undefined}
+                        placeholder={t('auth.landPlaceholder', 'e.g. 5.0')}
+                        required
+                      />
+                      <Input
+                        label={t('auth.irrigation', 'Primary Irrigation Source')}
+                        value={irrigation}
+                        onChange={(e) => handleFieldChange('irrigation', e.target.value, setIrrigation)}
+                        onBlur={() => handleBlur('irrigation', irrigation)}
+                        error={touched.irrigation ? fieldErrors.irrigation : undefined}
+                        placeholder={t('auth.irrigationPlaceholder', 'e.g. Borewell / Canal / Drip')}
+                        maxLength={100}
+                      />
+                    </div>
+                  )}
 
-                {/* Farmer-Specific Land and Irrigation Inputs */}
-                {role === 'FARMER' && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 p-4 bg-emerald-50/60 border border-emerald-100/90 rounded-2xl mt-1">
-                    <Input
-                      label={t('auth.farmLand', 'Total Farm Land (Acres)')}
-                      type="number"
-                      step="0.1"
-                      min="0.1"
-                      max="10000"
-                      value={landArea}
-                      onChange={(e) => handleFieldChange('landArea', e.target.value, setLandArea)}
-                      onBlur={() => handleBlur('landArea', landArea)}
-                      error={touched.landArea ? fieldErrors.landArea : undefined}
-                      placeholder="e.g. 5.0"
-                      required
-                    />
-                    <Input
-                      label={t('auth.irrigation', 'Primary Irrigation Source')}
-                      value={irrigation}
-                      onChange={(e) => handleFieldChange('irrigation', e.target.value, setIrrigation)}
-                      onBlur={() => handleBlur('irrigation', irrigation)}
-                      error={touched.irrigation ? fieldErrors.irrigation : undefined}
-                      placeholder={t('auth.irrigationPlaceholder', 'e.g. Borewell / Canal / Drip')}
-                      maxLength={100}
-                    />
+                  {/* SECTION 4: PREFERRED LANGUAGE (Section 4 below farm fields on mobile/tablet; preserved above farm box on desktop xl+) */}
+                  <div className="order-2 xl:order-1 pt-3 xl:pt-0 border-t xl:border-t-0 border-[#E3ECE7] space-y-2.5">
+                    <div className="xl:hidden flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-[#172B25]">
+                      <span className="w-5 h-5 rounded-md bg-[#E9F8F1] flex items-center justify-center shrink-0">
+                        <Globe className="w-3.5 h-3.5 text-[#079B70]" aria-hidden="true" />
+                      </span>
+                      <span>{t('auth.preferredLanguage', 'Preferred Language')}</span>
+                    </div>
+                    <div className="p-3 sm:p-3.5 bg-[#F6FAF8] xl:bg-slate-50/90 border border-[#E3ECE7] xl:border-slate-200/80 rounded-2xl">
+                      <PreferredLanguagePicker
+                        stateValue={state}
+                        value={preferredLanguage}
+                        onChange={(code) => setPreferredLanguage(code)}
+                        label={t('auth.preferredLanguage', 'Preferred Language')}
+                        hideLabelOnCompact
+                      />
+                    </div>
                   </div>
-                )}
+                </div>
               </div>
 
               {/* Main Submit Button */}
               <button
                 type="submit"
                 disabled={isLoading}
-                className="w-full mt-3 font-bold py-3.5 px-6 rounded-xl text-white bg-[#15803D] hover:bg-[#14532D] active:scale-[0.99] disabled:opacity-70 disabled:pointer-events-none transition-all duration-200 shadow-md shadow-emerald-900/10 flex items-center justify-center gap-2 text-sm sm:text-base cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-600/40"
+                className="w-full mt-2 xl:mt-3 min-h-[48px] xl:min-h-0 font-bold py-3.5 px-6 rounded-xl text-white bg-[#079B70] hover:bg-[#067A58] xl:bg-[#15803D] xl:hover:bg-[#14532D] active:scale-[0.985] motion-reduce:transform-none disabled:opacity-70 disabled:pointer-events-none transition-all duration-200 shadow-[0_8px_20px_-6px_rgba(7,155,112,0.45)] xl:shadow-md xl:shadow-emerald-900/10 flex items-center justify-center gap-2 text-sm sm:text-base cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#079B70]/40 xl:focus:ring-emerald-600/40"
               >
                 {isLoading ? (
                   <>
@@ -728,7 +802,7 @@ export const Register: React.FC = () => {
                   </>
                 ) : (
                   <>
-                    <UserPlus className="w-5 h-5" />
+                    <UserPlus className="w-5 h-5" aria-hidden="true" />
                     <span>{getSubmitButtonLabel()}</span>
                   </>
                 )}
@@ -737,15 +811,15 @@ export const Register: React.FC = () => {
           </div>
 
           {/* Footer Area with Trust Badge and Sign-in Link */}
-          <div className="pt-6 mt-6 border-t border-slate-100 space-y-3">
-            <div className="flex items-center justify-center gap-1.5 text-xs text-slate-500">
-              <ShieldCheck className="w-4 h-4 text-emerald-600" />
-              <span>Secure registration · Your information stays protected</span>
+          <div className="pt-4 mt-4 xl:pt-6 xl:mt-6 border-t border-[#E3ECE7] xl:border-slate-100 space-y-2.5 xl:space-y-3">
+            <div className="flex items-center justify-center gap-1.5 text-xs text-[#718078] xl:text-slate-500">
+              <ShieldCheck className="w-4 h-4 text-[#079B70] xl:text-emerald-600 shrink-0" aria-hidden="true" />
+              <span>{t('auth.secureRegistrationFooter', 'Secure registration · Your information stays protected')}</span>
             </div>
 
-            <div className="text-center text-xs text-slate-500">
+            <div className="text-center text-xs text-[#718078] xl:text-slate-500">
               {t('auth.alreadyHaveAccount', 'Already have an account?')}{' '}
-              <Link to="/login" className="font-bold text-emerald-700 hover:text-emerald-800 hover:underline">
+              <Link to="/login" className="font-bold text-[#063D2E] hover:text-[#079B70] xl:text-emerald-700 xl:hover:text-emerald-800 hover:underline">
                 {t('common.signIn', 'Sign In')}
               </Link>
             </div>

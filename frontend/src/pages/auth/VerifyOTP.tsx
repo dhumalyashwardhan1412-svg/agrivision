@@ -28,6 +28,7 @@ import {
   RegistrationInitResponse,
   VerificationStatusResponse,
 } from '../../services/authApi';
+import { useLanguage } from '../../context/LanguageContext';
 
 interface OTPInputGridProps {
   idPrefix: string;
@@ -38,6 +39,7 @@ interface OTPInputGridProps {
   hasError?: boolean;
   shakeKey?: number;
   reducedMotion?: boolean;
+  digitAriaLabel?: (index: number) => string;
 }
 
 const SUCCESS_SPARKLES = [
@@ -284,6 +286,7 @@ const OTPInputGrid: React.FC<OTPInputGridProps> = ({
   hasError = false,
   shakeKey = 0,
   reducedMotion = false,
+  digitAriaLabel,
 }) => {
   const inputsRef = useRef<Array<HTMLInputElement | null>>([]);
   const [focusedIndex, setFocusedIndex] = useState<number | null>(null);
@@ -454,7 +457,7 @@ const OTPInputGrid: React.FC<OTPInputGridProps> = ({
                   maxLength={6}
                   value={digit}
                   disabled={disabled}
-                  aria-label={`${label} digit ${idx + 1}`}
+                  aria-label={digitAriaLabel ? digitAriaLabel(idx + 1) : `${label} digit ${idx + 1}`}
                   onFocus={(e) => {
                     setFocusedIndex(idx);
                     e.currentTarget.select();
@@ -579,6 +582,7 @@ export const VerifyOTP: React.FC = () => {
   const [searchParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
+  const { t } = useLanguage();
   const prefersReducedMotion = Boolean(useReducedMotion());
 
   const initialState = (location.state as Partial<RegistrationInitResponse> | null) ?? null;
@@ -591,7 +595,7 @@ export const VerifyOTP: React.FC = () => {
   const [sessionUnavailableReason, setSessionUnavailableReason] = useState<string | null>(
     sessionId
       ? null
-      : 'Missing or invalid email verification session ID. Please register or sign in.'
+      : t('auth.sessionUnavailableDesc', 'This verification session is invalid or has expired.')
   );
   const [sessionCompletedNotice, setSessionCompletedNotice] = useState<string | null>(null);
 
@@ -665,10 +669,10 @@ export const VerifyOTP: React.FC = () => {
 
         if (res.email_verified && res.account_activated) {
           setSessionCompletedNotice(
-            'This email verification session is already completed and your account is active.'
+            t('auth.alreadyVerifiedDesc', 'Your email has already been verified and your account is active.')
           );
         } else if ((res.email_expires_in_seconds ?? 0) <= 0) {
-          setEmailError('Your verification OTP has expired. Request a new code below or register again.');
+          setEmailError(t('auth.codeExpired', 'Code expired. Request a new verification OTP.'));
         }
       } catch (err: any) {
         if (!active) return;
@@ -676,7 +680,7 @@ export const VerifyOTP: React.FC = () => {
         setSessionUnavailableReason(
           typeof msg === 'string'
             ? msg
-            : 'Verification session not found or has expired. Please register again.'
+            : t('auth.sessionUnavailableDesc', 'This verification session is invalid or has expired.')
         );
       } finally {
         if (active) setLoadingSession(false);
@@ -711,7 +715,7 @@ export const VerifyOTP: React.FC = () => {
         replace: true,
         state: {
           registrationVerified: true,
-          message: 'Email verified successfully. You can now sign in.',
+          message: t('auth.emailVerifiedSuccess', 'Email Verified Successfully'),
         },
       });
     }, 1800);
@@ -732,12 +736,12 @@ export const VerifyOTP: React.FC = () => {
     if (e) e.preventDefault();
     if (!sessionId || verifyingEmail || resendingEmail) return;
     if (isExpired) {
-      setEmailError('Your verification OTP has expired. Request a new code below.');
+      setEmailError(t('auth.codeExpired', 'Code expired. Request a new verification OTP.'));
       triggerErrorFeedback();
       return;
     }
     if (!/^\d{6}$/.test(emailOtp)) {
-      setEmailError('Please enter the 6-digit verification code sent to your email.');
+      setEmailError(t('auth.otpIncompleteError', 'Please enter the complete 6-digit email verification code.'));
       triggerErrorFeedback();
       return;
     }
@@ -750,7 +754,7 @@ export const VerifyOTP: React.FC = () => {
       applyStatusSnapshot(res);
       if (res.account_activated && res.email_verified) {
         setJustVerifiedSuccess(true);
-        setEmailInfo('Email Verified Successfully');
+        setEmailInfo(t('auth.emailVerifiedSuccess', 'Email Verified Successfully'));
       } else {
         setEmailInfo(res.message);
       }
@@ -761,10 +765,10 @@ export const VerifyOTP: React.FC = () => {
         setSessionUnavailableReason(
           typeof msg === 'string'
             ? msg
-            : 'This verification session is no longer available. Please sign in or create a new account.'
+            : t('auth.sessionUnavailableDesc', 'This verification session is invalid or has expired.')
         );
       } else {
-        setEmailError(typeof msg === 'string' ? msg : 'Invalid email OTP. Please try again.');
+        setEmailError(typeof msg === 'string' ? msg : t('auth.otpIncompleteError', 'Please enter the complete 6-digit email verification code.'));
         triggerErrorFeedback();
       }
     } finally {
@@ -790,10 +794,10 @@ export const VerifyOTP: React.FC = () => {
         setSessionUnavailableReason(
           typeof msg === 'string'
             ? msg
-            : 'Verification session unavailable. Please sign in or create a new account.'
+            : t('auth.sessionUnavailableDesc', 'This verification session is invalid or has expired.')
         );
       } else {
-        setEmailError(typeof msg === 'string' ? msg : 'Failed to resend Email OTP.');
+        setEmailError(typeof msg === 'string' ? msg : t('common.somethingWentWrong', 'Something went wrong'));
         triggerErrorFeedback();
       }
     } finally {
@@ -965,8 +969,8 @@ export const VerifyOTP: React.FC = () => {
                 <Loader2 className="w-7 h-7 animate-spin text-[#a3e635]" />
               </div>
               <div className="space-y-1">
-                <p className="text-sm font-bold text-white">Preparing Secure Verification</p>
-                <p className="text-xs text-emerald-100/70">Loading verification session...</p>
+                <p className="text-sm font-bold text-white">{t('auth.preparingVerification', 'Preparing Secure Verification')}</p>
+                <p className="text-xs text-emerald-100/70">{t('auth.loadingSession', 'Loading verification session...')}</p>
               </div>
             </motion.div>
           ) : sessionUnavailableReason ? (
@@ -984,7 +988,7 @@ export const VerifyOTP: React.FC = () => {
               </div>
               <div className="space-y-2">
                 <h2 className="text-xl font-extrabold text-white tracking-tight">
-                  Verification Session Unavailable
+                  {t('auth.sessionUnavailable', 'Verification Session Unavailable')}
                 </h2>
                 <p className="text-xs sm:text-sm text-emerald-100/75 leading-relaxed max-w-sm mx-auto">
                   {sessionUnavailableReason}
@@ -995,7 +999,7 @@ export const VerifyOTP: React.FC = () => {
                   to="/login"
                   className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-gradient-to-r from-emerald-500 via-green-400 to-[#84cc16] text-[#032011] text-xs font-extrabold hover:brightness-105 transition-all shadow-[0_12px_30px_-8px_rgba(34,197,94,0.55)]"
                 >
-                  <span>Go to Login</span>
+                  <span>{t('auth.goToLogin', 'Go to Login')}</span>
                   <ArrowRight className="w-4 h-4" />
                 </Link>
                 <Link
@@ -1003,7 +1007,7 @@ export const VerifyOTP: React.FC = () => {
                   className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-white/[0.06] border border-emerald-200/25 text-emerald-100 text-xs font-bold hover:bg-emerald-950/60 transition-colors"
                 >
                   <UserPlus className="w-4 h-4" />
-                  <span>Create New Account</span>
+                  <span>{t('auth.createNewAccount', 'Create New Account')}</span>
                 </Link>
               </div>
             </motion.div>
@@ -1022,7 +1026,7 @@ export const VerifyOTP: React.FC = () => {
               </div>
               <div className="space-y-2">
                 <h2 className="text-xl font-extrabold text-white tracking-tight">
-                  Verification Already Completed
+                  {t('auth.alreadyVerified', 'Verification Already Completed')}
                 </h2>
                 <p className="text-xs sm:text-sm text-emerald-100/75 leading-relaxed max-w-sm mx-auto">
                   {sessionCompletedNotice}
@@ -1033,7 +1037,7 @@ export const VerifyOTP: React.FC = () => {
                   to="/login"
                   className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-gradient-to-r from-emerald-500 via-green-400 to-[#84cc16] text-[#032011] text-xs font-extrabold hover:brightness-105 transition-all shadow-[0_12px_30px_-8px_rgba(34,197,94,0.55)]"
                 >
-                  <span>Go to Login</span>
+                  <span>{t('auth.goToLogin', 'Go to Login')}</span>
                   <ArrowRight className="w-4 h-4" />
                 </Link>
                 <Link
@@ -1041,7 +1045,7 @@ export const VerifyOTP: React.FC = () => {
                   className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-white/[0.06] border border-emerald-200/25 text-emerald-100 text-xs font-bold hover:bg-emerald-950/60 transition-colors"
                 >
                   <UserPlus className="w-4 h-4" />
-                  <span>Create New Account</span>
+                  <span>{t('auth.createNewAccount', 'Create New Account')}</span>
                 </Link>
               </div>
             </motion.div>
@@ -1070,13 +1074,13 @@ export const VerifyOTP: React.FC = () => {
               >
                 <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-emerald-400/15 border border-emerald-300/35 text-[11px] font-bold uppercase tracking-wider text-emerald-100">
                   <Sparkles className="w-3.5 h-3.5 text-[#a3e635]" />
-                  <span>Account Activated</span>
+                  <span>{t('auth.accountActivated', 'Account Activated')}</span>
                 </div>
                 <h2 className="text-2xl sm:text-[26px] font-extrabold tracking-tight text-white drop-shadow-[0_2px_14px_rgba(74,222,128,0.3)]">
-                  Email Verified <span className="text-[#a3e635]">Successfully</span>
+                  {t('auth.emailVerifiedSuccess', 'Email Verified Successfully')}
                 </h2>
                 <p className="text-xs sm:text-sm text-emerald-100/80 max-w-sm mx-auto leading-relaxed">
-                  Your AgriVision account is now active. Redirecting you to sign in...
+                  {t('auth.emailVerifiedDesc', 'Your account is now active. You can sign in and access your AgriVision workspace.')}
                 </p>
               </motion.div>
 
@@ -1102,13 +1106,13 @@ export const VerifyOTP: React.FC = () => {
                       replace: true,
                       state: {
                         registrationVerified: true,
-                        message: 'Email verified successfully. You can now sign in.',
+                        message: t('auth.emailVerifiedSuccess', 'Email Verified Successfully'),
                       },
                     })
                   }
                   className="inline-flex items-center justify-center gap-2 px-7 py-3 rounded-full bg-gradient-to-r from-emerald-400 via-green-400 to-[#a3e635] text-[#032011] text-xs sm:text-[13px] font-extrabold hover:brightness-105 transition-all shadow-[0_14px_34px_-8px_rgba(74,222,128,0.7)] cursor-pointer"
                 >
-                  <span>Go to Login</span>
+                  <span>{t('auth.goToLogin', 'Go to Login')}</span>
                   <ArrowRight className="w-4 h-4" />
                 </motion.button>
               </div>
@@ -1168,10 +1172,7 @@ export const VerifyOTP: React.FC = () => {
                     transition={{ duration: 0.4, delay: prefersReducedMotion ? 0 : 0.24 }}
                     className="text-2xl sm:text-[28px] font-extrabold tracking-tight text-white drop-shadow-[0_2px_16px_rgba(74,222,128,0.25)]"
                   >
-                    Verify{' '}
-                    <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-300 via-green-300 to-[#a3e635]">
-                      Your Email
-                    </span>
+                    {t('auth.verifyEmailTitle', 'Verify Your Email')}
                   </motion.h1>
 
                   <motion.p
@@ -1180,7 +1181,7 @@ export const VerifyOTP: React.FC = () => {
                     transition={{ duration: 0.38, delay: prefersReducedMotion ? 0 : 0.29 }}
                     className="text-xs sm:text-sm text-emerald-100/80 max-w-xs mx-auto leading-relaxed"
                   >
-                    We&apos;ve sent a 6-digit verification code to your email address.
+                    {t('auth.verifyEmailSubtitle', 'Enter the 6-digit verification code sent to {email}.', { email: emailMasked || t('auth.email', 'Email Address') })}
                   </motion.p>
 
                   <motion.div
@@ -1200,7 +1201,8 @@ export const VerifyOTP: React.FC = () => {
                 <div className="pt-1">
                   <OTPInputGrid
                     idPrefix="otp-email"
-                    label="Email Verification Code"
+                    label={t('auth.otpAriaGroup', 'Email Verification Code')}
+                    digitAriaLabel={(index) => t('auth.otpDigitAria', 'Email Verification Code digit {index}', { index })}
                     value={emailOtp}
                     onChange={(val) => {
                       setEmailOtp(val);
@@ -1232,20 +1234,13 @@ export const VerifyOTP: React.FC = () => {
                         }`}
                       />
                       <span>
-                        OTP expires in{' '}
-                        <strong
-                          className={`font-mono font-bold ${
-                            isExpiringSoon ? 'text-amber-300' : 'text-white'
-                          }`}
-                        >
-                          {formatCountdown(emailExpires)}
-                        </strong>
+                        {t('auth.otpExpiresIn', 'OTP expires in {time}', { time: formatCountdown(emailExpires) })}
                       </span>
                     </div>
                   ) : (
                     <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-200 bg-rose-500/15 px-3 py-1 rounded-full border border-rose-400/35">
                       <Clock className="w-3.5 h-3.5 text-rose-300" />
-                      <span>Code expired</span>
+                      <span>{t('auth.codeExpired', 'Code expired. Request a new verification OTP.')}</span>
                     </div>
                   )}
                 </motion.div>
@@ -1325,7 +1320,7 @@ export const VerifyOTP: React.FC = () => {
                           className="relative z-10 inline-flex items-center gap-2"
                         >
                           <Loader2 className="w-4 h-4 animate-spin" />
-                          <span>Verifying...</span>
+                          <span>{t('auth.verifyingBtn', 'Verifying...')}</span>
                         </motion.span>
                       ) : (
                         <motion.span
@@ -1337,7 +1332,7 @@ export const VerifyOTP: React.FC = () => {
                           className="relative z-10 inline-flex items-center gap-2"
                         >
                           <ShieldCheck className="w-4 h-4" />
-                          <span>Verify Email</span>
+                          <span>{t('auth.verifyEmailBtn', 'Verify Email')}</span>
                           <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
                         </motion.span>
                       )}
@@ -1353,19 +1348,19 @@ export const VerifyOTP: React.FC = () => {
                     {resendingEmail ? (
                       <>
                         <Loader2 className="w-3.5 h-3.5 animate-spin text-[#a3e635]" />
-                        <span>Sending...</span>
+                        <span>{t('auth.sendingOtp', 'Sending...')}</span>
                       </>
                     ) : emailCooldown > 0 ? (
                       <>
                         <RefreshCw className="w-3.5 h-3.5 text-emerald-300/60" />
                         <span className="font-mono text-[11px] text-emerald-100/75">
-                          Resend in {emailCooldown}s
+                          {t('auth.resendIn', 'Resend in {seconds}s', { seconds: emailCooldown })}
                         </span>
                       </>
                     ) : (
                       <>
                         <RefreshCw className="w-3.5 h-3.5 text-[#a3e635] transition-transform duration-300 group-hover:rotate-180" />
-                        <span>Resend OTP</span>
+                        <span>{t('auth.resendOtp', 'Resend OTP')}</span>
                       </>
                     )}
                   </button>
@@ -1387,14 +1382,14 @@ export const VerifyOTP: React.FC = () => {
               className="text-center text-xs text-emerald-100/75 flex flex-wrap items-center justify-center gap-3 drop-shadow"
             >
               <span>
-                Already verified your email?{' '}
+                {t('auth.alreadyVerifiedPrompt', 'Already verified your email?')}{' '}
                 <Link to="/login" className="font-bold text-emerald-300 hover:text-[#a3e635] transition-colors">
-                  Go to Login
+                  {t('auth.goToLogin', 'Go to Login')}
                 </Link>
               </span>
               <span className="text-emerald-400/40">&bull;</span>
               <Link to="/register" className="font-semibold text-emerald-100/85 hover:text-white transition-colors">
-                Create New Account
+                {t('auth.createNewAccount', 'Create New Account')}
               </Link>
             </motion.div>
           )}

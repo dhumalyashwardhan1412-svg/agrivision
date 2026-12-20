@@ -27,7 +27,7 @@ export const FarmerLayout: React.FC = () => {
   const navSections: DashboardNavSection[] = [
     {
       id: 'core',
-      title: 'Core Workspace',
+      title: t('nav.sections.coreWorkspace', 'Core Workspace'),
       defaultOpen: true,
       items: [
         { name: t('nav.dashboard', 'Dashboard Overview'), path: '/farmer', icon: LayoutDashboard },
@@ -38,26 +38,26 @@ export const FarmerLayout: React.FC = () => {
     },
     {
       id: 'agronomy',
-      title: 'Agronomy & AI',
+      title: t('nav.sections.agronomyAi', 'Agronomy & AI'),
       defaultOpen: true,
       items: [
         { name: t('nav.cropRecs', 'Crop Recommendations'), path: '/farmer/recommendations', icon: Sparkles },
         { name: t('nav.farmingPlans', 'Farming Plans (Organic/Modern)'), path: '/farmer/plans', icon: BookOpen },
         { name: t('nav.profitCalc', 'Profit & ROI Calculator'), path: '/farmer/profit', icon: Calculator },
-        { name: t('nav.cropDoctor', 'Crop Doctor (Disease Scan)'), path: '/farmer/doctor', icon: Stethoscope },
+        { name: t('nav.cropDoctor', 'Crop Doctor AI'), path: '/farmer/doctor', icon: Stethoscope },
       ],
     },
     {
       id: 'commerce',
-      title: 'Market & Schemes',
+      title: t('nav.sections.marketSchemes', 'Market & Schemes'),
       defaultOpen: true,
       items: [
-        { name: t('nav.govSchemes', 'Government Scheme Finder'), path: '/farmer/schemes', icon: Landmark },
-        { name: t('nav.buyerOffers', 'Buyer Offers & Negotiations'), path: '/farmer/offers', icon: Handshake },
-        { name: t('nav.mandiPrices', 'APMC Mandi Prices'), path: '/farmer/market', icon: TrendingUp },
+        { name: t('nav.govtSchemes', 'Government Schemes'), path: '/farmer/schemes', icon: Landmark },
+        { name: t('nav.buyerOffers', 'Offers & Negotiations'), path: '/farmer/offers', icon: Handshake },
+        { name: t('nav.mandiPrices', 'APMC Mandis'), path: '/farmer/market', icon: TrendingUp },
         { name: t('nav.machineryHub', 'Machinery Hub & Shops Map'), path: '/farmer/equipment', icon: MapPin },
         { name: t('nav.produceSales', 'My Produce Sales & Orders'), path: '/farmer/sales', icon: ShoppingBag },
-        { name: t('nav.offlineMode', 'Offline Data & Sync'), path: '/farmer/offline', icon: WifiOff },
+        { name: t('nav.offlineMode', 'Offline Data Center'), path: '/farmer/offline', icon: WifiOff },
       ],
     },
   ];
@@ -72,11 +72,11 @@ export const FarmerLayout: React.FC = () => {
       brandTitle={t('common.appName', 'AgriVision')}
       portalSubtitle={t('common.farmerPortal', 'Farmer Portal')}
       brandIcon={Sprout}
-      headerTitle={`${t('common.appName', 'AgriVision')} ${t('common.farmerPortal', 'Farmer Workspace')}`}
-      headerSubtitle="Smart Farming. Connected Markets. Better Decisions."
+      headerTitle={t('roles.farmerDashboard', 'Farmer Dashboard')}
+      headerSubtitle={t('layouts.farmerSubtitle', 'Smart Farming. Connected Markets. Better Decisions.')}
       profile={{
-        name: user?.full_name || 'Farmer Account',
-        roleBadge: t('common.verified', 'Verified Farmer'),
+        name: user?.full_name || t('roles.farmerAccount', 'Farmer Account'),
+        roleBadge: t('roles.farmer', 'Farmer'),
         detail: locationDetail,
         fallbackInitial: user?.full_name?.charAt(0)?.toUpperCase() || 'F',
         avatarUrl: user?.avatar_url,

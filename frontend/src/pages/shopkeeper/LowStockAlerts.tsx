@@ -24,8 +24,11 @@ import { DataTable } from '../../components/ui/DataTable';
 import { useToast } from '../../components/ui/Toast';
 import { dealerV3Api } from '../../services/dealerV3Api';
 import { LowStockProduct } from '../../types';
+import { useLanguage } from '../../context/LanguageContext';
+import { translateDomainValue } from '../../utils/i18nDomain';
 
 export const LowStockAlerts: React.FC = () => {
+  const { t } = useLanguage();
   const [products, setProducts] = useState<LowStockProduct[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -49,7 +52,7 @@ export const LowStockAlerts: React.FC = () => {
       const res = await dealerV3Api.getLowStockProducts();
       setProducts(res);
     } catch (err: any) {
-      setError(err.response?.data?.detail || 'Failed to fetch inventory stock statuses.');
+      setError(err.response?.data?.detail || t('dealer.lowStock.loadError', 'Failed to fetch inventory stock statuses.'));
     } finally {
       setLoading(false);
     }
@@ -68,17 +71,17 @@ export const LowStockAlerts: React.FC = () => {
   const handleSaveThreshold = async () => {
     if (!selectedProduct) return;
     if (newThreshold < 0) {
-      toast.warning('Threshold cannot be negative.');
+      toast.warning(t('dealer.lowStock.negativeThresholdErr', 'Threshold cannot be negative.'));
       return;
     }
     try {
       setActionLoading(true);
       await dealerV3Api.updateStockThreshold(selectedProduct.product_id, newThreshold);
       setThresholdModalOpen(false);
-      toast.success('Low-stock threshold updated.');
+      toast.success(t('dealer.lowStock.thresholdUpdatedToast', 'Low-stock threshold updated.'));
       await fetchProducts();
     } catch (err: any) {
-      toast.error(err.response?.data?.detail || 'Failed to update threshold.');
+      toast.error(err.response?.data?.detail || t('dealer.lowStock.loadError', 'Failed to update threshold.'));
     } finally {
       setActionLoading(false);
     }
@@ -93,7 +96,7 @@ export const LowStockAlerts: React.FC = () => {
   const handleConfirmRestock = async () => {
     if (!selectedProduct) return;
     if (restockAddAmount <= 0) {
-      toast.warning('Please enter a positive restock quantity.');
+      toast.warning(t('dealer.lowStock.positiveRestockErr', 'Please enter a positive restock quantity.'));
       return;
     }
     const newTotal = selectedProduct.current_stock + restockAddAmount;
@@ -101,10 +104,10 @@ export const LowStockAlerts: React.FC = () => {
       setActionLoading(true);
       await dealerV3Api.updateStockQuantity(selectedProduct.product_id, newTotal);
       setRestockModalOpen(false);
-      toast.success(`Restocked ${selectedProduct.product_name} (+${restockAddAmount}).`);
+      toast.success(t('dealer.lowStock.restockedToast', 'Restocked {name}.', { name: selectedProduct.product_name }));
       await fetchProducts();
     } catch (err: any) {
-      toast.error(err.response?.data?.detail || 'Failed to restock product.');
+      toast.error(err.response?.data?.detail || t('dealer.lowStock.loadError', 'Failed to restock product.'));
     } finally {
       setActionLoading(false);
     }
@@ -113,13 +116,13 @@ export const LowStockAlerts: React.FC = () => {
   const getStatusBadge = (status: 'HEALTHY' | 'LOW' | 'CRITICAL' | 'OUT_OF_STOCK') => {
     switch (status) {
       case 'OUT_OF_STOCK':
-        return <Badge variant="red" size="sm">Out of Stock (0)</Badge>;
+        return <Badge variant="red" size="sm">{t('dealer.lowStock.badges.OUT_OF_STOCK', 'Out of Stock (0)')}</Badge>;
       case 'CRITICAL':
-        return <Badge variant="red" size="sm">Critical &lt; 50%</Badge>;
+        return <Badge variant="red" size="sm">{t('dealer.lowStock.badges.CRITICAL', 'Critical < 50%')}</Badge>;
       case 'LOW':
-        return <Badge variant="amber" size="sm">Low Stock</Badge>;
+        return <Badge variant="amber" size="sm">{t('dealer.lowStock.badges.LOW', 'Low Stock')}</Badge>;
       case 'HEALTHY':
-        return <Badge variant="green" size="sm">Healthy Stock</Badge>;
+        return <Badge variant="green" size="sm">{t('dealer.lowStock.badges.HEALTHY', 'Healthy Stock')}</Badge>;
       default:
         return <Badge variant="slate" size="sm">{status}</Badge>;
     }
@@ -141,10 +144,10 @@ export const LowStockAlerts: React.FC = () => {
     <div className="space-y-6">
       <PageHeader
         variant="dealer"
-        badge="V3 INVENTORY MONITOR"
+        badge={t('dealer.lowStock.badge', 'V3 INVENTORY MONITOR')}
         badgeIcon={AlertTriangle}
-        title="Low Stock & Replenishment Alerts"
-        subtitle="Real-time threshold surveillance preventing supply disruptions during peak planting seasons."
+        title={t('dealer.lowStock.title', 'Low Stock & Replenishment Alerts')}
+        subtitle={t('dealer.lowStock.subtitle', 'Real-time threshold surveillance preventing supply disruptions during peak planting seasons.')}
         actions={
           <Button
             onClick={fetchProducts}
@@ -154,7 +157,7 @@ export const LowStockAlerts: React.FC = () => {
             className="gap-2 bg-white/10 text-white border-white/20 hover:bg-white/20"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-            <span>Refresh Stock</span>
+            <span>{t('dealer.lowStock.refreshStock', 'Refresh Stock')}</span>
           </Button>
         }
       />
@@ -162,7 +165,7 @@ export const LowStockAlerts: React.FC = () => {
       {error && (
         <ErrorAlert
           variant="card"
-          title="Could Not Load Stock Status"
+          title={t('dealer.lowStock.loadErrorTitle', 'Could Not Load Stock Status')}
           message={error}
           onRetry={fetchProducts}
         />
@@ -172,29 +175,29 @@ export const LowStockAlerts: React.FC = () => {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <Card className="p-4 border-l-4 border-l-rose-500">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500">Critical / Out of Stock</span>
+            <span className="text-xs font-semibold text-slate-500">{t('dealer.lowStock.criticalOut', 'Critical / Out of Stock')}</span>
             <AlertTriangle className="w-5 h-5 text-rose-600" />
           </div>
           <div className="text-3xl font-black text-rose-600 mt-2">{criticalCount}</div>
-          <p className="text-[11px] text-slate-400 mt-1">Immediate reorder required</p>
+          <p className="text-[11px] text-slate-400 mt-1">{t('dealer.lowStock.immediateReorder', 'Immediate reorder required')}</p>
         </Card>
 
         <Card className="p-4 border-l-4 border-l-amber-500">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500">Low Stock Warnings</span>
+            <span className="text-xs font-semibold text-slate-500">{t('dealer.lowStock.lowWarnings', 'Low Stock Warnings')}</span>
             <TrendingDown className="w-5 h-5 text-amber-600" />
           </div>
           <div className="text-3xl font-black text-amber-600 mt-2">{lowCount}</div>
-          <p className="text-[11px] text-slate-400 mt-1">Below configured trigger thresholds</p>
+          <p className="text-[11px] text-slate-400 mt-1">{t('dealer.lowStock.belowThreshold', 'Below configured trigger thresholds')}</p>
         </Card>
 
         <Card className="p-4 border-l-4 border-l-emerald-500">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500">Sufficiently Stocked</span>
+            <span className="text-xs font-semibold text-slate-500">{t('dealer.lowStock.sufficientlyStocked', 'Sufficiently Stocked')}</span>
             <CheckCircle className="w-5 h-5 text-emerald-600" />
           </div>
           <div className="text-3xl font-black text-emerald-700 mt-2">{healthyCount}</div>
-          <p className="text-[11px] text-slate-400 mt-1">Buffer above safety margins</p>
+          <p className="text-[11px] text-slate-400 mt-1">{t('dealer.lowStock.aboveSafety', 'Buffer above safety margins')}</p>
         </Card>
       </div>
 
@@ -205,7 +208,7 @@ export const LowStockAlerts: React.FC = () => {
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
             <input
               type="text"
-              placeholder="Search product or category..."
+              placeholder={t('dealer.lowStock.searchPlaceholder', 'Search product or category...')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full pl-9 pr-4 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500"
@@ -213,7 +216,7 @@ export const LowStockAlerts: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-1.5 overflow-x-auto">
-            {['ALL', 'CRITICAL', 'OUT_OF_STOCK', 'LOW', 'HEALTHY'].map((filter) => (
+            {(['ALL', 'CRITICAL', 'OUT_OF_STOCK', 'LOW', 'HEALTHY'] as const).map((filter) => (
               <button
                 key={filter}
                 onClick={() => setStatusFilter(filter)}
@@ -223,7 +226,7 @@ export const LowStockAlerts: React.FC = () => {
                     : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                 }`}
               >
-                {filter.replace(/_/g, ' ')}
+                {filter === 'ALL' ? t('common.all', 'All') : t(`dealer.lowStock.badges.${filter}`, filter.replace(/_/g, ' '))}
               </button>
             ))}
           </div>
@@ -234,10 +237,10 @@ export const LowStockAlerts: React.FC = () => {
       <Card className="p-6">
         <CardHeader className="px-0 pt-0 mb-4">
           <CardTitle className="text-base font-bold text-slate-900">
-            Stock Monitor Table
+            {t('dealer.lowStock.tableTitle', 'Stock Monitor Table')}
           </CardTitle>
           <CardDescription className="text-xs text-slate-500">
-            Click Quick Restock to instantly replenish inventory or customize alert thresholds per SKU.
+            {t('dealer.lowStock.subtitle', 'Real-time threshold surveillance preventing supply disruptions during peak planting seasons.')}
           </CardDescription>
         </CardHeader>
 
@@ -246,9 +249,9 @@ export const LowStockAlerts: React.FC = () => {
         ) : filteredProducts.length === 0 ? (
           <EmptyState
             icon={Package}
-            title="No Products Match Stock Filter"
-            description="Adjust your search query or stock status filter to inspect products."
-            actionLabel={searchQuery || statusFilter !== 'ALL' ? 'Show All Products' : 'Refresh Stock'}
+            title={t('dealer.lowStock.emptyTitle', 'No Products Match Stock Filter')}
+            description={t('dealer.lowStock.searchPlaceholder', 'Adjust your search query or stock status filter to inspect products.')}
+            actionLabel={searchQuery || statusFilter !== 'ALL' ? t('dealer.lowStock.showAllProducts', 'Show All Products') : t('dealer.lowStock.refreshStock', 'Refresh Stock')}
             onAction={() => {
               if (searchQuery || statusFilter !== 'ALL') {
                 setSearchQuery('');
@@ -266,21 +269,21 @@ export const LowStockAlerts: React.FC = () => {
             columns={[
               {
                 key: 'name',
-                header: 'Product Name',
+                header: t('dealer.lowStock.colProduct', 'Product Name'),
                 render: (prod) => <span className="font-bold text-slate-900">{prod.product_name}</span>,
               },
               {
                 key: 'category',
-                header: 'Category',
+                header: t('dealer.inventory.colCategory', 'Category'),
                 render: (prod) => (
                   <span className="bg-slate-100 text-slate-700 px-2 py-0.5 rounded text-[11px] font-semibold">
-                    {prod.category}
+                    {translateDomainValue('category', prod.category, t)}
                   </span>
                 ),
               },
               {
                 key: 'stock',
-                header: 'Current Stock',
+                header: t('dealer.lowStock.colCurrentStock', 'Current Stock'),
                 render: (prod) => (
                   <span className={`font-mono font-bold ${prod.current_stock <= prod.low_stock_threshold ? 'text-rose-600' : 'text-slate-900'}`}>
                     {prod.current_stock} {prod.unit}
@@ -289,17 +292,17 @@ export const LowStockAlerts: React.FC = () => {
               },
               {
                 key: 'thresh',
-                header: 'Alert Threshold',
+                header: t('dealer.lowStock.colThreshold', 'Alert Threshold'),
                 render: (prod) => <span className="font-mono text-slate-500">{prod.low_stock_threshold} {prod.unit}</span>,
               },
               {
                 key: 'status',
-                header: 'Status',
+                header: t('dealer.inventory.colStatus', 'Status'),
                 render: (prod) => getStatusBadge(prod.status),
               },
               {
                 key: 'restock',
-                header: 'Suggested Restock',
+                header: t('dealer.lowStock.colSuggested', 'Suggested Restock'),
                 render: (prod) => (
                   <span className="font-mono font-bold text-sky-700">
                     {prod.suggested_restock > 0 ? `+${prod.suggested_restock} ${prod.unit}` : '—'}
@@ -308,7 +311,7 @@ export const LowStockAlerts: React.FC = () => {
               },
               {
                 key: 'actions',
-                header: 'Actions',
+                header: t('common.actions', 'Actions'),
                 align: 'right',
                 render: (prod) => (
                   <div className="flex items-center justify-end gap-2">
@@ -319,7 +322,7 @@ export const LowStockAlerts: React.FC = () => {
                       className="px-2.5 text-[11px] gap-1"
                     >
                       <Settings className="w-3 h-3" />
-                      <span>Threshold</span>
+                      <span>{t('dealer.lowStock.thresholdBtn', 'Threshold')}</span>
                     </Button>
                     <Button
                       size="sm"
@@ -327,7 +330,7 @@ export const LowStockAlerts: React.FC = () => {
                       className="px-2.5 text-[11px] bg-sky-700 hover:bg-sky-800 text-white gap-1"
                     >
                       <Plus className="w-3 h-3" />
-                      <span>Restock</span>
+                      <span>{t('dealer.lowStock.restockBtn', 'Restock')}</span>
                     </Button>
                   </div>
                 ),
@@ -338,23 +341,23 @@ export const LowStockAlerts: React.FC = () => {
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <div className="font-bold text-slate-900 text-sm">{prod.product_name}</div>
-                    <div className="text-slate-500">{prod.category}</div>
+                    <div className="text-slate-500">{translateDomainValue('category', prod.category, t)}</div>
                   </div>
                   {getStatusBadge(prod.status)}
                 </div>
                 <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100">
                   <div>
-                    <span className="text-[10px] text-slate-400 block">Stock</span>
+                    <span className="text-[10px] text-slate-400 block">{t('dealer.inventory.colStock', 'Stock')}</span>
                     <span className={`font-mono font-bold ${prod.current_stock <= prod.low_stock_threshold ? 'text-rose-600' : 'text-slate-900'}`}>
                       {prod.current_stock} {prod.unit}
                     </span>
                   </div>
                   <div>
-                    <span className="text-[10px] text-slate-400 block">Threshold</span>
+                    <span className="text-[10px] text-slate-400 block">{t('dealer.lowStock.thresholdBtn', 'Threshold')}</span>
                     <span className="font-mono text-slate-600">{prod.low_stock_threshold} {prod.unit}</span>
                   </div>
                   <div className="text-right">
-                    <span className="text-[10px] text-slate-400 block">Suggested</span>
+                    <span className="text-[10px] text-slate-400 block">{t('dealer.lowStock.colSuggested', 'Suggested')}</span>
                     <span className="font-mono font-bold text-sky-700">
                       {prod.suggested_restock > 0 ? `+${prod.suggested_restock}` : '—'}
                     </span>
@@ -368,7 +371,7 @@ export const LowStockAlerts: React.FC = () => {
                     className="flex-1 sm:flex-none gap-1"
                   >
                     <Settings className="w-3.5 h-3.5" />
-                    <span>Threshold</span>
+                    <span>{t('dealer.lowStock.thresholdBtn', 'Threshold')}</span>
                   </Button>
                   <Button
                     size="sm"
@@ -376,7 +379,7 @@ export const LowStockAlerts: React.FC = () => {
                     className="flex-1 sm:flex-none bg-sky-700 hover:bg-sky-800 text-white gap-1"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    <span>Restock</span>
+                    <span>{t('dealer.lowStock.restockBtn', 'Restock')}</span>
                   </Button>
                 </div>
               </div>
@@ -389,16 +392,16 @@ export const LowStockAlerts: React.FC = () => {
       <Modal
         isOpen={thresholdModalOpen}
         onClose={() => setThresholdModalOpen(false)}
-        title="Adjust Low Stock Alert Threshold"
+        title={t('dealer.lowStock.adjustModalTitle', 'Adjust Low Stock Alert Threshold')}
       >
         <div className="space-y-4 pt-2">
           <p className="text-xs text-slate-500">
-            Set the minimum inventory quantity for <span className="font-bold text-slate-800">{selectedProduct?.product_name}</span> before AgriVision triggers a proactive warning.
+            {selectedProduct?.product_name}
           </p>
 
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
-              Threshold Quantity ({selectedProduct?.unit || 'units'})
+              {t('dealer.lowStock.thresholdQty', 'Threshold Quantity ({unit})', { unit: selectedProduct?.unit || t('domain.unit.units', 'Units') })}
             </label>
             <input
               type="number"
@@ -411,14 +414,14 @@ export const LowStockAlerts: React.FC = () => {
 
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="outline" onClick={() => setThresholdModalOpen(false)}>
-              Cancel
+              {t('common.cancel', 'Cancel')}
             </Button>
             <Button
               onClick={handleSaveThreshold}
               disabled={actionLoading}
               className="bg-sky-700 hover:bg-sky-800 text-white"
             >
-              {actionLoading ? 'Saving...' : 'Update Threshold'}
+              {actionLoading ? t('dealer.inventory.saving', 'Saving...') : t('dealer.lowStock.updateThreshold', 'Update Threshold')}
             </Button>
           </div>
         </div>
@@ -428,17 +431,16 @@ export const LowStockAlerts: React.FC = () => {
       <Modal
         isOpen={restockModalOpen}
         onClose={() => setRestockModalOpen(false)}
-        title="Quick Restock Inventory"
+        title={t('dealer.lowStock.restockModalTitle', 'Quick Restock Inventory')}
       >
         <div className="space-y-4 pt-2">
           <div className="p-3 bg-sky-50 border border-sky-200 rounded-xl text-xs text-sky-900">
-            <span className="font-bold">{selectedProduct?.product_name}</span> currently has{' '}
-            <span className="font-black font-mono">{selectedProduct?.current_stock}</span> units in stock.
+            <span className="font-bold">{selectedProduct?.product_name}</span> ({selectedProduct?.current_stock} {selectedProduct?.unit})
           </div>
 
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
-              Add Quantity ({selectedProduct?.unit || 'units'})
+              {t('dealer.lowStock.addQty', 'Add Quantity ({unit})', { unit: selectedProduct?.unit || t('domain.unit.units', 'Units') })}
             </label>
             <input
               type="number"
@@ -448,23 +450,23 @@ export const LowStockAlerts: React.FC = () => {
               className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500 font-mono"
             />
             <p className="text-[11px] text-slate-500 mt-1">
-              New Total will become:{' '}
-              <span className="font-bold text-slate-900">
-                {(selectedProduct?.current_stock || 0) + (restockAddAmount || 0)} {selectedProduct?.unit}
-              </span>
+              {t('dealer.lowStock.newTotalBecome', 'New Total will become: {total} {unit}', {
+                total: (selectedProduct?.current_stock || 0) + (restockAddAmount || 0),
+                unit: selectedProduct?.unit || '',
+              })}
             </p>
           </div>
 
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="outline" onClick={() => setRestockModalOpen(false)}>
-              Cancel
+              {t('common.cancel', 'Cancel')}
             </Button>
             <Button
               onClick={handleConfirmRestock}
               disabled={actionLoading}
               className="bg-emerald-700 hover:bg-emerald-800 text-white"
             >
-              {actionLoading ? 'Updating Stock...' : 'Confirm Restock'}
+              {actionLoading ? t('dealer.lowStock.updatingStock', 'Updating Stock...') : t('dealer.lowStock.confirmRestock', 'Confirm Restock')}
             </Button>
           </div>
         </div>

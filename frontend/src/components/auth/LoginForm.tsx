@@ -44,7 +44,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
   const [error, setError] = useState<string | null>(null);
   const [registrationNotice, setRegistrationNotice] = useState<string | null>(() =>
     navState?.registrationSuccess || navState?.registrationVerified
-      ? navState.message || 'Account created successfully. You can now sign in.'
+      ? navState.message || t('auth.accountCreatedMsg', 'Account created successfully. You can now sign in.')
       : null
   );
   const [isLoading, setIsLoading] = useState(false);
@@ -54,7 +54,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
   const googleModalRef = useRef<HTMLDivElement | null>(null);
   useDialogAccessibility(showGoogleModal, () => setShowGoogleModal(false), googleModalRef);
   const [accountOptions, setAccountOptions] = useState<RoleOption[] | null>(null);
-  const [lookupPrompt, setLookupPrompt] = useState<string>('Which account would you like to access?');
+  const [lookupPrompt, setLookupPrompt] = useState<string>(t('auth.selectAccountAccess', 'Which account would you like to access?'));
   const [selectedRole, setSelectedRole] = useState<UserRole | null>(null);
   const [checkedIdentifier, setCheckedIdentifier] = useState<string>('');
   const [isCheckingAccounts, setIsCheckingAccounts] = useState<boolean>(false);
@@ -68,7 +68,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
 
   const handleGoogleCredentialResponse = async (response: any) => {
     if (!response?.credential) {
-      setError('Google Sign-In was cancelled or failed to provide credentials.');
+      setError(t('auth.googleCancelled', 'Google Sign-In was cancelled before completion.'));
       setIsGoogleLoading(false);
       return;
     }
@@ -87,7 +87,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
       console.error('Google login error:', err);
       setError(
         err.response?.data?.detail ||
-          'Google authentication failed. Please try again or sign in with your password.'
+          t('auth.googleAuthFailed', 'Google authentication failed. Please try again.')
       );
     } finally {
       setIsGoogleLoading(false);
@@ -141,14 +141,14 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
         if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
           setIsGoogleLoading(false);
           setError(
-            'Google Sign-In prompt was suppressed by the browser. Please allow third-party sign-in / popups for this site or sign in with your email.'
+            t('auth.googleSuppressed', 'Google Sign-In prompt was blocked or dismissed by the browser.')
           );
         } else if (notification.isDismissedMoment()) {
           setIsGoogleLoading(false);
         }
       });
     } else {
-      setError('Google Sign-In script is still loading. Please try again in a moment.');
+      setError(t('auth.googleLoading', 'Google Sign-In script is still loading. Please wait a moment.'));
     }
   };
 
@@ -161,7 +161,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
       setCheckedIdentifier(cleanId);
       if (lookup.multiple_accounts && Array.isArray(lookup.roles) && lookup.roles.length > 1) {
         setAccountOptions(lookup.roles);
-        setLookupPrompt(lookup.prompt || 'Which account would you like to access?');
+        setLookupPrompt(lookup.prompt || t('auth.selectAccountAccess', 'Which account would you like to access?'));
         setSelectedRole(null);
         setPassword('');
         return true;
@@ -214,7 +214,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
 
     const cleanId = email.trim();
     if (!cleanId) {
-      setError('Please enter your email address or mobile number.');
+      setError(t('auth.enterEmailOrMobileError', 'Please enter your email address or mobile number.'));
       return;
     }
 
@@ -228,12 +228,12 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
     }
 
     if (accountOptions && !selectedRole) {
-      setError('Please select which account you would like to access.');
+      setError(t('auth.selectAccountRoleError', 'Please select which account you would like to access.'));
       return;
     }
 
     if (!password) {
-      setError('Please enter your password.');
+      setError(t('auth.enterPasswordError', 'Please enter your password.'));
       return;
     }
 
@@ -273,26 +273,26 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
       initial={{ opacity: 0, x: 35, scale: 0.98 }}
       animate={{ opacity: 1, x: 0, scale: 1 }}
       transition={{ duration: 0.85, ease: [0.16, 1, 0.3, 1] }}
-      className="relative w-full lg:w-[52%] bg-white/95 backdrop-blur-xl rounded-[28px] sm:rounded-[36px] p-7 sm:p-9 lg:p-11 shadow-2xl border border-white/80 flex flex-col justify-center"
+      className="relative w-full xl:w-[52%] bg-white xl:bg-white/95 backdrop-blur-xl rounded-2xl sm:rounded-3xl xl:rounded-[36px] p-5 sm:p-8 xl:p-11 shadow-2xl border border-[#E3ECE7] xl:border-white/80 flex flex-col justify-center"
     >
       {/* Decorative Organic Corner Leaf Accent */}
-      <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-bl from-lime-200/40 via-emerald-100/20 to-transparent rounded-tr-[28px] sm:rounded-tr-[36px] rounded-bl-[60px] pointer-events-none" />
+      <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-bl from-emerald-100/60 xl:from-lime-200/40 via-emerald-100/20 to-transparent rounded-tr-2xl sm:rounded-tr-3xl xl:rounded-tr-[36px] rounded-bl-[60px] pointer-events-none" />
 
       {/* Header Section */}
-      <div className="text-center sm:text-left space-y-1.5 mb-6">
-        <div className="flex items-center justify-center sm:justify-start gap-2.5">
-          <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-[#163300] via-[#2F6B1B] to-[#65A30D] text-white flex items-center justify-center shadow-md shadow-emerald-900/15">
-            <Sprout className="w-6 h-6 text-[#C7FF00]" />
+      <div className="text-left space-y-1.5 mb-5 sm:mb-6">
+        <div className="flex items-center justify-start gap-2.5">
+          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-gradient-to-tr from-[#063D2E] via-[#077A57] to-[#079B70] xl:from-[#163300] xl:via-[#2F6B1B] xl:to-[#65A30D] text-white flex items-center justify-center shadow-md shadow-emerald-900/15">
+            <Sprout className="w-5 h-5 sm:w-6 sm:h-6 text-emerald-200 xl:text-[#C7FF00]" />
           </div>
-          <span className="text-xs font-extrabold tracking-wider uppercase text-[#2F6B1B]">
-            AgriVision Portal
+          <span className="text-[11px] sm:text-xs font-extrabold tracking-wider uppercase text-[#079B70] xl:text-[#2F6B1B]">
+            {t('auth.portalHeading', 'AgriVision Portal')}
           </span>
         </div>
 
-        <h2 className="text-2xl sm:text-3xl font-extrabold text-[#152012] tracking-tight pt-1">
+        <h2 className="text-[22px] sm:text-3xl font-extrabold text-[#172B25] xl:text-[#152012] tracking-tight pt-1">
           {t('auth.welcomeBack', 'Welcome Back')}
         </h2>
-        <p className="text-xs sm:text-sm text-[#6B7566] leading-relaxed">
+        <p className="text-xs sm:text-sm text-[#718078] xl:text-[#6B7566] leading-relaxed">
           {t('auth.welcomeSubtitle', 'Access your AgriVision account and continue growing smarter.')}
         </p>
       </div>
@@ -337,7 +337,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
               <div className="flex-1">{error}</div>
               <button
                 type="button"
-                aria-label="Dismiss error message"
+                aria-label={t('auth.dismissErrorAria', 'Dismiss error message')}
                 onClick={() => setError(null)}
                 className="text-rose-500 hover:text-rose-700 p-0.5 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
               >
@@ -350,13 +350,13 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
 
       {/* Authentication Form */}
       <form onSubmit={handleSubmit} className="space-y-4">
-        {/* Email Address or Mobile Number with Minimalist Bottom-Border */}
+        {/* Email Address or Mobile Number (rounded SaaS input on mobile/tablet, minimalist bottom-border on desktop xl+) */}
         <div className="space-y-1.5 group">
           <label
             htmlFor="agri-email"
-            className="flex items-center gap-1.5 text-xs font-bold text-[#152012] tracking-wide"
+            className="flex items-center gap-1.5 text-xs font-bold text-[#172B25] xl:text-[#152012] tracking-wide"
           >
-            <Mail className="w-3.5 h-3.5 text-[#2F6B1B]" />
+            <Mail className="w-3.5 h-3.5 text-[#079B70] xl:text-[#2F6B1B]" />
             {t('auth.emailOrMobile', 'Email Address or Mobile Number')}
           </label>
           <div className="relative">
@@ -366,11 +366,11 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
               value={email}
               onChange={(e) => handleIdentifierChange(e.target.value)}
               onBlur={handleIdentifierBlur}
-              placeholder="Enter email or 10-digit mobile number"
+              placeholder={t('auth.emailOrMobilePlaceholder', 'Enter email or 10-digit mobile number')}
               autoComplete="username"
               required
               disabled={isLoading || isSuccess || isGoogleLoading}
-              className="w-full bg-transparent px-1 py-2.5 text-sm text-[#152012] font-medium placeholder-slate-400 border-b-2 border-slate-200 focus:border-[#166534] focus:outline-none transition-colors"
+              className="w-full min-h-[46px] xl:min-h-0 px-3.5 py-2.5 xl:px-1 xl:py-2.5 rounded-xl xl:rounded-none border border-[#E3ECE7] xl:border-0 xl:border-b-2 xl:border-slate-200 bg-[#F6FAF8]/80 xl:bg-transparent text-sm text-[#172B25] xl:text-[#152012] font-medium placeholder-[#718078] xl:placeholder-slate-400 focus:bg-white xl:focus:bg-transparent focus:border-[#079B70] xl:focus:border-[#166534] focus:ring-2 focus:ring-[#079B70]/15 xl:focus:ring-0 focus:outline-none transition-all duration-200"
             />
           </div>
         </div>
@@ -420,10 +420,10 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
           <div className="space-y-1.5 group">
             <label
               htmlFor="agri-password"
-              className="flex items-center justify-between gap-1.5 text-xs font-bold text-[#152012] tracking-wide"
+              className="flex items-center justify-between gap-1.5 text-xs font-bold text-[#172B25] xl:text-[#152012] tracking-wide"
             >
               <span className="flex items-center gap-1.5">
-                <Lock className="w-3.5 h-3.5 text-[#2F6B1B]" />
+                <Lock className="w-3.5 h-3.5 text-[#079B70] xl:text-[#2F6B1B]" />
                 {t('auth.password', 'Password')}
               </span>
               {selectedRole && accountOptions && (
@@ -441,19 +441,19 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder={
                   selectedRole && accountOptions
-                    ? `Enter ${accountOptions.find((o) => o.role === selectedRole)?.label} account password`
-                    : 'Enter your password'
+                    ? `${accountOptions.find((o) => o.role === selectedRole)?.label} - ${t('auth.password', 'Password')}`
+                    : t('auth.password', 'Password')
                 }
                 autoComplete="current-password"
                 disabled={isLoading || isSuccess || isGoogleLoading}
-                className="w-full bg-transparent px-1 py-2.5 pr-10 text-sm text-[#152012] font-medium placeholder-slate-400 border-b-2 border-slate-200 focus:border-[#166534] focus:outline-none transition-colors"
+                className="w-full min-h-[46px] xl:min-h-0 px-3.5 py-2.5 xl:px-1 xl:py-2.5 pr-11 xl:pr-10 rounded-xl xl:rounded-none border border-[#E3ECE7] xl:border-0 xl:border-b-2 xl:border-slate-200 bg-[#F6FAF8]/80 xl:bg-transparent text-sm text-[#172B25] xl:text-[#152012] font-medium placeholder-[#718078] xl:placeholder-slate-400 focus:bg-white xl:focus:bg-transparent focus:border-[#079B70] xl:focus:border-[#166534] focus:ring-2 focus:ring-[#079B70]/15 xl:focus:ring-0 focus:outline-none transition-all duration-200"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
                 aria-pressed={showPassword}
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
-                className="absolute right-1 text-slate-500 hover:text-[#166534] p-1.5 rounded-lg transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#166534]"
+                aria-label={showPassword ? t('auth.hidePassword', 'Hide password') : t('auth.showPassword', 'Show password')}
+                className="absolute right-2 xl:right-1 min-w-[36px] min-h-[36px] xl:min-w-0 xl:min-h-0 inline-flex items-center justify-center text-slate-500 hover:text-[#079B70] xl:hover:text-[#166534] p-1.5 rounded-lg transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#079B70] xl:focus-visible:ring-[#166534]"
               >
                 {showPassword ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
               </button>
@@ -462,13 +462,13 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
         )}
 
         {/* Remember Me & Functional Forgot Password Row */}
-        <div className="flex items-center justify-between pt-1 text-xs font-medium">
-          <label className="flex items-center gap-2 cursor-pointer select-none text-[#6B7566] hover:text-[#152012] transition-colors">
+        <div className="flex items-center justify-between pt-0.5 xl:pt-1 text-xs font-medium gap-2">
+          <label className="flex items-center gap-2 min-h-[36px] cursor-pointer select-none text-[#718078] xl:text-[#6B7566] hover:text-[#172B25] xl:hover:text-[#152012] transition-colors">
             <input
               type="checkbox"
               checked={rememberMe}
               onChange={(e) => setRememberMe(e.target.checked)}
-              className="w-4 h-4 rounded-md text-[#166534] border-slate-300 focus:ring-[#166534] cursor-pointer"
+              className="w-4 h-4 rounded-md accent-[#079B70] xl:accent-[#166534] text-[#079B70] xl:text-[#166534] border-[#E3ECE7] xl:border-slate-300 focus:ring-[#079B70] xl:focus:ring-[#166534] cursor-pointer"
             />
             <span>{t('auth.rememberMe', 'Remember me')}</span>
           </label>
@@ -476,21 +476,21 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
           {/* Yellow Feature A: Functional Link to Forgot Password Flow */}
           <Link
             to="/forgot-password"
-            className="font-bold text-[#166534] hover:text-[#14532D] hover:underline transition-colors"
+            className="min-h-[36px] inline-flex items-center font-bold text-[#063D2E] hover:text-[#079B70] xl:text-[#166534] xl:hover:text-[#14532D] hover:underline transition-colors"
           >
             {t('auth.forgotPassword', 'Forgot Password?')}
           </Link>
         </div>
 
         {/* Blue Feature: Redesigned Professional SaaS Login Button */}
-        <div className="pt-2">
+        <div className="pt-1.5 xl:pt-2">
           <button
             type="submit"
             disabled={isLoading || isSuccess || isGoogleLoading || isCheckingAccounts || (Boolean(accountOptions) && !selectedRole)}
-            className={`w-full group h-[52px] rounded-xl px-5 text-white font-bold text-sm sm:text-base flex items-center justify-between shadow-md shadow-emerald-950/15 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-[#166534] focus:ring-offset-2 ${
+            className={`w-full group h-[48px] xl:h-[52px] rounded-xl px-5 text-white font-bold text-sm sm:text-base flex items-center justify-between transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-[#079B70] xl:focus:ring-[#166534] focus:ring-offset-2 ${
               isSuccess
                 ? 'bg-emerald-600 shadow-emerald-600/30 cursor-default'
-                : 'bg-[#166534] hover:bg-[#14532D] hover:shadow-lg active:scale-[0.99]'
+                : 'bg-gradient-to-r from-[#079B70] to-[#057A58] hover:from-[#068862] hover:to-[#046648] shadow-[0_8px_20px_-6px_rgba(7,155,112,0.45)] xl:bg-none xl:bg-[#166534] xl:hover:bg-[#14532D] xl:shadow-md xl:shadow-emerald-950/15 hover:shadow-lg active:scale-[0.99] motion-reduce:transform-none'
             } disabled:opacity-75 disabled:cursor-not-allowed`}
           >
             {/* Left Status Label */}
@@ -498,17 +498,17 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
               {isLoading || isCheckingAccounts ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin text-emerald-200" />
-                  <span>{isCheckingAccounts ? 'Checking account...' : 'Signing in...'}</span>
+                  <span>{isCheckingAccounts ? t('auth.checkingAccount', 'Checking account...') : t('auth.signingIn', 'Signing in...')}</span>
                 </>
               ) : isSuccess ? (
                 <>
                   <CheckCircle2 className="w-4 h-4 text-emerald-200" />
-                  <span>Sign In Successful</span>
+                  <span>{t('auth.signInSuccess', 'Sign In Successful')}</span>
                 </>
               ) : accountOptions && !selectedRole ? (
-                <span>Select an Account Role Above</span>
+                <span>{t('auth.selectRoleAbove', 'Select an Account Role Above')}</span>
               ) : (
-                <span>Sign In to AgriVision</span>
+                <span>{t('auth.loginTitle', 'Sign In to AgriVision')}</span>
               )}
             </span>
 
@@ -525,12 +525,12 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
       </form>
 
       {/* Account Links & Divider */}
-      <div className="mt-5 space-y-3.5">
-        <div className="text-center text-xs text-[#6B7566]">
+      <div className="mt-4 sm:mt-5 space-y-3.5">
+        <div className="text-center text-xs text-[#718078] xl:text-[#6B7566]">
           {t('auth.dontHaveAccount', "Don't have an account?")}{' '}
           <Link
             to="/register"
-            className="font-bold text-[#166534] hover:text-[#14532D] hover:underline ml-1"
+            className="font-bold text-[#063D2E] hover:text-[#079B70] xl:text-[#166534] xl:hover:text-[#14532D] hover:underline ml-1"
           >
             {t('auth.createAccount', 'Create Account')}
           </Link>
@@ -538,9 +538,9 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
 
         {/* Subtle Divider */}
         <div className="relative flex items-center justify-center">
-          <div className="w-full border-t border-slate-200" />
-          <span className="absolute bg-white px-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-            or
+          <div className="w-full border-t border-[#E3ECE7] xl:border-slate-200" />
+          <span className="absolute bg-white px-3 text-[11px] font-semibold text-[#718078] xl:text-slate-400 uppercase tracking-wider">
+            {t('common.or', 'or')}
           </span>
         </div>
 
@@ -549,12 +549,12 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
           type="button"
           onClick={handleGoogleClick}
           disabled={isLoading || isSuccess || isGoogleLoading}
-          className="w-full h-11 px-4 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-slate-100/90 text-xs font-bold text-slate-700 flex items-center justify-center gap-3 transition-colors hover:shadow-sm active:bg-slate-200/60 disabled:opacity-60 disabled:cursor-not-allowed"
+          className="w-full h-11 px-4 rounded-xl border border-[#E3ECE7] xl:border-slate-200 bg-white xl:bg-slate-50/70 hover:bg-[#F6FAF8] xl:hover:bg-slate-100/90 text-xs font-bold text-[#172B25] xl:text-slate-700 flex items-center justify-center gap-3 transition-colors shadow-sm xl:shadow-none hover:shadow-sm active:bg-slate-100 xl:active:bg-slate-200/60 disabled:opacity-60 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-[#079B70] xl:focus-visible:ring-[#166534]"
         >
           {isGoogleLoading ? (
             <>
               <Loader2 className="w-4 h-4 animate-spin text-slate-500" />
-              <span>Connecting to Google...</span>
+              <span>{t('auth.connectingGoogle', 'Connecting to Google...')}</span>
             </>
           ) : (
             <>
@@ -577,7 +577,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
                   d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
                 />
               </svg>
-              <span>Continue with Google</span>
+              <span>{t('auth.continueWithGoogle', 'Continue with Google')}</span>
             </>
           )}
         </button>
@@ -596,7 +596,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
               ref={googleModalRef}
               role="dialog"
               aria-modal="true"
-              aria-label="Google OAuth Setup Required"
+              aria-label={t('auth.googleSetupTitle', 'Google OAuth Configuration Required')}
               tabIndex={-1}
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
@@ -608,11 +608,11 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
                   <div className="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
                     <Info className="w-4 h-4" />
                   </div>
-                  <h3 className="text-sm font-bold text-slate-900 truncate">Google OAuth Setup Required</h3>
+                  <h3 className="text-sm font-bold text-slate-900 truncate">{t('auth.googleSetupTitle', 'Google OAuth Configuration Required')}</h3>
                 </div>
                 <button
                   type="button"
-                  aria-label="Close Google setup modal"
+                  aria-label={t('common.close', 'Close')}
                   onClick={() => setShowGoogleModal(false)}
                   className="min-w-[40px] min-h-[40px] p-2 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition shrink-0"
                 >
@@ -621,7 +621,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
               </div>
 
               <p className="text-xs text-slate-600 leading-relaxed">
-                Google Single Sign-On requires configuring OAuth 2.0 Client credentials in your environment.
+                {t('auth.googleSetupBody', 'Configure VITE_GOOGLE_CLIENT_ID in the frontend environment to enable one-click Google sign-in.')}
               </p>
 
               <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs text-slate-700 space-y-2 font-mono">
@@ -648,7 +648,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
                 onClick={() => setShowGoogleModal(false)}
                 className="w-full py-2.5 bg-[#166534] text-white font-bold rounded-xl text-xs hover:bg-[#14532D] transition-colors"
               >
-                Close & Return to Sign In
+                {t('common.close', 'Close')}
               </button>
             </motion.div>
           </div>

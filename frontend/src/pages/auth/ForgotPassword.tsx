@@ -17,10 +17,12 @@ import {
 } from 'lucide-react';
 import { AuthBackground } from '../../components/auth/AuthBackground';
 import { authApi } from '../../services/authApi';
+import { useLanguage } from '../../context/LanguageContext';
 
 export const ForgotPassword: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const { t } = useLanguage();
   const tokenParam = searchParams.get('token');
 
   // Mode: if token is present, show password reset form; otherwise request email form
@@ -61,12 +63,12 @@ export const ForgotPassword: React.FC = () => {
 
     const trimmed = email.trim();
     if (!trimmed) {
-      setRequestError('Please enter your registered email address.');
+      setRequestError(t('validation.emailRequired', 'Email address is required'));
       return;
     }
 
     if (!validateEmail(trimmed)) {
-      setRequestError('Please enter a valid email address (e.g. name@example.com).');
+      setRequestError(t('validation.emailInvalid', 'Please enter a valid email address'));
       return;
     }
 
@@ -77,13 +79,13 @@ export const ForgotPassword: React.FC = () => {
       setRequestSubmitted(true);
       setRequestMessage(
         res.message ||
-          'If an account with this email exists, password reset instructions have been sent.'
+          t('auth.resetLinkSentDesc', 'If an account exists for {email}, recovery instructions have been dispatched.', { email: trimmed })
       );
     } catch (err: any) {
       console.error('Password reset request error:', err);
       setRequestError(
         err.response?.data?.detail ||
-          'Unable to process password reset request right now. Please try again later.'
+          t('common.somethingWentWrong', 'Something went wrong')
       );
     } finally {
       setIsRequestLoading(false);
@@ -95,17 +97,17 @@ export const ForgotPassword: React.FC = () => {
     setResetError(null);
 
     if (!tokenParam) {
-      setResetError('Reset token is missing from the URL. Please request a new link.');
+      setResetError(t('common.invalidRequest', 'Invalid request'));
       return;
     }
 
     if (!newPassword || newPassword.length < 6) {
-      setResetError('Password must be at least 6 characters long.');
+      setResetError(t('validation.passwordMinLength', 'Password must be at least 6 characters long'));
       return;
     }
 
     if (newPassword !== confirmPassword) {
-      setResetError('Passwords do not match. Please verify and retype.');
+      setResetError(t('validation.passwordMismatch', 'Passwords do not match'));
       return;
     }
 
@@ -126,7 +128,7 @@ export const ForgotPassword: React.FC = () => {
       console.error('Password reset completion error:', err);
       setResetError(
         err.response?.data?.detail ||
-          'Failed to reset password. The token may be expired or already used.'
+          t('common.somethingWentWrong', 'Something went wrong')
       );
     } finally {
       setIsResetLoading(false);
@@ -156,7 +158,7 @@ export const ForgotPassword: React.FC = () => {
           </Link>
           <span className="text-white/30 text-xs">•</span>
           <span className="text-[11px] font-semibold text-white/85 tracking-wide">
-            Account Recovery & Security
+            {t('auth.recoveryTitle', 'Account Recovery & Security')}
           </span>
         </motion.div>
       </header>
@@ -183,12 +185,12 @@ export const ForgotPassword: React.FC = () => {
             </div>
 
             <h1 className="text-2xl sm:text-3xl font-extrabold text-[#152012] tracking-tight">
-              {isResetMode ? 'Set New Password' : 'Password Recovery'}
+              {isResetMode ? t('auth.setNewPassword', 'Set New Password') : t('auth.passwordRecovery', 'Password Recovery')}
             </h1>
             <p className="text-xs sm:text-sm text-[#6B7566] max-w-sm mx-auto leading-relaxed">
               {isResetMode
-                ? 'Create a secure new password for your AgriVision account.'
-                : 'Enter your registered email address to receive secure password recovery instructions.'}
+                ? t('auth.setNewPasswordDesc', 'Choose a strong new password for your AgriVision account.')
+                : t('auth.recoverySubtitle', 'Enter your registered email address to receive password reset instructions.')}
             </p>
           </div>
 
@@ -200,16 +202,15 @@ export const ForgotPassword: React.FC = () => {
                   <div className="w-12 h-12 mx-auto rounded-full bg-emerald-100 flex items-center justify-center text-emerald-700">
                     <CheckCircle2 className="w-7 h-7" />
                   </div>
-                  <h3 className="text-base font-bold text-emerald-900">Password Reset Successful</h3>
+                  <h3 className="text-base font-bold text-emerald-900">{t('auth.passwordResetSuccess', 'Password Reset Successful')}</h3>
                   <p className="text-xs text-emerald-700 leading-relaxed">
-                    Your password has been successfully updated. Redirecting you to the sign in
-                    screen...
+                    {t('auth.passwordResetSuccessDesc', 'Your password has been updated. You can now sign in securely.')}
                   </p>
                   <Link
                     to="/login"
                     className="inline-flex items-center gap-1.5 text-xs font-bold text-[#166534] hover:underline pt-2"
                   >
-                    <span>Click here if not redirected automatically</span>
+                    <span>{t('auth.returnToSignIn', 'Return to Sign In')}</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </Link>
                 </div>
@@ -237,7 +238,7 @@ export const ForgotPassword: React.FC = () => {
                       className="flex items-center gap-1.5 text-xs font-bold text-[#152012]"
                     >
                       <Lock className="w-3.5 h-3.5 text-[#2F6B1B]" />
-                      <span>New Password</span>
+                      <span>{t('auth.newPassword', 'New Password')}</span>
                     </label>
                     <div className="relative flex items-center">
                       <input
@@ -248,7 +249,7 @@ export const ForgotPassword: React.FC = () => {
                           setNewPassword(e.target.value);
                           if (resetError) setResetError(null);
                         }}
-                        placeholder="At least 6 characters"
+                        placeholder={t('auth.newPassword', 'New Password')}
                         required
                         disabled={isResetLoading}
                         className="w-full bg-slate-50/70 px-3.5 py-3 pr-10 text-sm text-[#152012] font-medium placeholder-slate-400 border border-slate-200 rounded-xl focus:border-[#2F6B1B] focus:bg-white focus:outline-none transition-all"
@@ -274,7 +275,7 @@ export const ForgotPassword: React.FC = () => {
                       className="flex items-center gap-1.5 text-xs font-bold text-[#152012]"
                     >
                       <Lock className="w-3.5 h-3.5 text-[#2F6B1B]" />
-                      <span>Confirm New Password</span>
+                      <span>{t('auth.confirmPassword', 'Confirm Password')}</span>
                     </label>
                     <div className="relative flex items-center">
                       <input
@@ -285,7 +286,7 @@ export const ForgotPassword: React.FC = () => {
                           setConfirmPassword(e.target.value);
                           if (resetError) setResetError(null);
                         }}
-                        placeholder="Retype your new password"
+                        placeholder={t('auth.confirmPassword', 'Confirm Password')}
                         required
                         disabled={isResetLoading}
                         className="w-full bg-slate-50/70 px-3.5 py-3 pr-10 text-sm text-[#152012] font-medium placeholder-slate-400 border border-slate-200 rounded-xl focus:border-[#2F6B1B] focus:bg-white focus:outline-none transition-all"
@@ -314,11 +315,11 @@ export const ForgotPassword: React.FC = () => {
                       {isResetLoading ? (
                         <>
                           <Loader2 className="w-4 h-4 animate-spin" />
-                          <span>Updating Password...</span>
+                          <span>{t('auth.updatingPassword', 'Updating Password...')}</span>
                         </>
                       ) : (
                         <>
-                          <span>Update Password</span>
+                          <span>{t('auth.updatePassword', 'Update Password')}</span>
                           <ArrowRight className="w-4 h-4" />
                         </>
                       )}
@@ -336,10 +337,10 @@ export const ForgotPassword: React.FC = () => {
                     <div className="w-12 h-12 mx-auto rounded-full bg-emerald-100 flex items-center justify-center text-[#166534]">
                       <CheckCircle2 className="w-7 h-7" />
                     </div>
-                    <h3 className="text-base font-bold text-emerald-900">Request Received</h3>
+                    <h3 className="text-base font-bold text-emerald-900">{t('auth.requestReceived', 'Request Received')}</h3>
                     <p className="text-xs text-emerald-800 leading-relaxed">{requestMessage}</p>
                     <p className="text-[11px] text-emerald-600">
-                      For security, reset links expire after 15 minutes.
+                      {t('auth.expiryNote', 'Reset links remain valid for a limited duration for security.')}
                     </p>
                   </div>
 
@@ -353,7 +354,7 @@ export const ForgotPassword: React.FC = () => {
                       }}
                       className="w-full py-3 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-bold text-slate-700 transition-colors"
                     >
-                      Try another email address
+                      {t('auth.tryAnotherEmail', 'Try another email address')}
                     </button>
 
                     <Link
@@ -361,7 +362,7 @@ export const ForgotPassword: React.FC = () => {
                       className="inline-flex items-center justify-center gap-2 w-full py-3 rounded-xl bg-[#166534] hover:bg-[#14532D] text-xs font-bold text-white transition-colors"
                     >
                       <ArrowLeft className="w-4 h-4" />
-                      <span>Return to Sign In</span>
+                      <span>{t('auth.returnToSignIn', 'Return to Sign In')}</span>
                     </Link>
                   </div>
                 </div>
@@ -389,7 +390,7 @@ export const ForgotPassword: React.FC = () => {
                       className="flex items-center gap-1.5 text-xs font-bold text-[#152012]"
                     >
                       <Mail className="w-3.5 h-3.5 text-[#2F6B1B]" />
-                      <span>Registered Email Address</span>
+                      <span>{t('auth.email', 'Email Address')}</span>
                     </label>
                     <input
                       id="recovery-email"
@@ -399,7 +400,7 @@ export const ForgotPassword: React.FC = () => {
                         setEmail(e.target.value);
                         if (requestError) setRequestError(null);
                       }}
-                      placeholder="e.g. farmer@agrivision.com"
+                      placeholder={t('auth.emailPlaceholder', 'user@agrivision.com')}
                       required
                       autoComplete="email"
                       disabled={isRequestLoading}
@@ -417,11 +418,11 @@ export const ForgotPassword: React.FC = () => {
                       {isRequestLoading ? (
                         <>
                           <Loader2 className="w-4 h-4 animate-spin" />
-                          <span>Sending Instructions...</span>
+                          <span>{t('auth.sendingInstructions', 'Sending Instructions...')}</span>
                         </>
                       ) : (
                         <>
-                          <span>Send Reset Link</span>
+                          <span>{t('auth.sendResetLink', 'Send Reset Link')}</span>
                           <ArrowRight className="w-4 h-4" />
                         </>
                       )}
@@ -440,14 +441,14 @@ export const ForgotPassword: React.FC = () => {
                 className="font-bold text-[#2F6B1B] hover:text-[#163300] hover:underline flex items-center gap-1.5"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Back to Sign In</span>
+                <span>{t('auth.backToSignIn', 'Back to Sign In')}</span>
               </Link>
 
               <Link
                 to="/register"
                 className="font-semibold text-slate-500 hover:text-slate-800 hover:underline"
               >
-                Create Account
+                {t('auth.createAccount', 'Create Account')}
               </Link>
             </div>
           )}

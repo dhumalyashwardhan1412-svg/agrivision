@@ -17,6 +17,8 @@ import { notificationsApi } from '../../services/notificationsApi';
 import { NotificationItem, NotificationPriority } from '../../types';
 import { useAuth } from '../../context/AuthContext';
 import { cacheDataItems } from '../../utils/offlineStorage';
+import { useLanguage } from '../../context/LanguageContext';
+import { localizeNotificationItem } from '../../utils/i18nDomain';
 
 interface NotificationBellProps {
   variant?: 'light' | 'dark';
@@ -24,6 +26,7 @@ interface NotificationBellProps {
 
 export const NotificationBell: React.FC<NotificationBellProps> = ({ variant = 'light' }) => {
   const { user } = useAuth();
+  const { t, language } = useLanguage();
   const navigate = useNavigate();
   const [unreadCount, setUnreadCount] = useState<number>(0);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
@@ -152,11 +155,11 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ variant = 'l
   const getPriorityBadge = (priority: NotificationPriority) => {
     switch (priority) {
       case 'URGENT':
-        return <span className="px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-rose-100 text-rose-700 uppercase">Urgent</span>;
+        return <span className="px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-rose-100 text-rose-700 uppercase">{t('notifications.priorities.URGENT', 'Urgent')}</span>;
       case 'WARNING':
-        return <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-100 text-amber-800 uppercase">Warning</span>;
+        return <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-100 text-amber-800 uppercase">{t('notifications.priorities.WARNING', 'Warning')}</span>;
       case 'SUCCESS':
-        return <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-100 text-emerald-700 uppercase">Success</span>;
+        return <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-100 text-emerald-700 uppercase">{t('notifications.priorities.SUCCESS', 'Success')}</span>;
       default:
         return null;
     }
@@ -165,13 +168,13 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ variant = 'l
   const formatTimeAgo = (dateStr: string) => {
     try {
       const diffSecs = Math.floor((Date.now() - new Date(dateStr).getTime()) / 1000);
-      if (diffSecs < 60) return 'Just now';
+      if (diffSecs < 60) return t('notifications.timeAgo.justNow', 'Just now');
       const mins = Math.floor(diffSecs / 60);
-      if (mins < 60) return `${mins}m ago`;
+      if (mins < 60) return t('notifications.timeAgo.mAgo', '{n}m ago', { n: mins });
       const hours = Math.floor(mins / 60);
-      if (hours < 24) return `${hours}h ago`;
+      if (hours < 24) return t('notifications.timeAgo.hAgo', '{n}h ago', { n: hours });
       const days = Math.floor(hours / 24);
-      return `${days}d ago`;
+      return t('notifications.timeAgo.dAgo', '{n}d ago', { n: days });
     } catch {
       return '';
     }
@@ -200,8 +203,8 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ variant = 'l
             ? 'text-slate-100 hover:text-white hover:bg-white/10 focus-visible:ring-emerald-400/50'
             : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 focus-visible:ring-emerald-500/40'
         }`}
-        title="Notifications"
-        aria-label={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : 'Notifications'}
+        title={t('notifications.bellTitle', 'Notifications')}
+        aria-label={unreadCount > 0 ? t('notifications.bellAria', 'Notifications ({count} unread)', { count: unreadCount }) : t('notifications.bellTitle', 'Notifications')}
         aria-expanded={isOpen}
         aria-haspopup="true"
       >
@@ -226,10 +229,10 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ variant = 'l
           <div className="px-4 py-3 bg-gradient-to-r from-slate-900 via-slate-800 to-emerald-950 text-white flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Bell className="w-4 h-4 text-emerald-400" />
-              <h4 className="font-bold text-sm tracking-wide">Notifications</h4>
+              <h4 className="font-bold text-sm tracking-wide">{t('notifications.bellTitle', 'Notifications')}</h4>
               {unreadCount > 0 && (
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/30 text-emerald-300 border border-emerald-400/30">
-                  {unreadCount} new
+                  {t('notifications.newCount', '{count} new', { count: unreadCount })}
                 </span>
               )}
             </div>
@@ -238,10 +241,10 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ variant = 'l
               <button
                 onClick={handleMarkAllAsRead}
                 className="flex items-center gap-1 text-[11px] font-semibold text-emerald-300 hover:text-white transition"
-                title="Mark all as read"
+                title={t('notifications.readAll', 'Read All')}
               >
                 <CheckCheck className="w-3.5 h-3.5" />
-                <span>Read All</span>
+                <span>{t('notifications.readAll', 'Read All')}</span>
               </button>
             )}
           </div>
@@ -251,16 +254,18 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ variant = 'l
             {loading ? (
               <div className="py-8 text-center text-xs text-slate-400 space-y-2">
                 <div className="w-5 h-5 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin mx-auto" />
-                <span>Loading notifications...</span>
+                <span>{t('notifications.loadingBell', 'Loading notifications...')}</span>
               </div>
             ) : notifications.length === 0 ? (
               <div className="py-10 text-center text-xs text-slate-400 space-y-2">
                 <Bell className="w-8 h-8 mx-auto text-slate-200 stroke-1" />
-                <p className="font-medium text-slate-500">No notifications right now</p>
-                <p className="text-[11px] text-slate-400">You will receive real-time updates for offers, orders, and alerts.</p>
+                <p className="font-medium text-slate-500">{t('notifications.noBellNotifs', 'No notifications right now')}</p>
+                <p className="text-[11px] text-slate-400">{t('notifications.noBellDesc', 'You will receive real-time updates for offers, orders, and alerts.')}</p>
               </div>
             ) : (
-              notifications.map((n) => (
+              notifications.map((n) => {
+                const localized = localizeNotificationItem(n, t, language);
+                return (
                 <button
                   type="button"
                   key={n.id}
@@ -280,7 +285,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ variant = 'l
                   <div className="flex-1 min-w-0 space-y-1">
                     <div className="flex items-center justify-between gap-1">
                       <h5 className={`text-xs font-bold truncate ${n.is_read ? 'text-slate-700' : 'text-slate-900'}`}>
-                        {n.title}
+                        {localized.title}
                       </h5>
                       <div className="flex items-center gap-1.5 flex-shrink-0">
                         {getPriorityBadge(n.priority)}
@@ -291,7 +296,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ variant = 'l
                     </div>
 
                     <p className="text-[11px] text-slate-600 line-clamp-2 leading-relaxed">
-                      {n.message}
+                      {localized.message}
                     </p>
 
                     <div className="flex items-center justify-between text-[10px] text-slate-400 pt-0.5">
@@ -301,13 +306,14 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ variant = 'l
                       </span>
                       {(n.action_url || n.link_url) && (
                         <span className="text-emerald-600 font-semibold flex items-center gap-0.5">
-                          View <ExternalLink className="w-2.5 h-2.5" aria-hidden="true" />
+                          {t('notifications.view', 'View')} <ExternalLink className="w-2.5 h-2.5" aria-hidden="true" />
                         </span>
                       )}
                     </div>
                   </div>
                 </button>
-              ))
+                );
+              })
             )}
           </div>
 
@@ -318,7 +324,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ variant = 'l
               onClick={() => setIsOpen(false)}
               className="inline-block text-xs font-bold text-emerald-700 hover:text-emerald-800 py-1 px-3 rounded-lg hover:bg-emerald-100/50 transition"
             >
-              View All Notifications &rarr;
+              {t('notifications.viewAll', 'View All Notifications →')}
             </Link>
           </div>
         </div>

@@ -24,8 +24,11 @@ import { useToast } from '../../components/ui/Toast';
 import { useConfirm } from '../../components/ui/ConfirmModal';
 import { adminV3Api } from '../../services/adminV3Api';
 import { GovernmentScheme, SchemeCategory, GovernmentType } from '../../types';
+import { useLanguage } from '../../context/LanguageContext';
+import { localizeSchemeFields, translateDomainValue, translateStateName } from '../../utils/i18nDomain';
 
 export const SchemeManager: React.FC = () => {
+  const { t } = useLanguage();
   const [schemes, setSchemes] = useState<GovernmentScheme[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -67,7 +70,7 @@ export const SchemeManager: React.FC = () => {
       const data = await adminV3Api.getSchemes();
       setSchemes(data);
     } catch (err: any) {
-      setError(err.response?.data?.detail || 'Failed to fetch government schemes.');
+      setError(err.response?.data?.detail || t('admin.schemes.loadError', 'Failed to fetch government schemes.'));
     } finally {
       setLoading(false);
     }
@@ -131,15 +134,15 @@ export const SchemeManager: React.FC = () => {
       setActionLoading(true);
       if (isEditing && selectedSchemeId) {
         await adminV3Api.updateScheme(selectedSchemeId, formData);
-        toast.success('Government scheme updated.');
+        toast.success(t('admin.schemes.updatedToast', 'Government scheme updated.'));
       } else {
         await adminV3Api.createScheme(formData);
-        toast.success('Government scheme created.');
+        toast.success(t('admin.schemes.createdToast', 'Government scheme created.'));
       }
       setModalOpen(false);
       await fetchSchemes();
     } catch (err: any) {
-      toast.error(err.response?.data?.detail || 'Failed to save scheme.');
+      toast.error(err.response?.data?.detail || t('admin.schemes.saveErr', 'Failed to save scheme.'));
     } finally {
       setActionLoading(false);
     }
@@ -149,30 +152,30 @@ export const SchemeManager: React.FC = () => {
     try {
       setActionLoading(true);
       await adminV3Api.verifyScheme(id);
-      toast.success('Scheme verified.');
+      toast.success(t('admin.schemes.verifiedToast', 'Scheme verified.'));
       await fetchSchemes();
     } catch (err: any) {
-      toast.error(err.response?.data?.detail || 'Failed to verify scheme.');
+      toast.error(err.response?.data?.detail || t('admin.schemes.verifyErr', 'Failed to verify scheme.'));
     } finally {
       setActionLoading(false);
     }
   };
 
-  const handleDelete = async (id: number) => {
+  const handleDelete = async (id: number, name?: string) => {
     const confirmed = await confirmAction({
-      title: 'Delete Government Scheme',
-      message: 'Are you sure you want to deactivate or delete this scheme?',
-      confirmLabel: 'Delete Scheme',
+      title: t('admin.schemes.deleteTitle', 'Delete Government Scheme'),
+      message: t('admin.schemes.deleteMsg', 'Are you sure you want to delete {name}?', { name: name || '' }),
+      confirmLabel: t('common.delete', 'Delete'),
       variant: 'danger',
     });
     if (!confirmed) return;
     try {
       setActionLoading(true);
       await adminV3Api.deleteScheme(id);
-      toast.success('Scheme deleted.');
+      toast.success(t('admin.schemes.deletedToast', 'Scheme deleted.'));
       await fetchSchemes();
     } catch (err: any) {
-      toast.error(err.response?.data?.detail || 'Failed to delete scheme.');
+      toast.error(err.response?.data?.detail || t('admin.schemes.deleteErr', 'Failed to delete scheme.'));
     } finally {
       setActionLoading(false);
     }
@@ -191,21 +194,21 @@ export const SchemeManager: React.FC = () => {
     <div className="space-y-6">
       <PageHeader
         variant="admin"
-        badge="ADMIN SCHEME GOVERNANCE"
+        badge={t('admin.schemes.badge', 'ADMIN SCHEME GOVERNANCE')}
         badgeIcon={Landmark}
-        title="Government Schemes Registry"
-        subtitle="Maintain verified Central & State agricultural welfare initiatives with official portal links and eligibility rules."
+        title={t('admin.schemes.title', 'Government Schemes Registry')}
+        subtitle={t('admin.schemes.subtitle', 'Maintain verified Central & State agricultural welfare initiatives across regions.')}
         actions={
           <div className="flex items-center gap-2">
             <Button onClick={handleOpenAdd} variant="primary" size="sm" icon={Plus}>
-              Add Official Scheme
+              {t('admin.schemes.addOfficialScheme', 'Add Official Scheme')}
             </Button>
             <Button
               onClick={fetchSchemes}
               disabled={loading}
               variant="secondary"
               size="sm"
-              aria-label="Refresh Schemes"
+              aria-label={t('common.refresh', 'Refresh')}
               className="bg-white/10 text-white border-white/20 hover:bg-white/20"
             >
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
@@ -217,7 +220,7 @@ export const SchemeManager: React.FC = () => {
       {error && (
         <ErrorAlert
           variant="card"
-          title="Could Not Load Schemes"
+          title={t('admin.schemes.loadErrorTitle', 'Could Not Load Schemes')}
           message={error}
           onRetry={fetchSchemes}
         />
@@ -229,7 +232,7 @@ export const SchemeManager: React.FC = () => {
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
           <input
             type="text"
-            placeholder="Search scheme name, state, or code..."
+            placeholder={t('admin.schemes.searchPlaceholder', 'Search scheme name, state, or code...')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full pl-9 pr-4 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500"
@@ -242,13 +245,13 @@ export const SchemeManager: React.FC = () => {
             onChange={(e) => setCategoryFilter(e.target.value)}
             className="text-xs border border-slate-200 rounded-xl px-3 py-2 bg-white font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-purple-500"
           >
-            <option value="ALL">All Categories</option>
-            <option value="SUBSIDY">Subsidies</option>
-            <option value="INSURANCE">Crop Insurance</option>
-            <option value="LOAN_CREDIT">Kisan Loans & Credit</option>
-            <option value="EQUIPMENT">Machinery / SMAM</option>
-            <option value="IRRIGATION">Micro-Irrigation</option>
-            <option value="CROP_SUPPORT">Direct Crop Support</option>
+            <option value="ALL">{t('common.all', 'All')}</option>
+            <option value="SUBSIDY">{translateDomainValue('schemeCategory', 'SUBSIDY', t)}</option>
+            <option value="INSURANCE">{translateDomainValue('schemeCategory', 'INSURANCE', t)}</option>
+            <option value="LOAN_CREDIT">{translateDomainValue('schemeCategory', 'LOAN_CREDIT', t)}</option>
+            <option value="EQUIPMENT">{translateDomainValue('schemeCategory', 'EQUIPMENT', t)}</option>
+            <option value="IRRIGATION">{translateDomainValue('schemeCategory', 'IRRIGATION', t)}</option>
+            <option value="CROP_SUPPORT">{translateDomainValue('schemeCategory', 'CROP_SUPPORT', t)}</option>
           </select>
         </div>
       </Card>
@@ -257,10 +260,10 @@ export const SchemeManager: React.FC = () => {
       <Card className="p-6">
         <CardHeader className="px-0 pt-0 mb-4">
           <CardTitle className="text-base font-bold text-slate-900">
-            Registered Schemes ({filteredSchemes.length})
+            {t('admin.schemes.registeredCount', 'Registered Schemes ({count})', { count: filteredSchemes.length })}
           </CardTitle>
           <CardDescription className="text-xs text-slate-500">
-            Every scheme must point to genuine government portals (.gov.in / .nic.in) and undergo official timestamp verification.
+            {t('admin.schemes.subtitle', 'Maintain verified Central & State agricultural welfare initiatives across regions.')}
           </CardDescription>
         </CardHeader>
 
@@ -269,9 +272,9 @@ export const SchemeManager: React.FC = () => {
         ) : filteredSchemes.length === 0 ? (
           <EmptyState
             icon={Landmark}
-            title="No Schemes Match Criteria"
-            description="Adjust your search or category filter, or add a new government scheme."
-            actionLabel={searchQuery || categoryFilter !== 'ALL' ? 'Reset Filters' : 'Add Official Scheme'}
+            title={t('admin.schemes.emptyTitle', 'No Schemes Match Criteria')}
+            description={t('ui.adjustSearchFilter', 'Try adjusting your search or filter settings.')}
+            actionLabel={searchQuery || categoryFilter !== 'ALL' ? t('common.reset', 'Reset') : t('admin.schemes.addOfficialScheme', 'Add Official Scheme')}
             onAction={() => {
               if (searchQuery || categoryFilter !== 'ALL') {
                 setSearchQuery('');
@@ -289,11 +292,13 @@ export const SchemeManager: React.FC = () => {
             columns={[
               {
                 key: 'details',
-                header: 'Scheme Details',
+                header: t('admin.schemes.colSchemeDetails', 'Scheme Details'),
                 className: 'max-w-xs',
-                render: (s) => (
+                render: (s) => {
+                  const loc = localizeSchemeFields(s, t);
+                  return (
                   <div>
-                    <div className="font-bold text-slate-900 text-sm">{s.name}</div>
+                    <div className="font-bold text-slate-900 text-sm">{loc.name}</div>
                     <div className="text-[11px] text-slate-400 font-mono mt-0.5">{s.scheme_code}</div>
                     {s.official_website_url && (
                       <a
@@ -302,50 +307,51 @@ export const SchemeManager: React.FC = () => {
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 text-[11px] text-sky-700 hover:underline mt-1 font-semibold"
                       >
-                        <ExternalLink className="w-3 h-3" /> Official Portal
+                        <ExternalLink className="w-3 h-3" /> {t('admin.schemes.portalLink', 'Portal')}
                       </a>
                     )}
                   </div>
-                ),
+                  );
+                },
               },
               {
                 key: 'type',
-                header: 'Type / Jurisdiction',
+                header: t('admin.schemes.colTypeJurisdiction', 'Type / Jurisdiction'),
                 render: (s) => (
                   <div>
                     <Badge variant={s.government_type === 'CENTRAL' ? 'blue' : 'purple'} size="sm">
-                      {s.government_type}
+                      {translateDomainValue('governmentType', s.government_type, t)}
                     </Badge>
-                    <div className="text-[11px] text-slate-500 mt-1">{s.state}</div>
+                    <div className="text-[11px] text-slate-500 mt-1">{translateStateName(s.state, t)}</div>
                   </div>
                 ),
               },
               {
                 key: 'category',
-                header: 'Category',
+                header: t('admin.schemes.colCategory', 'Category'),
                 render: (s) => (
                   <span className="bg-slate-100 text-slate-700 px-2 py-0.5 rounded text-[10px] font-bold uppercase">
-                    {s.category}
+                    {translateDomainValue('schemeCategory', s.category, t)}
                   </span>
                 ),
               },
               {
                 key: 'benefits',
-                header: 'Key Benefits',
+                header: t('admin.schemes.colKeyBenefits', 'Key Benefits'),
                 className: 'max-w-xs text-slate-600',
-                render: (s) => <span className="line-clamp-2">{s.benefits}</span>,
+                render: (s) => <span className="line-clamp-2">{localizeSchemeFields(s, t).benefits}</span>,
               },
               {
                 key: 'verified',
-                header: 'Official Verification',
+                header: t('admin.schemes.colVerification', 'Official Verification'),
                 render: (s) =>
                   s.is_verified ? (
                     <div>
                       <span className="inline-flex items-center gap-1 text-emerald-700 font-bold text-[11px]">
-                        <CheckCircle className="w-3.5 h-3.5" /> Verified
+                        <CheckCircle className="w-3.5 h-3.5" /> {t('common.verified', 'Verified')}
                       </span>
                       <div className="text-[10px] text-slate-400 font-mono mt-0.5">
-                        {s.last_verified_date || 'Active'}
+                        {s.last_verified_date || t('common.active', 'Active')}
                       </div>
                     </div>
                   ) : (
@@ -354,20 +360,20 @@ export const SchemeManager: React.FC = () => {
                       onClick={() => handleVerify(s.id)}
                       className="px-2.5 text-[10px] bg-emerald-700 hover:bg-emerald-800 text-white gap-1"
                     >
-                      <ShieldCheck className="w-3 h-3" /> Verify Now
+                      <ShieldCheck className="w-3 h-3" /> {t('admin.schemes.verifyNow', 'Verify Now')}
                     </Button>
                   ),
               },
               {
                 key: 'actions',
-                header: 'Actions',
+                header: t('common.actions', 'Actions'),
                 align: 'right',
                 render: (s) => (
                   <div className="flex items-center justify-end gap-1.5">
                     <Button
                       size="sm"
                       variant="outline"
-                      aria-label={`Edit ${s.name}`}
+                      aria-label={`${t('common.edit', 'Edit')} ${s.name}`}
                       onClick={() => handleOpenEdit(s)}
                       className="px-2.5 text-[11px]"
                     >
@@ -376,8 +382,8 @@ export const SchemeManager: React.FC = () => {
                     <Button
                       size="sm"
                       variant="outline"
-                      aria-label={`Delete ${s.name}`}
-                      onClick={() => handleDelete(s.id)}
+                      aria-label={`${t('common.delete', 'Delete')} ${s.name}`}
+                      onClick={() => handleDelete(s.id, localizeSchemeFields(s, t).name)}
                       className="px-2.5 text-[11px] text-rose-600 border-rose-200 hover:bg-rose-50"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -386,25 +392,27 @@ export const SchemeManager: React.FC = () => {
                 ),
               },
             ]}
-            renderMobileCard={(s) => (
+            renderMobileCard={(s) => {
+              const loc = localizeSchemeFields(s, t);
+              return (
               <div className="space-y-2.5 text-xs">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="font-bold text-slate-900 text-sm break-words">{s.name}</div>
-                    <div className="text-[11px] text-slate-400 font-mono">{s.scheme_code} · {s.state}</div>
+                    <div className="font-bold text-slate-900 text-sm break-words">{loc.name}</div>
+                    <div className="text-[11px] text-slate-400 font-mono">{s.scheme_code} · {translateStateName(s.state, t)}</div>
                   </div>
                   <Badge variant={s.government_type === 'CENTRAL' ? 'blue' : 'purple'} size="sm">
-                    {s.government_type}
+                    {translateDomainValue('governmentType', s.government_type, t)}
                   </Badge>
                 </div>
-                <p className="text-slate-600 line-clamp-2">{s.benefits}</p>
+                <p className="text-slate-600 line-clamp-2">{loc.benefits}</p>
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
                   <span className="bg-slate-100 text-slate-700 px-2 py-0.5 rounded text-[10px] font-bold uppercase">
-                    {s.category}
+                    {translateDomainValue('schemeCategory', s.category, t)}
                   </span>
                   {s.is_verified ? (
                     <span className="inline-flex items-center gap-1 text-emerald-700 font-bold text-[11px]">
-                      <CheckCircle className="w-3.5 h-3.5" /> Verified
+                      <CheckCircle className="w-3.5 h-3.5" /> {t('common.verified', 'Verified')}
                     </span>
                   ) : (
                     <Button
@@ -412,7 +420,7 @@ export const SchemeManager: React.FC = () => {
                       onClick={() => handleVerify(s.id)}
                       className="bg-emerald-700 hover:bg-emerald-800 text-white gap-1"
                     >
-                      <ShieldCheck className="w-3.5 h-3.5" /> Verify Now
+                      <ShieldCheck className="w-3.5 h-3.5" /> {t('admin.schemes.verifyNow', 'Verify Now')}
                     </Button>
                   )}
                 </div>
@@ -424,23 +432,24 @@ export const SchemeManager: React.FC = () => {
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1 text-xs text-sky-700 hover:underline font-semibold mr-auto"
                     >
-                      <ExternalLink className="w-3.5 h-3.5" /> Portal
+                      <ExternalLink className="w-3.5 h-3.5" /> {t('admin.schemes.portalLink', 'Portal')}
                     </a>
                   )}
                   <Button size="sm" variant="outline" onClick={() => handleOpenEdit(s)} className="gap-1">
-                    <Edit2 className="w-3.5 h-3.5" /> Edit
+                    <Edit2 className="w-3.5 h-3.5" /> {t('common.edit', 'Edit')}
                   </Button>
                   <Button
                     size="sm"
                     variant="outline"
-                    onClick={() => handleDelete(s.id)}
+                    onClick={() => handleDelete(s.id, loc.name)}
                     className="text-rose-600 border-rose-200 hover:bg-rose-50 gap-1"
                   >
-                    <Trash2 className="w-3.5 h-3.5" /> Delete
+                    <Trash2 className="w-3.5 h-3.5" /> {t('common.delete', 'Delete')}
                   </Button>
                 </div>
               </div>
-            )}
+              );
+            }}
           />
         )}
       </Card>
@@ -449,29 +458,29 @@ export const SchemeManager: React.FC = () => {
       <Modal
         isOpen={modalOpen}
         onClose={() => setModalOpen(false)}
-        title={isEditing ? 'Edit Government Scheme' : 'Register New Government Scheme'}
+        title={isEditing ? t('admin.schemes.editTitle', 'Edit Government Scheme') : t('admin.schemes.createTitle', 'Register New Government Scheme')}
       >
         <form onSubmit={handleSubmit} className="space-y-4 pt-2 max-h-[75vh] overflow-y-auto px-1">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Scheme Title *</label>
+              <label className="block text-xs font-bold text-slate-700 mb-1">{t('admin.schemes.fieldTitle', 'Scheme Title *')}</label>
               <input
                 type="text"
                 required
                 value={formData.name}
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                placeholder="e.g. Pradhan Mantri Fasal Bima Yojana"
+                placeholder="PMFBY"
                 className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500"
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Scheme Code *</label>
+              <label className="block text-xs font-bold text-slate-700 mb-1">{t('admin.schemes.fieldCode', 'Scheme Code *')}</label>
               <input
                 type="text"
                 required
                 value={formData.scheme_code}
                 onChange={(e) => setFormData({ ...formData, scheme_code: e.target.value })}
-                placeholder="e.g. PMFBY-CENTRAL"
+                placeholder="PMFBY-CENTRAL"
                 className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500 font-mono"
               />
             </div>
@@ -479,82 +488,79 @@ export const SchemeManager: React.FC = () => {
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Government Level</label>
+              <label className="block text-xs font-bold text-slate-700 mb-1">{t('admin.schemes.fieldGovLevel', 'Government Level')}</label>
               <select
                 value={formData.government_type}
                 onChange={(e) => setFormData({ ...formData, government_type: e.target.value as any })}
                 className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-white"
               >
-                <option value="CENTRAL">Central Government</option>
-                <option value="STATE">State Government</option>
+                <option value="CENTRAL">{t('admin.schemes.centralGov', 'Central Government')}</option>
+                <option value="STATE">{t('admin.schemes.stateGov', 'State Government')}</option>
               </select>
             </div>
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Jurisdiction / State</label>
+              <label className="block text-xs font-bold text-slate-700 mb-1">{t('admin.schemes.fieldState', 'Jurisdiction / State')}</label>
               <input
                 type="text"
                 value={formData.state}
                 onChange={(e) => setFormData({ ...formData, state: e.target.value })}
-                placeholder="e.g. All India or Maharashtra"
+                placeholder="Maharashtra"
                 className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl"
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Category</label>
+              <label className="block text-xs font-bold text-slate-700 mb-1">{t('admin.schemes.colCategory', 'Category')}</label>
               <select
                 value={formData.category}
                 onChange={(e) => setFormData({ ...formData, category: e.target.value as any })}
                 className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-white"
               >
-                <option value="SUBSIDY">Subsidy</option>
-                <option value="INSURANCE">Crop Insurance</option>
-                <option value="LOAN_CREDIT">Loan / Credit</option>
-                <option value="EQUIPMENT">Equipment</option>
-                <option value="IRRIGATION">Irrigation</option>
-                <option value="CROP_SUPPORT">Crop Support</option>
+                <option value="SUBSIDY">{translateDomainValue('schemeCategory', 'SUBSIDY', t)}</option>
+                <option value="INSURANCE">{translateDomainValue('schemeCategory', 'INSURANCE', t)}</option>
+                <option value="LOAN_CREDIT">{translateDomainValue('schemeCategory', 'LOAN_CREDIT', t)}</option>
+                <option value="EQUIPMENT">{translateDomainValue('schemeCategory', 'EQUIPMENT', t)}</option>
+                <option value="IRRIGATION">{translateDomainValue('schemeCategory', 'IRRIGATION', t)}</option>
+                <option value="CROP_SUPPORT">{translateDomainValue('schemeCategory', 'CROP_SUPPORT', t)}</option>
               </select>
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">Short Summary / Highlights *</label>
+            <label className="block text-xs font-bold text-slate-700 mb-1">{t('admin.schemes.fieldSummary', 'Short Summary / Highlights *')}</label>
             <input
               type="text"
               required
               value={formData.short_description}
               onChange={(e) => setFormData({ ...formData, short_description: e.target.value })}
-              placeholder="1-2 sentences summarizing the core objective"
               className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">Direct Financial & Equipment Benefits *</label>
+            <label className="block text-xs font-bold text-slate-700 mb-1">{t('admin.schemes.fieldBenefits', 'Direct Financial & Equipment Benefits *')}</label>
             <textarea
               rows={2}
               required
               value={formData.benefits}
               onChange={(e) => setFormData({ ...formData, benefits: e.target.value })}
-              placeholder="e.g. Up to 50% subsidy on tractor/rotavator; ₹6,000 yearly income support in 3 tranches"
               className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">Eligibility Criteria Details *</label>
+            <label className="block text-xs font-bold text-slate-700 mb-1">{t('admin.schemes.fieldEligibility', 'Eligibility Criteria Details *')}</label>
             <textarea
               rows={2}
               required
               value={formData.eligibility_criteria_text}
               onChange={(e) => setFormData({ ...formData, eligibility_criteria_text: e.target.value })}
-              placeholder="Specific farmer eligibility, landholding guidelines, crop conditions"
               className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Official Portal URL (.gov.in) *</label>
+              <label className="block text-xs font-bold text-slate-700 mb-1">{t('admin.schemes.fieldPortalUrl', 'Official Portal URL (.gov.in) *')}</label>
               <input
                 type="url"
                 required
@@ -565,7 +571,7 @@ export const SchemeManager: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Online Application URL</label>
+              <label className="block text-xs font-bold text-slate-700 mb-1">{t('admin.schemes.fieldAppUrl', 'Online Application URL')}</label>
               <input
                 type="url"
                 value={formData.application_url}
@@ -577,22 +583,21 @@ export const SchemeManager: React.FC = () => {
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">Required Documents</label>
+            <label className="block text-xs font-bold text-slate-700 mb-1">{t('admin.schemes.fieldDocs', 'Required Documents')}</label>
             <input
               type="text"
               value={formData.required_documents}
               onChange={(e) => setFormData({ ...formData, required_documents: e.target.value })}
-              placeholder="e.g. Aadhaar Card, Land Record 7/12, Bank Account"
               className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl"
             />
           </div>
 
           <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
             <Button variant="outline" type="button" onClick={() => setModalOpen(false)}>
-              Cancel
+              {t('common.cancel', 'Cancel')}
             </Button>
             <Button type="submit" disabled={actionLoading} className="bg-purple-700 hover:bg-purple-800 text-white">
-              {actionLoading ? 'Saving...' : isEditing ? 'Save Changes' : 'Publish Scheme'}
+              {actionLoading ? t('admin.schemes.saving', 'Saving...') : isEditing ? t('admin.schemes.saveChanges', 'Save Changes') : t('admin.schemes.publishScheme', 'Publish Scheme')}
             </Button>
           </div>
         </form>

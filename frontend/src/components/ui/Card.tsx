@@ -38,7 +38,7 @@ export const Card: React.FC<CardProps> = ({
 export const CardHeader: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({ children, className, ...props }) => (
   <div
     className={clsx(
-      'flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 mb-4 border-b border-slate-100',
+      'flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 mb-3.5 border-b border-slate-100',
       className
     )}
     {...props}

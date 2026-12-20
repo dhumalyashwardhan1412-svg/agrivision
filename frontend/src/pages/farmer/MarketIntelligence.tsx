@@ -34,9 +34,10 @@ import { marketApi } from '../../services/marketApi';
 import { MarketPrice, MarketTrend, MarketComparisonResponse } from '../../types';
 import { formatINR } from '../../utils/formatters';
 import { useLanguage } from '../../context/LanguageContext';
+import { translateCropName, translateDomainValue } from '../../utils/i18nDomain';
 
 export const MarketIntelligence: React.FC = () => {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const animateCharts = useChartAnimation();
   const [prices, setPrices] = useState<MarketPrice[]>([]);
   const [search, setSearch] = useState('');
@@ -61,7 +62,7 @@ export const MarketIntelligence: React.FC = () => {
       setComparison(compData);
     } catch (err) {
       console.error('Market intelligence error', err);
-      setError('Unable to load live mandi price trends right now. Please try again.');
+      setError(t('marketIntel.unavailableDesc', 'Unable to load live mandi price trends right now. Please try again.'));
     } finally {
       setIsLoading(false);
     }
@@ -88,12 +89,12 @@ export const MarketIntelligence: React.FC = () => {
         spreadScope === 'COMMODITY'
           ? truncateLabel(p.market_name, 13)
           : `${truncateLabel(p.commodity, 8)} (${truncateLabel(p.market_name, 8)})`,
-      fullTitle: `${p.commodity} · ${p.market_name}, ${p.state}`,
+      fullTitle: `${translateCropName(p.commodity, t)} · ${p.market_name}, ${translateDomainValue('states', p.state, t)}`,
       min: Number(p.min_price_per_quintal) || 0,
       modal: Number(p.modal_price_per_quintal) || 0,
       max: Number(p.max_price_per_quintal) || 0,
     }));
-  }, [prices, selectedCommodity, spreadScope]);
+  }, [prices, selectedCommodity, spreadScope, t]);
 
   return (
     <div className="space-y-6">
@@ -117,7 +118,7 @@ export const MarketIntelligence: React.FC = () => {
                     : 'bg-white/10 text-slate-200 hover:bg-white/20'
                 }`}
               >
-                {c}
+                {translateCropName(c, t)}
               </button>
             ))}
           </div>
@@ -128,7 +129,7 @@ export const MarketIntelligence: React.FC = () => {
       {error && (
         <ErrorAlert
           variant="card"
-          title="Market Intelligence Unavailable"
+          title={t('marketIntel.unavailableTitle', 'Market Intelligence Unavailable')}
           message={error}
           onRetry={loadMarketData}
         />
@@ -139,13 +140,13 @@ export const MarketIntelligence: React.FC = () => {
           <Card className="p-6 space-y-4">
             <CardHeader>
               <div>
-                <Badge variant="green" size="sm">PRICE MOMENTUM FORECAST</Badge>
-                <CardTitle className="mt-1">{selectedCommodity} 30-Day Price Trend & Forecast</CardTitle>
-                <CardDescription>Historical APMC modal rates with moving average curve</CardDescription>
+                <Badge variant="green" size="sm">{t('marketIntel.momentumBadge', 'PRICE MOMENTUM FORECAST')}</Badge>
+                <CardTitle className="mt-1">{t('marketIntel.trendTitle', '{crop} 30-Day Price Trend & Forecast', { crop: translateCropName(selectedCommodity, t) })}</CardTitle>
+                <CardDescription>{t('marketIntel.trendDesc', 'Historical APMC modal rates with moving average curve')}</CardDescription>
               </div>
               {trend && (
                 <span className="px-3 py-1 bg-emerald-50 text-emerald-800 text-xs font-bold rounded-xl border border-emerald-200">
-                  {trend.trend_direction}
+                  {translateDomainValue('status', trend.trend_direction, t)}
                 </span>
               )}
             </CardHeader>
@@ -155,13 +156,13 @@ export const MarketIntelligence: React.FC = () => {
                 <SkeletonText lines={6} />
               </div>
             ) : trend ? (
-              <MarketTrendChart data={trend.historical_30d_points} commodityName={selectedCommodity} />
+              <MarketTrendChart data={trend.historical_30d_points} commodityName={translateCropName(selectedCommodity, t)} />
             ) : (
               <EmptyState
                 icon={TrendingUp}
-                title="Price Trend Unavailable"
-                description={`No historical price curve is available for ${selectedCommodity} right now.`}
-                actionLabel="Retry"
+                title={t('marketIntel.trendUnavailable', 'Price Trend Unavailable')}
+                description={t('marketIntel.trendUnavailableDesc', 'No historical price curve is available for {crop} right now.', { crop: translateCropName(selectedCommodity, t) })}
+                actionLabel={t('common.retry', 'Retry')}
                 onAction={loadMarketData}
                 className="border-0 shadow-none p-6"
               />
@@ -172,13 +173,13 @@ export const MarketIntelligence: React.FC = () => {
                 <div>
                   <span className="font-bold text-slate-800 inline-flex items-center gap-1.5">
                     <Sparkles className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
-                    <span>Selling Recommendation:</span>
+                    <span>{t('marketIntel.sellingRecommendation', 'Selling Recommendation:')}</span>
                   </span>
                   <p className="text-slate-600 font-medium">{trend.selling_recommendation}</p>
                 </div>
                 <div className="text-left sm:text-right shrink-0">
-                  <span className="text-[10px] uppercase font-bold text-slate-400 block">15-Day Target Rate</span>
-                  <span className="text-base font-extrabold text-emerald-700">₹{trend.forecast_next_15d_price} / Qtl</span>
+                  <span className="text-[10px] uppercase font-bold text-slate-400 block">{t('marketIntel.targetRate15d', '15-Day Target Rate')}</span>
+                  <span className="text-base font-extrabold text-emerald-700">₹{trend.forecast_next_15d_price} / {t('common.qtl', 'Qtl')}</span>
                 </div>
               </div>
             )}
@@ -190,31 +191,31 @@ export const MarketIntelligence: React.FC = () => {
           <Card className="p-6 h-full flex flex-col justify-between space-y-4">
             <CardHeader>
               <div>
-                <CardTitle className="text-base">Mandi Spread Matrix</CardTitle>
-                <CardDescription>Inter-state wholesale comparison</CardDescription>
+                <CardTitle className="text-base">{t('marketIntel.spreadMatrix', 'Mandi Spread Matrix')}</CardTitle>
+                <CardDescription>{t('marketIntel.spreadSubtitle', 'Inter-state wholesale comparison')}</CardDescription>
               </div>
             </CardHeader>
 
             {comparison && (
               <div className="space-y-4 text-xs">
                 <div className="p-3.5 bg-emerald-50/70 border border-emerald-200/80 rounded-2xl">
-                  <span className="text-[10px] uppercase font-bold text-emerald-800 block">Highest Rate Mandi</span>
+                  <span className="text-[10px] uppercase font-bold text-emerald-800 block">{t('marketIntel.highestMandi', 'Highest Rate Mandi')}</span>
                   <span className="text-base font-extrabold text-emerald-900 mt-0.5 block">{comparison.highest_price_market}</span>
                 </div>
 
                 <div className="p-3.5 bg-rose-50/70 border border-rose-200/80 rounded-2xl">
-                  <span className="text-[10px] uppercase font-bold text-rose-800 block">Lowest Rate Mandi</span>
+                  <span className="text-[10px] uppercase font-bold text-rose-800 block">{t('marketIntel.lowestMandi', 'Lowest Rate Mandi')}</span>
                   <span className="text-base font-extrabold text-rose-900 mt-0.5 block">{comparison.lowest_price_market}</span>
                 </div>
 
                 <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl space-y-1">
                   <div className="flex justify-between font-medium text-slate-600">
-                    <span>Average Wholesale Rate:</span>
-                    <strong className="text-slate-900">₹{comparison.average_price_per_kg}/kg</strong>
+                    <span>{t('marketIntel.avgWholesaleRate', 'Average Wholesale Rate:')}</span>
+                    <strong className="text-slate-900">₹{comparison.average_price_per_kg}/{t('common.kg', 'kg')}</strong>
                   </div>
                   <div className="flex justify-between font-medium text-slate-600">
-                    <span>Price Spread:</span>
-                    <strong className="text-slate-900">₹{comparison.price_spread_per_quintal}/Qtl</strong>
+                    <span>{t('marketIntel.priceSpread', 'Price Spread:')}</span>
+                    <strong className="text-slate-900">₹{comparison.price_spread_per_quintal}/{t('common.qtl', 'Qtl')}</strong>
                   </div>
                 </div>
               </div>
@@ -222,7 +223,7 @@ export const MarketIntelligence: React.FC = () => {
 
             <div className="p-3 bg-amber-50 rounded-xl text-[11px] text-amber-900 border border-amber-200/80 flex items-start gap-2">
               <Zap className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />
-              <span><strong>Direct Selling Tip:</strong> Listing on AgriVision Marketplace can save 15-20% in mandi commission and freight deduction.</span>
+              <span><strong>{t('marketIntel.directSellingTip', 'Direct Selling Tip:')}</strong> {t('marketIntel.directSellingTipDesc', 'Listing on AgriVision Marketplace can save 15-20% in mandi commission and freight deduction.')}</span>
             </div>
           </Card>
         </div>
@@ -230,17 +231,17 @@ export const MarketIntelligence: React.FC = () => {
 
       {/* Searchable Mandi Prices Table */}
       <ChartCard
-        badge="INTER-MANDI COMPARISON"
+        badge={t('marketIntel.interMandiBadge', 'INTER-MANDI COMPARISON')}
         badgeVariant="blue"
         icon={BarChart3}
-        title="Mandi Modal vs Min/Max Price Spread (₹/Quintal)"
+        title={t('marketIntel.spreadChartTitle', 'Mandi Modal vs Min/Max Price Spread (₹/Quintal)')}
         subtitle={
           spreadScope === 'COMMODITY'
-            ? `Wholesale spread across live APMC mandis tracking ${selectedCommodity}`
-            : 'Wholesale modal, low, and high quotes across active APMC mandis'
+            ? t('marketIntel.spreadChartSubCrop', 'Wholesale spread across live APMC mandis tracking {crop}', { crop: translateCropName(selectedCommodity, t) })
+            : t('marketIntel.spreadChartSubAll', 'Wholesale modal, low, and high quotes across active APMC mandis')
         }
         actions={
-          <div className="inline-flex items-center rounded-xl bg-slate-100 p-1 gap-1" role="group" aria-label="Mandi chart scope">
+          <div className="inline-flex items-center rounded-xl bg-slate-100 p-1 gap-1" role="group" aria-label={t('marketIntel.chartScopeAria', 'Mandi chart scope')}>
             <button
               type="button"
               onClick={() => setSpreadScope('COMMODITY')}
@@ -248,7 +249,7 @@ export const MarketIntelligence: React.FC = () => {
                 spreadScope === 'COMMODITY' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              {selectedCommodity}
+              {translateCropName(selectedCommodity, t)}
             </button>
             <button
               type="button"
@@ -257,7 +258,7 @@ export const MarketIntelligence: React.FC = () => {
                 spreadScope === 'ALL' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              All Markets
+              {t('marketIntel.allMarkets', 'All Markets')}
             </button>
           </div>
         }
@@ -265,8 +266,8 @@ export const MarketIntelligence: React.FC = () => {
         {mandiSpreadBars.length === 0 ? (
           <EmptyState
             icon={BarChart3}
-            title="No Mandi Comparison Bars Available"
-            description="Refresh live APMC feeds to visualize price spread across markets."
+            title={t('marketIntel.noBarsTitle', 'No Mandi Comparison Bars Available')}
+            description={t('marketIntel.noBarsDesc', 'Refresh live APMC feeds to visualize price spread across markets.')}
             className="border-0 shadow-none p-6"
           />
         ) : (
@@ -289,19 +290,19 @@ export const MarketIntelligence: React.FC = () => {
                   fontSize={11}
                   tickLine={false}
                   axisLine={false}
-                  tickFormatter={(v) => formatCompactINR(Number(v))}
+                  tickFormatter={(v) => formatCompactINR(Number(v), language)}
                 />
                 <Tooltip
                   contentStyle={CHART_TOOLTIP_STYLE}
                   labelStyle={CHART_TOOLTIP_LABEL_STYLE}
                   itemStyle={CHART_TOOLTIP_ITEM_STYLE}
                   labelFormatter={(_, payload) => payload?.[0]?.payload?.fullTitle || ''}
-                  formatter={(val: any, name: any) => [`₹${Number(val).toLocaleString('en-IN')} / Qtl`, String(name)]}
+                  formatter={(val: any, name: any) => [`₹${Number(val).toLocaleString('en-IN')} / ${t('common.qtl', 'Qtl')}`, String(name)]}
                 />
                 <Legend verticalAlign="top" align="right" iconType="circle" iconSize={8} wrapperStyle={{ fontSize: '11px', paddingBottom: '8px' }} />
-                <Bar dataKey="min" name="Min Price" fill="#94a3b8" radius={[4, 4, 0, 0]} maxBarSize={22} isAnimationActive={animateCharts} animationDuration={450} />
-                <Bar dataKey="modal" name="Modal Price" fill="#16a34a" radius={[4, 4, 0, 0]} maxBarSize={22} isAnimationActive={animateCharts} animationDuration={450} />
-                <Bar dataKey="max" name="Max Price" fill="#0284c7" radius={[4, 4, 0, 0]} maxBarSize={22} isAnimationActive={animateCharts} animationDuration={450} />
+                <Bar dataKey="min" name={t('marketIntel.minPrice', 'Min Price')} fill="#94a3b8" radius={[4, 4, 0, 0]} maxBarSize={22} isAnimationActive={animateCharts} animationDuration={450} />
+                <Bar dataKey="modal" name={t('marketIntel.modalPrice', 'Modal Price')} fill="#16a34a" radius={[4, 4, 0, 0]} maxBarSize={22} isAnimationActive={animateCharts} animationDuration={450} />
+                <Bar dataKey="max" name={t('marketIntel.maxPrice', 'Max Price')} fill="#0284c7" radius={[4, 4, 0, 0]} maxBarSize={22} isAnimationActive={animateCharts} animationDuration={450} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -311,15 +312,15 @@ export const MarketIntelligence: React.FC = () => {
       <Card className="p-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
           <div>
-            <CardTitle className="text-lg">Live Mandi Records ({filteredPrices.length})</CardTitle>
-            <CardDescription>Daily verified APMC mandi rates across states</CardDescription>
+            <CardTitle className="text-lg">{t('marketIntel.recordsTitle', 'Live Mandi Records ({count})', { count: filteredPrices.length })}</CardTitle>
+            <CardDescription>{t('marketIntel.recordsDesc', 'Daily verified APMC mandi rates across states')}</CardDescription>
           </div>
           <div className="w-full sm:w-72">
             <Input
               icon={Search}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search commodity, market, state..."
+              placeholder={t('marketIntel.searchPlaceholder', 'Search commodity, market, state...')}
             />
           </div>
         </div>
@@ -332,9 +333,9 @@ export const MarketIntelligence: React.FC = () => {
           <div className="mt-4">
             <EmptyState
               icon={Search}
-              title="No Mandi Records Match Search"
-              description="Try clearing your search query or refreshing live market feeds."
-              actionLabel={search ? 'Clear Search' : 'Refresh'}
+              title={t('marketIntel.noRecordsTitle', 'No Mandi Records Match Search')}
+              description={t('marketIntel.noRecordsDesc', 'Try clearing your search query or refreshing live market feeds.')}
+              actionLabel={search ? t('marketIntel.clearSearch', 'Clear Search') : t('common.refresh', 'Refresh')}
               onAction={() => (search ? setSearch('') : loadMarketData())}
               className="border-0 shadow-none p-6"
             />
@@ -348,7 +349,7 @@ export const MarketIntelligence: React.FC = () => {
               {
                 key: 'commodity',
                 header: t('farmer.commodity', 'Commodity'),
-                render: (p) => <span className="font-bold text-slate-900">{p.commodity}</span>,
+                render: (p) => <span className="font-bold text-slate-900">{translateCropName(p.commodity, t)}</span>,
               },
               {
                 key: 'market',
@@ -358,16 +359,16 @@ export const MarketIntelligence: React.FC = () => {
               {
                 key: 'state',
                 header: t('auth.state', 'State'),
-                render: (p) => p.state,
+                render: (p) => translateDomainValue('states', p.state, t),
               },
               {
                 key: 'min',
-                header: `Min ${t('common.price', 'Price')}`,
+                header: t('marketIntel.minPrice', 'Min Price'),
                 render: (p) => <span className="font-mono text-slate-500">₹{p.min_price_per_quintal}</span>,
               },
               {
                 key: 'max',
-                header: `Max ${t('common.price', 'Price')}`,
+                header: t('marketIntel.maxPrice', 'Max Price'),
                 render: (p) => <span className="font-mono text-slate-500">₹{p.max_price_per_quintal}</span>,
               },
               {
@@ -378,7 +379,7 @@ export const MarketIntelligence: React.FC = () => {
               {
                 key: 'kg',
                 header: t('farmer.priceKg', 'Price / kg'),
-                render: (p) => <span className="font-mono font-extrabold text-emerald-700">₹{p.price_per_kg}/kg</span>,
+                render: (p) => <span className="font-mono font-extrabold text-emerald-700">₹{p.price_per_kg}/{t('common.kg', 'kg')}</span>,
               },
               {
                 key: 'trend',
@@ -394,7 +395,7 @@ export const MarketIntelligence: React.FC = () => {
                 header: t('farmer.dataType', 'Data Type'),
                 render: (p) => (
                   <Badge variant={p.data_type === 'LIVE' ? 'green' : 'slate'} size="sm">
-                    {p.data_type}
+                    {translateDomainValue('dataType', p.data_type, t)}
                   </Badge>
                 ),
               },
@@ -403,25 +404,25 @@ export const MarketIntelligence: React.FC = () => {
               <div className="space-y-2 text-xs">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <div className="font-bold text-slate-900 text-sm">{p.commodity}</div>
-                    <div className="text-slate-500">{p.market_name}, {p.state}</div>
+                    <div className="font-bold text-slate-900 text-sm">{translateCropName(p.commodity, t)}</div>
+                    <div className="text-slate-500">{p.market_name}, {translateDomainValue('states', p.state, t)}</div>
                   </div>
                   <Badge variant={p.data_type === 'LIVE' ? 'green' : 'slate'} size="sm">
-                    {p.data_type}
+                    {translateDomainValue('dataType', p.data_type, t)}
                   </Badge>
                 </div>
                 <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100">
                   <div>
-                    <span className="text-[10px] text-slate-400 block">Modal/Qtl</span>
+                    <span className="text-[10px] text-slate-400 block">{t('farmer.mobileModalQtl', 'Modal/Qtl')}</span>
                     <span className="font-mono font-bold text-slate-900">₹{p.modal_price_per_quintal}</span>
                   </div>
                   <div>
-                    <span className="text-[10px] text-slate-400 block">Min / Max</span>
+                    <span className="text-[10px] text-slate-400 block">{t('marketIntel.mobileMinMax', 'Min / Max')}</span>
                     <span className="font-mono text-slate-600">₹{p.min_price_per_quintal}-{p.max_price_per_quintal}</span>
                   </div>
                   <div className="text-right">
-                    <span className="text-[10px] text-slate-400 block">Rate & Trend</span>
-                    <span className="font-mono font-extrabold text-emerald-700">₹{p.price_per_kg}/kg</span>{' '}
+                    <span className="text-[10px] text-slate-400 block">{t('marketIntel.mobileRateTrend', 'Rate & Trend')}</span>
+                    <span className="font-mono font-extrabold text-emerald-700">₹{p.price_per_kg}/{t('common.kg', 'kg')}</span>{' '}
                     <span className={`font-bold ${p.price_change_7d_percent >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
                       ({p.price_change_7d_percent >= 0 ? '+' : ''}{p.price_change_7d_percent}%)
                     </span>

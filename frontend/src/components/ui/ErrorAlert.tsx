@@ -2,6 +2,7 @@ import React from 'react';
 import { AlertCircle, RefreshCw, X } from 'lucide-react';
 import clsx from 'clsx';
 import { Button } from './Button';
+import { useLanguage } from '../../context/LanguageContext';
 
 interface ErrorAlertProps {
   title?: string;
@@ -17,11 +18,12 @@ export const ErrorAlert: React.FC<ErrorAlertProps> = ({
   title,
   message,
   onRetry,
-  retryLabel = 'Try Again',
+  retryLabel,
   onDismiss,
   variant = 'inline',
   className,
 }) => {
+  const { t } = useLanguage();
   return (
     <div
       role="alert"
@@ -44,13 +46,13 @@ export const ErrorAlert: React.FC<ErrorAlertProps> = ({
       <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
         {onRetry && (
           <Button type="button" variant="outline" size="sm" icon={RefreshCw} onClick={onRetry}>
-            {retryLabel}
+            {retryLabel || t('common.tryAgain', 'Try Again')}
           </Button>
         )}
         {onDismiss && (
           <button
             type="button"
-            aria-label="Dismiss error"
+            aria-label={t('ui.dismissErrorAria', 'Dismiss error')}
             onClick={onDismiss}
             className="p-1.5 text-rose-500 hover:text-rose-800 hover:bg-rose-100 rounded-lg transition focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
           >

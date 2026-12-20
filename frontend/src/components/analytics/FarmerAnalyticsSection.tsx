@@ -32,6 +32,8 @@ import {
 } from '../charts/chartUtils';
 import { YieldChart } from '../charts/YieldChart';
 import { EmptyState } from '../ui/EmptyState';
+import { useLanguage } from '../../context/LanguageContext';
+import { translateCropName, translateStateName } from '../../utils/i18nDomain';
 
 interface FarmerAnalyticsSectionProps {
   farms: Farm[];
@@ -50,6 +52,7 @@ export const FarmerAnalyticsSection: React.FC<FarmerAnalyticsSectionProps> = Rea
   listings,
   rentals,
 }) => {
+  const { t, language } = useLanguage();
   const animate = useChartAnimation();
 
   const activitySummary = useMemo(() => {
@@ -86,7 +89,8 @@ export const FarmerAnalyticsSection: React.FC<FarmerAnalyticsSectionProps> = Rea
       const isPaid = order.payment_status === 'PAID';
       if (!order.items || order.items.length === 0) return;
       order.items.forEach((item) => {
-        const name = item.crop_name || item.item_title || 'Harvest Lot';
+        const rawName = item.crop_name || item.item_title || t('common.crop', 'Crop');
+        const name = translateCropName(rawName, t);
         const lineAmt = Number(item.total_price ?? item.subtotal_inr ?? order.total_amount_inr) || 0;
         const existing = byCrop.get(name) || { crop: name, revenue: 0, pending: 0, orders: 0 };
         if (isPaid) {
@@ -101,82 +105,86 @@ export const FarmerAnalyticsSection: React.FC<FarmerAnalyticsSectionProps> = Rea
     return Array.from(byCrop.values())
       .slice(0, 6)
       .map((row) => ({ ...row, shortCrop: truncateLabel(row.crop, 12) }));
-  }, [orders]);
+  }, [orders, t]);
 
   const mandiComparisonData = useMemo(
     () =>
-      prices.slice(0, 5).map((p) => ({
-        label: `${truncateLabel(p.commodity, 10)} (${truncateLabel(p.market_name, 9)})`,
-        fullLabel: `${p.commodity} · ${p.market_name} (${p.state})`,
-        min: Number(p.min_price_per_quintal) || 0,
-        modal: Number(p.modal_price_per_quintal) || 0,
-        max: Number(p.max_price_per_quintal) || 0,
-      })),
-    [prices]
+      prices.slice(0, 5).map((p) => {
+        const cropLabel = translateCropName(p.commodity, t);
+        const stateLabel = translateStateName(p.state, t);
+        return {
+          label: `${truncateLabel(cropLabel, 10)} (${truncateLabel(p.market_name, 9)})`,
+          fullLabel: `${cropLabel} · ${p.market_name} (${stateLabel})`,
+          min: Number(p.min_price_per_quintal) || 0,
+          modal: Number(p.modal_price_per_quintal) || 0,
+          max: Number(p.max_price_per_quintal) || 0,
+        };
+      }),
+    [prices, t]
   );
 
   return (
-    <section aria-label="Farm Analytics Overview" className="space-y-6">
+    <section aria-label={t('analytics.farmer.title', 'Farm Analytics Overview')} className="space-y-5">
       {/* Real Farming Activity Statistics Strip */}
       <div className="bg-white rounded-3xl border border-slate-200/80 p-5 shadow-sm">
         <div className="flex items-center justify-between gap-2 mb-3">
           <div className="flex items-center gap-2">
             <Activity className="w-4 h-4 text-emerald-600" aria-hidden="true" />
             <h3 className="text-sm font-extrabold text-slate-900">
-              Farming & Commerce Activity Summary
+              {t('analytics.farmer.subtitle', 'Farming & Commerce Activity Summary')}
             </h3>
           </div>
-          <span className="text-[11px] font-semibold text-slate-500">Live account records</span>
+          <span className="text-[11px] font-semibold text-slate-500">{t('analytics.farmer.liveRecords', 'Live account records')}</span>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
           <div className="p-3 rounded-2xl bg-emerald-50/70 border border-emerald-100">
-            <span className="text-[10px] font-bold uppercase text-emerald-700 block">Registered Farms</span>
+            <span className="text-[10px] font-bold uppercase text-emerald-700 block">{t('analytics.farmer.registeredFarms', 'Registered Farms')}</span>
             <strong className="text-lg font-extrabold text-slate-900">{activitySummary.farmsCount}</strong>
-            <span className="text-[11px] text-slate-500 block">{activitySummary.totalAcres.toFixed(1)} acres total</span>
+            <span className="text-[11px] text-slate-500 block">{t('analytics.farmer.acresTotalSub', '{acres} acres total', { acres: activitySummary.totalAcres.toFixed(1) })}</span>
           </div>
           <div className="p-3 rounded-2xl bg-sky-50/70 border border-sky-100">
-            <span className="text-[10px] font-bold uppercase text-sky-700 block">Active Listings</span>
+            <span className="text-[10px] font-bold uppercase text-sky-700 block">{t('analytics.farmer.activeListings', 'Active Listings')}</span>
             <strong className="text-lg font-extrabold text-slate-900">{activitySummary.activeListings}</strong>
-            <span className="text-[11px] text-slate-500 block">{listings.length} total listings</span>
+            <span className="text-[11px] text-slate-500 block">{t('analytics.farmer.totalListingsSub', '{count} total listings', { count: listings.length })}</span>
           </div>
           <div className="p-3 rounded-2xl bg-amber-50/70 border border-amber-100">
-            <span className="text-[10px] font-bold uppercase text-amber-700 block">Buyer Orders</span>
+            <span className="text-[10px] font-bold uppercase text-amber-700 block">{t('analytics.farmer.buyerOrders', 'Buyer Orders')}</span>
             <strong className="text-lg font-extrabold text-slate-900">{activitySummary.ordersCount}</strong>
-            <span className="text-[11px] text-slate-500 block">{activitySummary.paidOrdersCount} paid orders</span>
+            <span className="text-[11px] text-slate-500 block">{t('analytics.farmer.paidOrdersSub', '{count} paid orders', { count: activitySummary.paidOrdersCount })}</span>
           </div>
           <div className="p-3 rounded-2xl bg-purple-50/70 border border-purple-100">
-            <span className="text-[10px] font-bold uppercase text-purple-700 block">Paid Earnings</span>
+            <span className="text-[10px] font-bold uppercase text-purple-700 block">{t('analytics.farmer.paidEarnings', 'Paid Earnings')}</span>
             <strong className="text-lg font-extrabold text-slate-900">{formatINR(activitySummary.totalEarnings)}</strong>
-            <span className="text-[11px] text-slate-500 block">Verified receipts</span>
+            <span className="text-[11px] text-slate-500 block">{t('analytics.farmer.verifiedReceiptsSub', 'Verified receipts')}</span>
           </div>
           <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200/70 col-span-2 sm:col-span-1">
-            <span className="text-[10px] font-bold uppercase text-slate-600 block">Machinery Rentals</span>
+            <span className="text-[10px] font-bold uppercase text-slate-600 block">{t('analytics.farmer.machineryRentals', 'Machinery Rentals')}</span>
             <strong className="text-lg font-extrabold text-slate-900">{activitySummary.rentalsCount}</strong>
-            <span className="text-[11px] text-slate-500 block">Equipment bookings</span>
+            <span className="text-[11px] text-slate-500 block">{t('analytics.farmer.bookingsSub', 'Equipment bookings')}</span>
           </div>
         </div>
       </div>
 
       {/* Analytics Chart Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <ChartCard
-          badge="CROP PERFORMANCE"
+          badge={t('analytics.farmer.cropPerfBadge', 'CROP PERFORMANCE')}
           badgeVariant="green"
           icon={Sprout}
-          title="Crop Profit vs Cultivation Cost"
-          subtitle="Ranked agronomic matches for your active farm profile"
+          title={t('analytics.farmer.cropPerfTitle', 'Crop Profit vs Cultivation Cost')}
+          subtitle={t('analytics.farmer.liveRecords', 'Live account records')}
         >
           <YieldChart data={yieldChartData} />
         </ChartCard>
 
         {salesByCropData.length > 0 ? (
           <ChartCard
-            badge="SALES & EARNINGS"
+            badge={t('analytics.farmer.salesBadge', 'SALES & EARNINGS')}
             badgeVariant="blue"
             icon={IndianRupee}
-            title="Direct Harvest Sales by Crop"
-            subtitle="Paid revenue vs pending settlements across your marketplace orders"
+            title={t('analytics.farmer.salesTitle', 'Direct Harvest Sales by Crop')}
+            subtitle={t('analytics.farmer.verifiedReceiptsSub', 'Verified receipts')}
           >
             <div className="w-full h-72 min-w-0">
               <ResponsiveContainer width="100%" height="100%">
@@ -188,7 +196,8 @@ export const FarmerAnalyticsSection: React.FC<FarmerAnalyticsSectionProps> = Rea
                     fontSize={11}
                     tickLine={false}
                     axisLine={{ stroke: '#cbd5e1' }}
-                    interval={0}
+                    interval="preserveStartEnd"
+                    minTickGap={16}
                   />
                   <YAxis
                     width={58}
@@ -196,7 +205,7 @@ export const FarmerAnalyticsSection: React.FC<FarmerAnalyticsSectionProps> = Rea
                     fontSize={11}
                     tickLine={false}
                     axisLine={false}
-                    tickFormatter={(v) => formatCompactINR(Number(v))}
+                    tickFormatter={(v) => formatCompactINR(Number(v), language)}
                   />
                   <Tooltip
                     contentStyle={CHART_TOOLTIP_STYLE}
@@ -204,14 +213,14 @@ export const FarmerAnalyticsSection: React.FC<FarmerAnalyticsSectionProps> = Rea
                     itemStyle={CHART_TOOLTIP_ITEM_STYLE}
                     labelFormatter={(_, payload) => {
                       const row = payload?.[0]?.payload as { crop?: string; orders?: number } | undefined;
-                      return row ? `${row.crop} (${row.orders} order lines)` : '';
+                      return row ? `${row.crop} (${row.orders} ${t('analytics.farmer.orderLinesUnit', 'order lines')})` : '';
                     }}
                     formatter={(val: any, name: any) => [formatINR(Number(val) || 0), String(name)]}
                   />
                   <Legend verticalAlign="top" align="right" iconType="circle" iconSize={8} wrapperStyle={{ fontSize: '11px', paddingBottom: '8px' }} />
                   <Bar
                     dataKey="revenue"
-                    name="Paid Earnings"
+                    name={t('analytics.farmer.paidEarningsSeries', 'Paid Earnings')}
                     fill="#16a34a"
                     radius={[6, 6, 0, 0]}
                     maxBarSize={32}
@@ -220,7 +229,7 @@ export const FarmerAnalyticsSection: React.FC<FarmerAnalyticsSectionProps> = Rea
                   />
                   <Bar
                     dataKey="pending"
-                    name="Pending Settlement"
+                    name={t('analytics.farmer.pendingSettlementSeries', 'Pending Settlement')}
                     fill="#f59e0b"
                     radius={[6, 6, 0, 0]}
                     maxBarSize={32}
@@ -233,11 +242,11 @@ export const FarmerAnalyticsSection: React.FC<FarmerAnalyticsSectionProps> = Rea
           </ChartCard>
         ) : (
           <ChartCard
-            badge="MANDI COMPARISON"
+            badge={t('analytics.farmer.mandiBadge', 'MANDI COMPARISON')}
             badgeVariant="amber"
             icon={TrendingUp}
-            title="Regional Mandi Price Comparison"
-            subtitle="Modal vs high wholesale price (₹/Quintal) across top markets"
+            title={t('analytics.farmer.mandiTitle', 'Regional Mandi Price Comparison')}
+            subtitle={t('marketIntel.modalPrice', 'Modal Price')}
           >
             {mandiComparisonData.length > 0 ? (
               <div className="w-full h-72 min-w-0">
@@ -258,7 +267,7 @@ export const FarmerAnalyticsSection: React.FC<FarmerAnalyticsSectionProps> = Rea
                       fontSize={11}
                       tickLine={false}
                       axisLine={false}
-                      tickFormatter={(v) => formatCompactINR(Number(v))}
+                      tickFormatter={(v) => formatCompactINR(Number(v), language)}
                     />
                     <Tooltip
                       contentStyle={CHART_TOOLTIP_STYLE}
@@ -266,14 +275,14 @@ export const FarmerAnalyticsSection: React.FC<FarmerAnalyticsSectionProps> = Rea
                       itemStyle={CHART_TOOLTIP_ITEM_STYLE}
                       labelFormatter={(_, payload) => payload?.[0]?.payload?.fullLabel || ''}
                       formatter={(val: any, name: any) => [
-                        `₹${Number(val).toLocaleString('en-IN')} / Qtl`,
+                        `₹${Number(val).toLocaleString('en-IN')} ${t('common.perQtl', '/ Qtl')}`,
                         String(name),
                       ]}
                     />
                     <Legend verticalAlign="top" align="right" iconType="circle" iconSize={8} wrapperStyle={{ fontSize: '11px', paddingBottom: '8px' }} />
                     <Bar
                       dataKey="modal"
-                      name="Modal Price"
+                      name={t('marketIntel.modalPrice', 'Modal Price')}
                       fill="#16a34a"
                       radius={[6, 6, 0, 0]}
                       maxBarSize={28}
@@ -282,7 +291,7 @@ export const FarmerAnalyticsSection: React.FC<FarmerAnalyticsSectionProps> = Rea
                     />
                     <Bar
                       dataKey="max"
-                      name="Max Price"
+                      name={t('marketIntel.maxPrice', 'Max Price')}
                       fill="#0284c7"
                       radius={[6, 6, 0, 0]}
                       maxBarSize={28}
@@ -295,9 +304,9 @@ export const FarmerAnalyticsSection: React.FC<FarmerAnalyticsSectionProps> = Rea
             ) : (
               <EmptyState
                 icon={BarChart3}
-                title="No Direct Sales or Mandi Data Yet"
-                description="Publish a harvest listing in Direct Farm Sales to track buyer earnings and orders."
-                actionLabel="Open Direct Sales"
+                title={t('analytics.farmer.emptyTitle', 'No Farm Analytics Available')}
+                description={t('analytics.farmer.emptyDesc', 'Add a farm, crop recommendations, or produce listings to visualize analytics.')}
+                actionLabel={t('farmer.directSales', 'Direct Farm Sales')}
                 actionTo="/farmer/sales"
                 className="border-0 shadow-none p-6"
               />

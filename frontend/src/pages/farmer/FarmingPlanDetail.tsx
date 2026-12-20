@@ -22,13 +22,16 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { useToast } from '../../components/ui/Toast';
 import { cropApi } from '../../services/cropApi';
 import { farmApi } from '../../services/farmApi';
+import { useLanguage } from '../../context/LanguageContext';
 import { Crop, Farm, FarmingPlan, FarmingMethodology } from '../../types';
 import { formatINR } from '../../utils/formatters';
+import { localizeFarmingStage, localizePlanProtocolText, translateCropName } from '../../utils/i18nDomain';
 
 export const FarmingPlanDetail: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const toast = useToast();
+  const { t } = useLanguage();
   const stateData = location.state as { cropId?: number; cropName?: string } | undefined;
 
   const [farms, setFarms] = useState<Farm[]>([]);
@@ -72,7 +75,7 @@ export const FarmingPlanDetail: React.FC = () => {
       setMethodology(method);
     } catch (err) {
       console.error('Failed to generate plan', err);
-      toast.error('Error generating farming plan.');
+      toast.error(t('plans.generateError', 'Error generating farming plan.'));
     } finally {
       setIsLoading(false);
     }
@@ -89,19 +92,22 @@ export const FarmingPlanDetail: React.FC = () => {
       {/* Header */}
       <PageHeader
         variant="farmer"
-        badge="PRECISION AGRONOMIC PROTOCOL"
+        badge={t('plans.badge', 'PRECISION AGRONOMIC PROTOCOL')}
         badgeIcon={BookOpen}
-        title="Multi-Stage Farming Schedule & Operations"
-        subtitle="Tailored stage-by-stage instructions from field preparation to post-harvest cold storage."
+        title={t('plans.title', 'Multi-Stage Farming Schedule & Operations')}
+        subtitle={t(
+          'plans.subtitle',
+          'Tailored stage-by-stage instructions from field preparation to post-harvest cold storage.'
+        )}
         actions={
           <select
-            aria-label="Select crop schedule"
+            aria-label={t('plans.selectCropAria', 'Select crop schedule')}
             value={selectedCropId}
             onChange={(e) => setSelectedCropId(parseInt(e.target.value))}
             className="rounded-xl border border-slate-700 bg-slate-800 text-white px-3 py-2 text-xs font-bold focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
           >
             {crops.map((c) => (
-              <option key={c.id} value={c.id}>{c.name}</option>
+              <option key={c.id} value={c.id}>{translateCropName(c.name, t)}</option>
             ))}
           </select>
         }
@@ -111,9 +117,9 @@ export const FarmingPlanDetail: React.FC = () => {
       <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
         <Tabs
           tabs={[
-            { id: 'MODERN', label: 'Modern Precision Agriculture', icon: Sparkles },
-            { id: 'ORGANIC', label: 'Certified Organic & Natural Farming', icon: Sprout },
-            { id: 'CONVENTIONAL', label: 'Conventional Intensive System', icon: Layers },
+            { id: 'MODERN', label: t('plans.modern', 'Modern Precision Agriculture'), icon: Sparkles },
+            { id: 'ORGANIC', label: t('plans.organic', 'Certified Organic & Natural Farming'), icon: Sprout },
+            { id: 'CONVENTIONAL', label: t('plans.conventional', 'Conventional Intensive System'), icon: Layers },
           ]}
           activeTab={methodology}
           onChange={(id) => handleGeneratePlan(id as FarmingMethodology)}
@@ -125,7 +131,7 @@ export const FarmingPlanDetail: React.FC = () => {
           icon={FileText}
           onClick={() => navigate('/farmer/report')}
         >
-          Download PDF Farm Plan
+          {t('plans.downloadPdfPlan', 'Download PDF Farm Plan')}
         </Button>
       </div>
 
@@ -134,19 +140,29 @@ export const FarmingPlanDetail: React.FC = () => {
         <div className="space-y-6">
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
             <Card className="p-4 bg-slate-900 text-white">
-              <span className="text-[10px] text-slate-400 block uppercase font-bold">Total Estimated Cost</span>
+              <span className="text-[10px] text-slate-400 block uppercase font-bold">
+                {t('plans.totalEstimatedCost', 'Total Estimated Cost')}
+              </span>
               <span className="text-xl font-extrabold text-rose-300">{formatINR(activePlan.total_estimated_cost_inr)}</span>
             </Card>
             <Card className="p-4 bg-slate-900 text-white">
-              <span className="text-[10px] text-slate-400 block uppercase font-bold">Expected Harvest Yield</span>
-              <span className="text-xl font-extrabold text-sky-300">{activePlan.expected_yield_kg.toLocaleString()} kg</span>
+              <span className="text-[10px] text-slate-400 block uppercase font-bold">
+                {t('plans.expectedHarvestYield', 'Expected Harvest Yield')}
+              </span>
+              <span className="text-xl font-extrabold text-sky-300">
+                {activePlan.expected_yield_kg.toLocaleString()} {t('common.kg', 'kg')}
+              </span>
             </Card>
             <Card className="p-4 bg-slate-900 text-white">
-              <span className="text-[10px] text-slate-400 block uppercase font-bold">Est. Gross Revenue</span>
+              <span className="text-[10px] text-slate-400 block uppercase font-bold">
+                {t('plans.estGrossRevenue', 'Est. Gross Revenue')}
+              </span>
               <span className="text-xl font-extrabold text-amber-300">{formatINR(activePlan.expected_revenue_inr)}</span>
             </Card>
             <Card className="p-4 bg-slate-900 text-white">
-              <span className="text-[10px] text-slate-400 block uppercase font-bold">Estimated Net Profit</span>
+              <span className="text-[10px] text-slate-400 block uppercase font-bold">
+                {t('plans.estimatedNetProfit', 'Estimated Net Profit')}
+              </span>
               <span className="text-xl font-extrabold text-emerald-400">{formatINR(activePlan.estimated_net_profit_inr)}</span>
             </Card>
           </div>
@@ -154,11 +170,15 @@ export const FarmingPlanDetail: React.FC = () => {
           {/* Timeline Phase Stages */}
           <div className="space-y-4">
             <h3 className="text-lg font-bold text-slate-900">
-              Crop Lifecycle Timeline & Execution Stages ({activePlan.schedule_stages_json.length} Phases)
+              {t('plans.timelineHeading', 'Crop Lifecycle Timeline & Execution Stages ({count} Phases)', {
+                count: activePlan.schedule_stages_json.length,
+              })}
             </h3>
 
             <div className="space-y-4">
-              {activePlan.schedule_stages_json.map((stage, idx) => (
+              {activePlan.schedule_stages_json.map((rawStage, idx) => {
+                const stage = localizeFarmingStage(rawStage, t);
+                return (
                 <Card key={idx} className="p-6 border-l-4 border-l-agri-600 space-y-4">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
                     <div className="flex items-center gap-3">
@@ -171,13 +191,18 @@ export const FarmingPlanDetail: React.FC = () => {
                       </div>
                     </div>
                     <span className="px-3 py-1 bg-slate-100 text-slate-700 rounded-full font-bold text-xs">
-                      Days {stage.day_start} – {stage.day_end}
+                      {t('plans.daysRange', 'Days {start} – {end}', {
+                        start: stage.day_start,
+                        end: stage.day_end,
+                      })}
                     </span>
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
                     <div className="space-y-1.5 p-3.5 bg-slate-50 rounded-2xl">
-                      <span className="font-bold text-slate-800 uppercase text-[10px] block">Scheduled Field Operations:</span>
+                      <span className="font-bold text-slate-800 uppercase text-[10px] block">
+                        {t('plans.scheduledOperations', 'Scheduled Field Operations:')}
+                      </span>
                       <ul className="space-y-1 text-slate-700 list-disc list-inside">
                         {stage.activities.map((act, i) => (
                           <li key={i}>{act}</li>
@@ -186,19 +211,25 @@ export const FarmingPlanDetail: React.FC = () => {
                     </div>
 
                     <div className="space-y-1.5 p-3.5 bg-emerald-50/60 rounded-2xl border border-emerald-100">
-                      <span className="font-bold text-emerald-900 uppercase text-[10px] block">Inputs & Dosages:</span>
+                      <span className="font-bold text-emerald-900 uppercase text-[10px] block">
+                        {t('plans.inputsDosages', 'Inputs & Dosages:')}
+                      </span>
                       <ul className="space-y-1 text-emerald-800 list-disc list-inside">
                         {stage.inputs_required.map((inp, i) => (
                           <li key={i}>{inp}</li>
                         ))}
                       </ul>
                       <span className="block text-[11px] font-bold text-emerald-900 pt-2 border-t border-emerald-100">
-                        Est. Phase Cost: {formatINR(stage.cost_estimate_inr)}
+                        {t('plans.estPhaseCost', 'Est. Phase Cost: {cost}', {
+                          cost: formatINR(stage.cost_estimate_inr),
+                        })}
                       </span>
                     </div>
 
                     <div className="space-y-1.5 p-3.5 bg-amber-50/60 rounded-2xl border border-amber-100">
-                      <span className="font-bold text-amber-900 uppercase text-[10px] block">Precautions & Quality Checks:</span>
+                      <span className="font-bold text-amber-900 uppercase text-[10px] block">
+                        {t('plans.precautionsChecks', 'Precautions & Quality Checks:')}
+                      </span>
                       <ul className="space-y-1 text-amber-800 list-disc list-inside">
                         {stage.precautions.map((prec, i) => (
                           <li key={i}>{prec}</li>
@@ -207,7 +238,8 @@ export const FarmingPlanDetail: React.FC = () => {
                     </div>
                   </div>
                 </Card>
-              ))}
+                );
+              })}
             </div>
           </div>
 
@@ -215,30 +247,44 @@ export const FarmingPlanDetail: React.FC = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <Card className="p-6 space-y-2.5">
               <h4 className="font-bold text-slate-900 text-sm flex items-center gap-2">
-                <FlaskConical className="w-4 h-4 text-emerald-600" /> Fertilizer & Fertigation Schedule
+                <FlaskConical className="w-4 h-4 text-emerald-600" />{' '}
+                {t('plans.fertScheduleTitle', 'Fertilizer & Fertigation Schedule')}
               </h4>
-              <p className="text-xs text-slate-600 leading-relaxed">{activePlan.fertilizer_schedule}</p>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                {localizePlanProtocolText(activePlan.fertilizer_schedule, t)}
+              </p>
             </Card>
 
             <Card className="p-6 space-y-2.5">
               <h4 className="font-bold text-slate-900 text-sm flex items-center gap-2">
-                <Droplets className="w-4 h-4 text-sky-600" /> Irrigation & Moisture Protocol
+                <Droplets className="w-4 h-4 text-sky-600" />{' '}
+                {t('plans.irrigScheduleTitle', 'Irrigation & Moisture Protocol')}
               </h4>
-              <p className="text-xs text-slate-600 leading-relaxed">{activePlan.irrigation_schedule}</p>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                {localizePlanProtocolText(activePlan.irrigation_schedule, t)}
+              </p>
             </Card>
 
             <Card className="p-6 space-y-2.5">
               <h4 className="font-bold text-slate-900 text-sm flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-purple-600" /> Integrated Pest & Disease Protocol
+                <ShieldCheck className="w-4 h-4 text-purple-600" />{' '}
+                {t('plans.pestScheduleTitle', 'Integrated Pest & Disease Protocol')}
               </h4>
-              <p className="text-xs text-slate-600 leading-relaxed">{activePlan.pest_disease_management}</p>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                {localizePlanProtocolText(activePlan.pest_disease_management, t)}
+              </p>
             </Card>
 
             <Card className="p-6 space-y-2.5">
               <h4 className="font-bold text-slate-900 text-sm flex items-center gap-2">
-                <Sprout className="w-4 h-4 text-amber-600" /> Harvesting & Machinery Requirements
+                <Sprout className="w-4 h-4 text-amber-600" />{' '}
+                {t('plans.harvestMachineryTitle', 'Harvesting & Machinery Requirements')}
               </h4>
-              <p className="text-xs text-slate-600 leading-relaxed">{activePlan.harvest_guidelines} Equipment: {activePlan.equipment_needed}</p>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                {localizePlanProtocolText(activePlan.harvest_guidelines, t)}{' '}
+                {t('plans.equipmentPrefix', 'Equipment:')}{' '}
+                {localizePlanProtocolText(activePlan.equipment_needed, t)}
+              </p>
             </Card>
           </div>
         </div>

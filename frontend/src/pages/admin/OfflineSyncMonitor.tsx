@@ -22,8 +22,12 @@ import { DataTable } from '../../components/ui/DataTable';
 import { useToast } from '../../components/ui/Toast';
 import { adminV3Api } from '../../services/adminV3Api';
 import { OfflineSyncStats, OfflineSyncMonitorItem } from '../../types';
+import { useLanguage } from '../../context/LanguageContext';
+import { formatTimeOnly } from '../../utils/formatters';
+import { translateDomainValue } from '../../utils/i18nDomain';
 
 export const OfflineSyncMonitor: React.FC = () => {
+  const { t, language } = useLanguage();
   const [stats, setStats] = useState<OfflineSyncStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -40,7 +44,7 @@ export const OfflineSyncMonitor: React.FC = () => {
       );
       setStats(data);
     } catch (err: any) {
-      setError(err.response?.data?.detail || 'Failed to fetch offline sync analytics.');
+      setError(err.response?.data?.detail || t('admin.offlineSync.loadError', 'Failed to fetch offline sync analytics.'));
     } finally {
       setLoading(false);
     }
@@ -54,10 +58,10 @@ export const OfflineSyncMonitor: React.FC = () => {
     try {
       setRetryingId(recordId);
       await adminV3Api.retryOfflineSync(recordId);
-      toast.success('Offline sync record retried successfully.');
+      toast.success(t('admin.offlineSync.retriedToast', 'Offline sync record retried successfully.'));
       await fetchStats();
     } catch (err: any) {
-      toast.error(err.response?.data?.detail || 'Retry execution failed.');
+      toast.error(err.response?.data?.detail || t('admin.offlineSync.retryFailedToast', 'Retry execution failed.'));
     } finally {
       setRetryingId(null);
     }
@@ -66,13 +70,13 @@ export const OfflineSyncMonitor: React.FC = () => {
   const getStatusBadge = (st: string) => {
     switch (st.toUpperCase()) {
       case 'SUCCESS':
-        return <Badge variant="green" size="sm"><CheckCircle className="w-3 h-3 mr-1" /> Synced</Badge>;
+        return <Badge variant="green" size="sm"><CheckCircle className="w-3 h-3 mr-1" /> {translateDomainValue('status', 'SUCCESS', t)}</Badge>;
       case 'FAILED':
-        return <Badge variant="red" size="sm"><AlertTriangle className="w-3 h-3 mr-1" /> Failed</Badge>;
+        return <Badge variant="red" size="sm"><AlertTriangle className="w-3 h-3 mr-1" /> {translateDomainValue('status', 'FAILED', t)}</Badge>;
       case 'PENDING':
-        return <Badge variant="amber" size="sm"><Clock className="w-3 h-3 mr-1" /> Queued</Badge>;
+        return <Badge variant="amber" size="sm"><Clock className="w-3 h-3 mr-1" /> {translateDomainValue('status', 'PENDING', t)}</Badge>;
       case 'CONFLICT':
-        return <Badge variant="red" size="sm">Conflict</Badge>;
+        return <Badge variant="red" size="sm">{translateDomainValue('status', 'CONFLICT', t)}</Badge>;
       default:
         return <Badge variant="slate" size="sm">{st}</Badge>;
     }
@@ -82,10 +86,10 @@ export const OfflineSyncMonitor: React.FC = () => {
     <div className="space-y-6">
       <PageHeader
         variant="admin"
-        badge="PWA RESILIENCY ENGINE"
+        badge={t('admin.offlineSync.badge', 'PWA RESILIENCY ENGINE')}
         badgeIcon={Database}
-        title="Offline Mutation Queue & Sync Monitor"
-        subtitle="Supervise field mutations generated under zero or intermittent internet connectivity across rural APMC mandis and farms."
+        title={t('admin.offlineSync.title', 'Offline Mutation Queue & Sync Monitor')}
+        subtitle={t('admin.offlineSync.subtitle', 'Supervise field mutations generated under zero or intermittent internet connectivity.')}
         actions={
           <Button
             onClick={fetchStats}
@@ -95,7 +99,7 @@ export const OfflineSyncMonitor: React.FC = () => {
             className="gap-2 bg-white/10 text-white border-white/20 hover:bg-white/20"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-            <span>Refresh Queue</span>
+            <span>{t('admin.offlineSync.refreshQueue', 'Refresh Queue')}</span>
           </Button>
         }
       />
@@ -103,7 +107,7 @@ export const OfflineSyncMonitor: React.FC = () => {
       {error && (
         <ErrorAlert
           variant="card"
-          title="Could Not Load Sync Status"
+          title={t('admin.offlineSync.loadErrorTitle', 'Could Not Load Sync Status')}
           message={error}
           onRetry={fetchStats}
         />
@@ -117,46 +121,46 @@ export const OfflineSyncMonitor: React.FC = () => {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <Card className="p-4">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-500">Total Offline Events</span>
+              <span className="text-xs font-semibold text-slate-500">{t('admin.offlineSync.totalEvents', 'Total Offline Events')}</span>
               <Database className="w-4 h-4 text-slate-400" />
             </div>
             <div className="text-3xl font-black text-slate-900 mt-2">
               {stats.total_sync_events}
             </div>
-            <div className="text-[11px] text-slate-400 mt-1">Ingested from client IndexedDB</div>
+            <div className="text-[11px] text-slate-400 mt-1">{t('admin.offlineSync.ingestedDesc', 'Ingested from client IndexedDB')}</div>
           </Card>
 
           <Card className="p-4 border-l-4 border-l-emerald-500">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-500">Successfully Reconciled</span>
+              <span className="text-xs font-semibold text-slate-500">{t('admin.offlineSync.successfullyReconciled', 'Successfully Reconciled')}</span>
               <CheckCircle className="w-4 h-4 text-emerald-600" />
             </div>
             <div className="text-3xl font-black text-emerald-700 mt-2">
               {stats.successful_syncs}
             </div>
-            <div className="text-[11px] text-slate-400 mt-1">100% database parity achieved</div>
+            <div className="text-[11px] text-slate-400 mt-1">{t('admin.offlineSync.parityDesc', '100% database parity achieved')}</div>
           </Card>
 
           <Card className="p-4 border-l-4 border-l-amber-500">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-500">Pending Ingestion</span>
+              <span className="text-xs font-semibold text-slate-500">{t('admin.offlineSync.pendingIngestion', 'Pending Ingestion')}</span>
               <Clock className="w-4 h-4 text-amber-600" />
             </div>
             <div className="text-3xl font-black text-amber-600 mt-2">
               {stats.pending_syncs}
             </div>
-            <div className="text-[11px] text-slate-400 mt-1">Awaiting network trigger</div>
+            <div className="text-[11px] text-slate-400 mt-1">{t('admin.offlineSync.awaitingDesc', 'Awaiting network trigger')}</div>
           </Card>
 
           <Card className="p-4 border-l-4 border-l-rose-500">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-500">Sync Failures & Conflicts</span>
+              <span className="text-xs font-semibold text-slate-500">{t('admin.offlineSync.failuresConflicts', 'Sync Failures & Conflicts')}</span>
               <AlertTriangle className="w-4 h-4 text-rose-600" />
             </div>
             <div className="text-3xl font-black text-rose-600 mt-2">
               {stats.failed_syncs + stats.conflicts}
             </div>
-            <div className="text-[11px] text-slate-400 mt-1">Requires manual retry or resolution</div>
+            <div className="text-[11px] text-slate-400 mt-1">{t('admin.offlineSync.manualRetryDesc', 'Requires manual retry or resolution')}</div>
           </Card>
         </div>
       )}
@@ -164,7 +168,7 @@ export const OfflineSyncMonitor: React.FC = () => {
       {/* Filter Tabs */}
       <Card className="p-4">
         <div className="flex items-center gap-2 overflow-x-auto">
-          <span className="text-xs font-bold text-slate-500 mr-2">Status:</span>
+          <span className="text-xs font-bold text-slate-500 mr-2">{t('admin.offlineSync.statusFilter', 'Status:')}</span>
           {['ALL', 'SUCCESS', 'PENDING', 'FAILED', 'CONFLICT'].map((st) => (
             <button
               key={st}
@@ -175,7 +179,7 @@ export const OfflineSyncMonitor: React.FC = () => {
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
               }`}
             >
-              {st}
+              {translateDomainValue('status', st, t)}
             </button>
           ))}
         </div>
@@ -185,10 +189,10 @@ export const OfflineSyncMonitor: React.FC = () => {
       <Card className="p-6">
         <CardHeader className="px-0 pt-0 mb-4">
           <CardTitle className="text-base font-bold text-slate-900">
-            Sync Telemetry Log
+            {t('admin.offlineSync.telemetryLog', 'Sync Telemetry Log')}
           </CardTitle>
           <CardDescription className="text-xs text-slate-500">
-            Every transaction created offline carries a client-generated UUID for deduplication and replay safety.
+            {t('admin.offlineSync.subtitle', 'Supervise field mutations generated under zero or intermittent internet connectivity.')}
           </CardDescription>
         </CardHeader>
 
@@ -197,9 +201,9 @@ export const OfflineSyncMonitor: React.FC = () => {
         ) : !stats || stats.records.length === 0 ? (
           <EmptyState
             icon={Database}
-            title="No Sync Records Logged"
-            description="No offline sync events match the selected filter status."
-            actionLabel={statusFilter !== 'ALL' ? 'Show All Events' : 'Refresh Queue'}
+            title={t('admin.offlineSync.emptyTitle', 'No Sync Records Logged')}
+            description={t('ui.adjustSearchFilter', 'Try adjusting your search or filter settings.')}
+            actionLabel={statusFilter !== 'ALL' ? t('admin.offlineSync.showAllEvents', 'Show All Events') : t('admin.offlineSync.refreshQueue', 'Refresh Queue')}
             onAction={() => (statusFilter !== 'ALL' ? setStatusFilter('ALL') : fetchStats())}
             className="border-0 shadow-none p-6"
           />
@@ -210,53 +214,53 @@ export const OfflineSyncMonitor: React.FC = () => {
             columns={[
               {
                 key: 'id',
-                header: 'Record ID',
+                header: t('admin.offlineSync.colRecordId', 'Record ID'),
                 render: (r) => <span className="font-mono font-bold text-slate-400">#{r.id}</span>,
               },
               {
                 key: 'user',
-                header: 'User',
+                header: t('admin.offlineSync.colUser', 'User'),
                 render: (r) => (
                   <div>
-                    <div className="font-bold text-slate-900">{r.user_name || `User #${r.user_id}`}</div>
-                    <div className="text-[10px] text-slate-400">{r.user_role}</div>
+                    <div className="font-bold text-slate-900">{r.user_name || `#${r.user_id}`}</div>
+                    <div className="text-[10px] text-slate-400">{r.user_role ? translateDomainValue('role', r.user_role, t) : ''}</div>
                   </div>
                 ),
               },
               {
                 key: 'type',
-                header: 'Action Type',
+                header: t('admin.offlineSync.colActionType', 'Action Type'),
                 render: (r) => <span className="font-mono text-[11px] text-slate-700">{r.sync_item_type}</span>,
               },
-              { key: 'status', header: 'Status', render: (r) => getStatusBadge(r.status) },
+              { key: 'status', header: t('common.status', 'Status'), render: (r) => getStatusBadge(r.status) },
               {
                 key: 'attempts',
-                header: 'Attempts',
+                header: t('admin.offlineSync.colAttempts', 'Attempts'),
                 render: (r) => <span className="font-mono text-slate-600">{r.retry_count}</span>,
               },
               {
                 key: 'error',
-                header: 'Error / Diagnosis',
+                header: t('admin.offlineSync.colErrorDiag', 'Error / Diagnosis'),
                 className: 'max-w-xs truncate text-[11px]',
                 render: (r) =>
                   r.error_message ? (
                     <span className="text-rose-600 font-mono">{r.error_message}</span>
                   ) : (
-                    <span className="text-slate-400 font-mono">None</span>
+                    <span className="text-slate-400 font-mono">{t('admin.offlineSync.none', 'None')}</span>
                   ),
               },
               {
                 key: 'reconciled',
-                header: 'Reconciled At',
+                header: t('admin.offlineSync.colReconciledAt', 'Reconciled At'),
                 render: (r) => (
                   <span className="font-mono text-[11px] text-slate-500">
-                    {r.synced_at ? new Date(r.synced_at).toLocaleTimeString() : 'Pending'}
+                    {r.synced_at ? formatTimeOnly(r.synced_at, language) : t('admin.offlineSync.pending', 'Pending')}
                   </span>
                 ),
               },
               {
                 key: 'action',
-                header: 'Action',
+                header: t('admin.offlineSync.colAction', 'Action'),
                 align: 'right',
                 render: (r) =>
                   r.status === 'FAILED' || r.status === 'PENDING' ? (
@@ -268,7 +272,7 @@ export const OfflineSyncMonitor: React.FC = () => {
                       className="px-2.5 text-[11px] gap-1 text-sky-700 border-sky-200 hover:bg-sky-50"
                     >
                       <RotateCcw className={`w-3 h-3 ${retryingId === r.id ? 'animate-spin' : ''}`} />
-                      <span>Retry</span>
+                      <span>{t('admin.offlineSync.retryBtn', 'Retry')}</span>
                     </Button>
                   ) : null,
               },
@@ -277,7 +281,7 @@ export const OfflineSyncMonitor: React.FC = () => {
               <div className="space-y-2 text-xs">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <div className="font-bold text-slate-900">{r.user_name || `User #${r.user_id}`}</div>
+                    <div className="font-bold text-slate-900">{r.user_name || `#${r.user_id}`}</div>
                     <div className="font-mono text-[11px] text-slate-500">#{r.id} · {r.sync_item_type}</div>
                   </div>
                   {getStatusBadge(r.status)}
@@ -287,7 +291,7 @@ export const OfflineSyncMonitor: React.FC = () => {
                 )}
                 <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
                   <span className="text-[11px] text-slate-500">
-                    Attempts: <strong>{r.retry_count}</strong> · {r.synced_at ? new Date(r.synced_at).toLocaleTimeString() : 'Pending'}
+                    {t('admin.offlineSync.colAttempts', 'Attempts')}: <strong>{r.retry_count}</strong> · {r.synced_at ? formatTimeOnly(r.synced_at, language) : t('admin.offlineSync.pending', 'Pending')}
                   </span>
                   {(r.status === 'FAILED' || r.status === 'PENDING') && (
                     <Button
@@ -298,7 +302,7 @@ export const OfflineSyncMonitor: React.FC = () => {
                       className="gap-1 text-sky-700 border-sky-200 hover:bg-sky-50"
                     >
                       <RotateCcw className={`w-3.5 h-3.5 ${retryingId === r.id ? 'animate-spin' : ''}`} />
-                      <span>Retry</span>
+                      <span>{t('admin.offlineSync.retryBtn', 'Retry')}</span>
                     </Button>
                   )}
                 </div>

@@ -2,6 +2,7 @@ import React, { useId, useRef } from 'react';
 import { X } from 'lucide-react';
 import clsx from 'clsx';
 import { useDialogAccessibility } from '../../hooks/useDialogAccessibility';
+import { useLanguage } from '../../context/LanguageContext';
 
 interface ModalProps {
   isOpen: boolean;
@@ -24,6 +25,7 @@ export const Modal: React.FC<ModalProps> = ({
   hideCloseButton = false,
   closeOnBackdropClick = true,
 }) => {
+  const { t } = useLanguage();
   const titleId = useId();
   const descriptionId = useId();
   const panelRef = useRef<HTMLDivElement | null>(null);
@@ -83,7 +85,7 @@ export const Modal: React.FC<ModalProps> = ({
             {!hideCloseButton && (
               <button
                 type="button"
-                aria-label="Close modal"
+                aria-label={t('ui.closeModalAria', 'Close modal')}
                 onClick={onClose}
                 className="min-w-[40px] min-h-[40px] p-2 inline-flex items-center justify-center text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-full transition focus:outline-none focus-visible:ring-2 focus-visible:ring-agri-500 shrink-0"
               >

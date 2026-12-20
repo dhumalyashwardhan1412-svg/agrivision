@@ -15,6 +15,8 @@ import { dealerV3Api, DealerProduct } from '../../services/dealerV3Api';
 import { reviewsApi } from '../../services/reviewsApi';
 import { Equipment, Shop, LowStockProduct, DemandInsightsResponse, UserRatingSummary } from '../../types';
 import { formatINR } from '../../utils/formatters';
+import { useLanguage } from '../../context/LanguageContext';
+import { translateDomainValue } from '../../utils/i18nDomain';
 
 const DealerAnalyticsSection = lazy(() =>
   import('../../components/analytics/DealerAnalyticsSection').then((m) => ({
@@ -23,6 +25,7 @@ const DealerAnalyticsSection = lazy(() =>
 );
 
 export const ShopkeeperDashboard: React.FC = () => {
+  const { t } = useLanguage();
   const [equipment, setEquipment] = useState<Equipment[]>([]);
   const [shops, setShops] = useState<Shop[]>([]);
   const [products, setProducts] = useState<DealerProduct[]>([]);
@@ -58,7 +61,7 @@ export const ShopkeeperDashboard: React.FC = () => {
       }
     } catch (err) {
       console.error('Failed to load shopkeeper dashboard:', err);
-      setError('Unable to load store outlets and rental equipment right now. Please try again.');
+      setError(t('dealer.dashboard.loadError', 'Unable to load store outlets and rental equipment right now. Please try again.'));
     } finally {
       setIsLoading(false);
     }
@@ -69,19 +72,19 @@ export const ShopkeeperDashboard: React.FC = () => {
   }, []);
 
   return (
-    <MotionPage className="space-y-6">
+    <MotionPage className="space-y-5">
       <PageHeader
         variant="dealer"
-        badge="INPUT DEALER & MACHINERY HUB"
+        badge={t('dealer.dashboard.badge', 'INPUT DEALER & MACHINERY HUB')}
         badgeIcon={Store}
-        title="Agri Supplies & Rental Fleet Control"
-        subtitle="Manage your store inventory of certified seeds, fertilizers, and custom hiring rental machinery."
+        title={t('dealer.dashboard.title', 'Agri Supplies & Rental Fleet Control')}
+        subtitle={t('dealer.dashboard.subtitle', 'Manage your store inventory of certified seeds, fertilizers, and custom hiring rental machinery.')}
       />
 
       {error && (
         <ErrorAlert
           variant="card"
-          title="Could Not Load Dealer Data"
+          title={t('dealer.dashboard.loadErrorTitle', 'Could Not Load Dealer Data')}
           message={error}
           onRetry={loadShopDashboard}
         />
@@ -94,34 +97,34 @@ export const ShopkeeperDashboard: React.FC = () => {
       <MotionGrid className="grid grid-cols-1 sm:grid-cols-3 gap-4" staggerDelay={0.08}>
         <MotionCard hoverEffect={false}>
           <StatCard
-            title="Fleet Machinery Available"
+            title={t('dealer.dashboard.fleetAvailable', 'Fleet Machinery Available')}
             value={equipment.length.toString()}
-            subtitle="Tractors, Drones, Levelers"
+            subtitle={t('dealer.dashboard.fleetSub', 'Tractors, Drones, Levelers')}
             icon={Wrench}
             color="amber"
           />
         </MotionCard>
         <MotionCard hoverEffect={false}>
           <StatCard
-            title="Managed Store Outlets"
+            title={t('dealer.dashboard.storeOutlets', 'Managed Store Outlets')}
             value={shops.length.toString()}
-            subtitle="GPS Mapped & Verified"
+            subtitle={t('dealer.dashboard.storeOutletsSub', 'GPS Mapped & Verified')}
             icon={Store}
             color="blue"
           />
         </MotionCard>
         <MotionCard hoverEffect={false}>
           <StatCard
-            title="Verified Store Rating"
+            title={t('dealer.dashboard.storeRating', 'Verified Store Rating')}
             value={
               ratingSummary && ratingSummary.total_reviews > 0
                 ? `${ratingSummary.average_rating.toFixed(1)} / 5.0`
-                : 'No Reviews Yet'
+                : t('dealer.dashboard.noReviewsYet', 'No Reviews Yet')
             }
             subtitle={
               ratingSummary && ratingSummary.total_reviews > 0
-                ? `${ratingSummary.total_reviews} verified farmer reviews`
-                : 'Completed store transactions populate ratings'
+                ? t('dealer.dashboard.verifiedReviewsCount', '{count} verified farmer reviews', { count: ratingSummary.total_reviews })
+                : t('dealer.dashboard.ratingPopulateNote', 'Completed store transactions populate ratings')
             }
             icon={Star}
             color="green"
@@ -145,11 +148,11 @@ export const ShopkeeperDashboard: React.FC = () => {
 
       {/* Rental Machinery List */}
       <MotionItem>
-        <Card className="p-6 dashboard-card-hover">
+        <Card className="p-5 dashboard-card-hover">
           <CardHeader>
             <div>
-              <CardTitle className="text-base">Registered Rental Machinery Fleet</CardTitle>
-              <CardDescription>Machinery available for local farmer booking</CardDescription>
+              <CardTitle className="text-base">{t('dealer.dashboard.fleetTableTitle', 'Registered Rental Machinery Fleet')}</CardTitle>
+              <CardDescription>{t('dealer.dashboard.fleetTableDesc', 'Machinery available for local farmer booking')}</CardDescription>
             </div>
           </CardHeader>
 
@@ -158,9 +161,9 @@ export const ShopkeeperDashboard: React.FC = () => {
           ) : equipment.length === 0 ? (
             <EmptyState
               icon={Wrench}
-              title="No Rental Equipment Listed"
-              description="Add tractors, harvesters, drones, or tillers to your fleet so local farmers can book custom hiring."
-              actionLabel="Manage Equipment"
+              title={t('dealer.dashboard.noEquipmentTitle', 'No Rental Equipment Listed')}
+              description={t('dealer.dashboard.noEquipmentDesc', 'Add custom hiring machinery from your Equipment Manager page.')}
+              actionLabel={t('dealer.dashboard.manageEquipment', 'Manage Equipment')}
               actionTo="/shopkeeper/equipment"
               className="border-0 shadow-none p-6"
             />
@@ -171,42 +174,43 @@ export const ShopkeeperDashboard: React.FC = () => {
               columns={[
                 {
                   key: 'name',
-                  header: 'Equipment Name',
+                  header: t('dealer.dashboard.colName', 'Equipment Name'),
                   render: (eq) => <span className="font-bold text-slate-900">{eq.name}</span>,
                 },
                 {
                   key: 'category',
-                  header: 'Category',
-                  render: (eq) => eq.category,
+                  header: t('dealer.dashboard.colCategory', 'Category'),
+                  render: (eq) => translateDomainValue('category', eq.category, t),
                 },
                 {
                   key: 'power',
-                  header: 'Power (HP)',
+                  header: t('dealer.dashboard.colPower', 'Power (HP)'),
                   render: (eq) => <span className="font-mono">{eq.power_hp ? `${eq.power_hp} HP` : 'N/A'}</span>,
                 },
                 {
                   key: 'daily',
-                  header: 'Daily Rate (INR)',
+                  header: t('dealer.dashboard.colDailyRate', 'Daily Rate (INR)'),
                   render: (eq) => <span className="font-mono font-bold text-amber-700">{formatINR(eq.daily_rental_rate_inr)}</span>,
                 },
                 {
                   key: 'hourly',
-                  header: 'Hourly Rate',
+                  header: t('dealer.dashboard.colHourlyRate', 'Hourly Rate'),
                   render: (eq) => <span className="font-mono font-semibold">{formatINR(eq.hourly_rental_rate_inr || eq.hourly_rate_inr || 0)}</span>,
                 },
                 {
                   key: 'avail',
-                  header: 'Availability',
-                  render: (eq) => (
-                    <Badge variant={(eq.is_available ?? eq.is_available_for_rent ?? true) ? 'green' : 'red'} size="sm">
-                      {(eq.is_available ?? eq.is_available_for_rent ?? true) ? (
-                        <span className="inline-flex items-center gap-1">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 status-dot-pulse" />
-                          AVAILABLE
-                        </span>
-                      ) : 'RENTED'}
+                  header: t('dealer.dashboard.colAvailability', 'Availability'),
+                  render: (eq) => {
+                    const isAvail = eq.is_available ?? eq.is_available_for_rent ?? true;
+                    return (
+                    <Badge variant={isAvail ? 'green' : 'red'} size="sm">
+                      {isAvail && (
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 status-dot-pulse mr-1 inline-block" />
+                      )}
+                      {translateDomainValue('status', isAvail ? 'AVAILABLE' : 'RENTED', t)}
                     </Badge>
-                  ),
+                    );
+                  },
                 },
               ]}
               renderMobileCard={(eq) => {
@@ -216,19 +220,19 @@ export const ShopkeeperDashboard: React.FC = () => {
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <div className="font-bold text-slate-900 text-sm">{eq.name}</div>
-                        <div className="text-slate-500">{eq.category}{eq.power_hp ? ` · ${eq.power_hp} HP` : ''}</div>
+                        <div className="text-slate-500">{translateDomainValue('category', eq.category, t)}{eq.power_hp ? ` · ${eq.power_hp} HP` : ''}</div>
                       </div>
                       <Badge variant={avail ? 'green' : 'red'} size="sm">
-                        {avail ? 'AVAILABLE' : 'RENTED'}
+                        {translateDomainValue('status', avail ? 'AVAILABLE' : 'RENTED', t)}
                       </Badge>
                     </div>
                     <div className="flex items-center justify-between pt-2 border-t border-slate-100">
                       <div>
-                        <span className="text-[10px] text-slate-400 block">Daily Rate</span>
+                        <span className="text-[10px] text-slate-400 block">{t('dealer.dashboard.colDailyRate', 'Daily Rate')}</span>
                         <span className="font-mono font-bold text-amber-700">{formatINR(eq.daily_rental_rate_inr)}</span>
                       </div>
                       <div className="text-right">
-                        <span className="text-[10px] text-slate-400 block">Hourly Rate</span>
+                        <span className="text-[10px] text-slate-400 block">{t('dealer.dashboard.colHourlyRate', 'Hourly Rate')}</span>
                         <span className="font-mono font-semibold text-slate-800">{formatINR(eq.hourly_rental_rate_inr || eq.hourly_rate_inr || 0)}</span>
                       </div>
                     </div>

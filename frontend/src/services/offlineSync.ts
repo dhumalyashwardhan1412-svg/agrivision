@@ -1,11 +1,9 @@
-import axios from 'axios';
+import api from './api';
 import {
   getPendingOfflineMutations,
   clearSyncedMutations,
   OfflineMutationQueueItem
 } from '../utils/offlineStorage';
-
-const API_BASE = '/api/v1';
 
 export async function syncPendingMutationsNow(): Promise<{
   processed: number;
@@ -23,16 +21,10 @@ export async function syncPendingMutationsNow(): Promise<{
   }
 
   try {
-    const response = await axios.post(
-      `${API_BASE}/offline/sync`,
-      {
-        client_session_id: 'session-' + Date.now(),
-        items: pending
-      },
-      {
-        headers: { Authorization: `Bearer ${token}` }
-      }
-    );
+    const response = await api.post('/offline/sync', {
+      client_session_id: 'session-' + Date.now(),
+      items: pending
+    });
 
     const result = response.data;
     const syncedIds = (result.results || [])

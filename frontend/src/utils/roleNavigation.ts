@@ -1,5 +1,7 @@
 import { UserRole } from '../types';
 
+type TranslateFn = (key: string, defaultText?: string) => string;
+
 /**
  * Returns the canonical dashboard home path for a given user role.
  */
@@ -22,18 +24,22 @@ export function getDashboardRouteForRole(role?: UserRole | string | null): strin
 /**
  * Returns a human-readable dashboard label for a given user role.
  */
-export function getRoleDisplayLabel(role?: UserRole | string | null): string {
+export function getRoleDisplayLabel(
+  role?: UserRole | string | null,
+  t?: TranslateFn
+): string {
   const normalized = (role || '').toString().toUpperCase();
+  const tr = (k: string, def: string) => (t ? t(k, def) : def);
   switch (normalized) {
     case 'FARMER':
-      return 'Farmer Dashboard';
+      return tr('roles.farmerDashboard', 'Farmer Dashboard');
     case 'CUSTOMER':
-      return 'Buyer Dashboard';
+      return tr('roles.buyerDashboard', 'Buyer Dashboard');
     case 'SHOPKEEPER':
-      return 'Dealer Dashboard';
+      return tr('roles.dealerDashboard', 'Dealer Dashboard');
     case 'ADMIN':
-      return 'Admin Dashboard';
+      return tr('roles.adminDashboard', 'Admin Dashboard');
     default:
-      return 'Dashboard';
+      return tr('roles.dashboard', 'Dashboard');
   }
 }

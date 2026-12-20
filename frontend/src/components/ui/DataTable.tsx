@@ -4,6 +4,7 @@ import { Inbox } from 'lucide-react';
 import { TableSkeleton } from './Skeleton';
 import { EmptyState } from './EmptyState';
 import { ErrorAlert } from './ErrorAlert';
+import { useLanguage } from '../../context/LanguageContext';
 
 export interface DataTableColumn<T> {
   key: string;
@@ -40,14 +41,15 @@ export function DataTable<T>({
   skeletonRows = 5,
   error = null,
   onRetry,
-  emptyTitle = 'No Records Found',
-  emptyDescription = 'Try adjusting your search or filter settings.',
+  emptyTitle,
+  emptyDescription,
   emptyActionLabel,
   onEmptyAction,
   onRowClick,
   renderMobileCard,
   className,
 }: DataTableProps<T>) {
+  const { t } = useLanguage();
   const [isDesktop, setIsDesktop] = useState<boolean>(() =>
     typeof window !== 'undefined' && typeof window.matchMedia === 'function'
       ? window.matchMedia('(min-width: 768px)').matches
@@ -79,8 +81,8 @@ export function DataTable<T>({
     return (
       <EmptyState
         icon={Inbox}
-        title={emptyTitle}
-        description={emptyDescription}
+        title={emptyTitle || t('ui.noRecordsFound', 'No Records Found')}
+        description={emptyDescription || t('ui.adjustSearchFilter', 'Try adjusting your search or filter settings.')}
         actionLabel={emptyActionLabel}
         onAction={onEmptyAction}
         className={className}

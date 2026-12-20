@@ -25,6 +25,7 @@ import { cropApi } from '../../services/cropApi';
 import { Crop } from '../../types';
 import { formatINR } from '../../utils/formatters';
 import { getDashboardRouteForRole, getRoleDisplayLabel } from '../../utils/roleNavigation';
+import { localizeProfitRating, translateCropName, translateDomainValue } from '../../utils/i18nDomain';
 import loginFarmlandBg from '../../assets/login-farmland-bg.jpg';
 
 export const LandingPage: React.FC = () => {
@@ -32,7 +33,7 @@ export const LandingPage: React.FC = () => {
   const { t } = useLanguage();
   const navigate = useNavigate();
   const dashboardRoute = getDashboardRouteForRole(user?.role || role);
-  const dashboardLabel = getRoleDisplayLabel(user?.role || role);
+  const dashboardLabel = getRoleDisplayLabel(user?.role || role, t);
   const [crops, setCrops] = useState<Crop[]>([]);
   const [selectedCrop, setSelectedCrop] = useState<string>('Tomato');
   const [calcArea, setCalcArea] = useState<number>(2.0);
@@ -98,20 +99,20 @@ export const LandingPage: React.FC = () => {
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
               </span>
               <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
-              <span>AI-POWERED PRECISION AGRICULTURE</span>
+              <span>{t('landing.heroBadge', 'AI-POWERED PRECISION AGRICULTURE')}</span>
             </div>
 
             {/* Main Heading */}
             <h1 className="text-3xl sm:text-5xl lg:text-7xl font-black text-white tracking-tight max-w-5xl mx-auto leading-[1.1]">
-              The Future of Farming <br className="hidden sm:inline" />
-              <span className="bg-gradient-to-r from-emerald-400 via-teal-300 to-emerald-200 bg-clip-text text-transparent">
-                Starts With AgriVision.
-              </span>
+              {t('landing.heroTitle', 'The Future of Farming Starts With AgriVision.')}
             </h1>
 
             {/* Supporting Text */}
             <p className="mt-6 text-base sm:text-xl text-slate-300 max-w-3xl mx-auto leading-relaxed font-normal">
-              Make smarter farming decisions with AI-powered crop recommendations, soil insights, real-time mandi prices, and direct agricultural markets.
+              {t(
+                'landing.heroDesc',
+                'AgriVision combines scientific soil analysis, hybrid multi-factor crop recommendations, real-time APMC mandi intelligence, and direct marketplace commerce in one platform.'
+              )}
             </p>
 
             {/* CTA Buttons */}
@@ -122,7 +123,11 @@ export const LandingPage: React.FC = () => {
                 className="group w-full sm:w-auto px-6 sm:px-8 py-4 bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-500 hover:to-emerald-400 text-slate-950 font-black text-sm rounded-2xl shadow-xl shadow-emerald-500/20 transition-all duration-200 transform hover:-translate-y-0.5 motion-reduce:transition-none flex items-center justify-center gap-2.5 cursor-pointer"
               >
                 <Sprout className="w-5 h-5 text-slate-950" aria-hidden="true" />
-                <span>{user ? `Go to ${dashboardLabel}` : 'Explore AgriVision'}</span>
+                <span>
+                  {user
+                    ? t('landing.goToWorkspace', 'Go to {workspace}', { workspace: dashboardLabel })
+                    : t('landing.exploreAgriVision', 'Explore AgriVision')}
+                </span>
                 <ArrowRight className="w-4 h-4 text-slate-950 transition-transform group-hover:translate-x-1 motion-reduce:transition-none" aria-hidden="true" />
               </button>
 
@@ -132,7 +137,7 @@ export const LandingPage: React.FC = () => {
                 className="w-full sm:w-auto px-6 sm:px-8 py-4 bg-white/10 hover:bg-white/15 text-white font-bold text-sm rounded-2xl border border-white/20 backdrop-blur-md transition-all duration-200 hover:border-emerald-400/40 flex items-center justify-center gap-2.5 cursor-pointer"
               >
                 <ShoppingBag className="w-5 h-5 text-emerald-400" />
-                <span>Explore Marketplace</span>
+                <span>{t('landing.browseMarketplace', 'Explore Marketplace')}</span>
               </button>
             </div>
 
@@ -140,15 +145,15 @@ export const LandingPage: React.FC = () => {
             <div className="pt-10 flex flex-wrap items-center justify-center gap-3 text-xs font-semibold text-slate-300">
               <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/5 border border-white/10 backdrop-blur-md">
                 <Sprout className="w-4 h-4 text-emerald-400 shrink-0" aria-hidden="true" />
-                <span>AI-Powered Crop Recommendations</span>
+                <span>{t('landing.pillCropRecs', 'AI-Powered Crop Recommendations')}</span>
               </div>
               <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/5 border border-white/10 backdrop-blur-md">
                 <TrendingUp className="w-4 h-4 text-sky-400 shrink-0" aria-hidden="true" />
-                <span>Real-Time Mandi Intelligence</span>
+                <span>{t('landing.pillMandi', 'Real-Time Mandi Intelligence')}</span>
               </div>
               <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/5 border border-white/10 backdrop-blur-md">
                 <Handshake className="w-4 h-4 text-teal-400 shrink-0" aria-hidden="true" />
-                <span>Direct Farmer-to-Buyer Marketplace</span>
+                <span>{t('landing.pillDirectMarket', 'Direct Farmer-to-Buyer Marketplace')}</span>
               </div>
             </div>
           </motion.div>
@@ -173,7 +178,7 @@ export const LandingPage: React.FC = () => {
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-black text-white tracking-tight">25+</div>
-              <div className="text-xs font-semibold text-slate-400 mt-0.5 leading-tight">Crop Agro-Ecological Models</div>
+              <div className="text-xs font-semibold text-slate-400 mt-0.5 leading-tight">{t('landing.statModels', 'Crop Agro-Ecological Models')}</div>
             </div>
           </div>
 
@@ -184,7 +189,7 @@ export const LandingPage: React.FC = () => {
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-black text-sky-300 tracking-tight">100%</div>
-              <div className="text-xs font-semibold text-slate-400 mt-0.5 leading-tight">Verified Agmarknet Data</div>
+              <div className="text-xs font-semibold text-slate-400 mt-0.5 leading-tight">{t('landing.statVerified', 'Verified Agmarknet Data')}</div>
             </div>
           </div>
 
@@ -195,7 +200,7 @@ export const LandingPage: React.FC = () => {
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-black text-amber-300 tracking-tight">50+</div>
-              <div className="text-xs font-semibold text-slate-400 mt-0.5 leading-tight">APMC Mandis Tracked</div>
+              <div className="text-xs font-semibold text-slate-400 mt-0.5 leading-tight">{t('landing.statsMandis', 'APMC Mandis Tracked')}</div>
             </div>
           </div>
 
@@ -206,7 +211,7 @@ export const LandingPage: React.FC = () => {
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-black text-teal-300 tracking-tight">0%</div>
-              <div className="text-xs font-semibold text-slate-400 mt-0.5 leading-tight">Direct Farm Middleman Fee</div>
+              <div className="text-xs font-semibold text-slate-400 mt-0.5 leading-tight">{t('landing.statFee', 'Direct Farm Middleman Fee')}</div>
             </div>
           </div>
         </motion.div>
@@ -219,14 +224,13 @@ export const LandingPage: React.FC = () => {
         <div className="text-center max-w-3xl mx-auto mb-16 space-y-3">
           <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-bold uppercase tracking-wider">
             <Layers className="w-3.5 h-3.5 text-emerald-400" />
-            <span>PRECISION AGRONOMY WORKFLOW</span>
+            <span>{t('landing.journeyBadge', 'PRECISION AGRONOMY WORKFLOW')}</span>
           </div>
           <h2 className="text-3xl sm:text-5xl font-black text-white tracking-tight">
-            Smarter Decisions. <br />
-            <span className="text-emerald-400">Stronger Harvests.</span>
+            {t('landing.journeyTitle', 'Smarter Decisions. Stronger Harvests.')}
           </h2>
           <p className="text-sm sm:text-base text-slate-400 leading-relaxed max-w-2xl mx-auto">
-            How AgriVision transforms traditional cultivation into a predictive, profitable agricultural enterprise from soil assay to market sale.
+            {t('landing.footerDesc', 'How AgriVision transforms traditional cultivation into a predictive, profitable agricultural enterprise from soil assay to market sale.')}
           </p>
         </div>
 
@@ -246,14 +250,14 @@ export const LandingPage: React.FC = () => {
                   01
                 </span>
               </div>
-              <h3 className="text-xl font-bold text-white tracking-tight">Smart Farm & Soil Profiling</h3>
+              <h3 className="text-xl font-bold text-white tracking-tight">{t('landing.step1Title', 'Smart Farm & Soil Profiling')}</h3>
               <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">
-                Record native soil parameters (N, P, K, pH, organic carbon) and agro-climatic zones. Receive certified organic and micronutrient amendment prescriptions tailored to your plot.
+                {t('landing.step1Desc', 'Record native soil parameters and agro-climatic zones. Get customized organic and micronutrient amendment prescriptions.')}
               </p>
             </div>
             <div className="pt-4 border-t border-white/5 flex items-center gap-2 text-xs font-bold text-emerald-400">
               <ShieldCheck className="w-4 h-4 text-emerald-400" />
-              <span>Certified Agronomic Baseline</span>
+              <span>{t('landing.step1Tag', 'Certified Agronomic Baseline')}</span>
             </div>
           </motion.div>
 
@@ -272,14 +276,14 @@ export const LandingPage: React.FC = () => {
                   02
                 </span>
               </div>
-              <h3 className="text-xl font-bold text-white tracking-tight">AI Crop Recommendations</h3>
+              <h3 className="text-xl font-bold text-white tracking-tight">{t('landing.step2Title', 'AI Crop Recommendations')}</h3>
               <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">
-                No blind guessing. Our algorithmic scoring engine evaluates Soil compatibility + Climate + Water availability + APMC Mandi pricing + Net ROI minus Pest Risk to rank optimal crops.
+                {t('landing.step2Desc', 'Our hybrid scoring engine evaluates Soil compatibility + Climate + Water availability + Market pricing + Net ROI - Pest Risk.')}
               </p>
             </div>
             <div className="pt-4 border-t border-white/5 flex items-center gap-2 text-xs font-bold text-sky-400">
               <Cpu className="w-4 h-4 text-sky-400" />
-              <span>Hybrid Multi-Factor Scoring Engine</span>
+              <span>{t('landing.step2Tag', 'Configurable Multi-Parameter Engine')}</span>
             </div>
           </motion.div>
 
@@ -298,14 +302,14 @@ export const LandingPage: React.FC = () => {
                   03
                 </span>
               </div>
-              <h3 className="text-xl font-bold text-white tracking-tight">Automated Crop Calendar</h3>
+              <h3 className="text-xl font-bold text-white tracking-tight">{t('landing.step3Title', 'Automated Crop Calendar')}</h3>
               <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">
-                Receive day-by-day precision schedules for seed treatment, basal dose, irrigation intervals, pest scouting windows, and optimal harvesting dates for maximum farmgate realization.
+                {t('landing.step3Desc', 'Get day-by-day precision schedules for seed treatment, basal dose, irrigation intervals, pest scouting, and harvesting.')}
               </p>
             </div>
             <div className="pt-4 border-t border-white/5 flex items-center gap-2 text-xs font-bold text-teal-400">
               <Clock className="w-4 h-4 text-teal-400" />
-              <span>Organic & Modern Dual Schedules</span>
+              <span>{t('landing.step3Tag', 'Organic & Modern Dual Schedules')}</span>
             </div>
           </motion.div>
         </div>
@@ -324,22 +328,21 @@ export const LandingPage: React.FC = () => {
             <div className="lg:col-span-6 space-y-6">
               <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/15 text-emerald-300 text-xs font-bold border border-emerald-500/30">
                 <Calculator className="w-3.5 h-3.5 text-emerald-400" />
-                <span>PRECISION FINANCIAL DASHBOARD</span>
+                <span>{t('landing.simBadge', 'PRECISION FINANCIAL DASHBOARD')}</span>
               </div>
 
               <h3 className="text-2xl sm:text-4xl font-extrabold text-white tracking-tight leading-tight">
-                Interactive ROI & <br />
-                <span className="text-emerald-400">Profitability Simulator</span>
+                {t('landing.interactiveTitle', 'Interactive ROI & Profitability Simulator')}
               </h3>
 
               <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                Experience how scientific inputs and mandi price intelligence multiply farmer returns. Test different crop models and acreage to forecast gross revenue and net profit.
+                {t('landing.interactiveSubtitle', 'Experience how precision inputs and mandi intelligence multiply farmer profits.')}
               </p>
 
               {/* Crop Selection */}
               <div className="space-y-2.5 pt-2">
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-400">
-                  Select Crop:
+                  {t('landing.selectCrop', 'Select Crop:')}
                 </label>
                 <div className="flex flex-wrap gap-2">
                   {['Tomato', 'Wheat', 'Basmati Rice', 'Onion', 'Potato', 'Mustard'].map((c) => (
@@ -353,7 +356,7 @@ export const LandingPage: React.FC = () => {
                           : 'bg-white/5 border border-white/10 text-slate-300 hover:bg-white/10'
                       }`}
                     >
-                      {c}
+                      {translateCropName(c, t)}
                     </button>
                   ))}
                 </div>
@@ -362,9 +365,9 @@ export const LandingPage: React.FC = () => {
               {/* Land Area Slider */}
               <div className="space-y-2.5 pt-2">
                 <div className="flex justify-between items-center text-xs font-bold">
-                  <span className="uppercase tracking-wider text-slate-400">Land Area:</span>
+                  <span className="uppercase tracking-wider text-slate-400">{t('landing.landArea', 'Land Area:')}</span>
                   <span className="px-3 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-mono text-sm">
-                    {calcArea} Acres
+                    {calcArea} {t('common.acres', 'Acres')}
                   </span>
                 </div>
                 <input
@@ -377,9 +380,9 @@ export const LandingPage: React.FC = () => {
                   className="w-full h-2.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-emerald-500 border border-white/10"
                 />
                 <div className="flex justify-between text-[11px] text-slate-500 font-mono">
-                  <span>0.5 Acre</span>
-                  <span>5.0 Acres</span>
-                  <span>10.0 Acres</span>
+                  <span>0.5 {t('common.acre', 'Acre')}</span>
+                  <span>5.0 {t('common.acres', 'Acres')}</span>
+                  <span>10.0 {t('common.acres', 'Acres')}</span>
                 </div>
               </div>
             </div>
@@ -392,28 +395,28 @@ export const LandingPage: React.FC = () => {
                   <div className="flex items-center justify-between pb-4 border-b border-white/10">
                     <div>
                       <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                        Forecast Model
+                        {t('landing.forecastModel', 'Forecast Model')}
                       </span>
                       <span className="font-extrabold text-lg text-white">
-                        {selectedCrop} ({calcArea} Acres)
+                        {translateCropName(selectedCrop, t)} ({calcArea} {t('common.acres', 'Acres')})
                       </span>
                     </div>
                     <span className="px-3 py-1 text-xs font-black bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 rounded-xl uppercase tracking-wider">
-                      {profitEstimate.profitability_rating}
+                      {localizeProfitRating(profitEstimate.profitability_rating, t)}
                     </span>
                   </div>
 
                   {/* 2-Column Metrics */}
                   <div className="grid grid-cols-2 gap-4">
                     <div className="p-4 rounded-2xl bg-black/40 border border-rose-500/20">
-                      <span className="text-[11px] font-semibold text-rose-300/80 block">Total Input Cost</span>
+                      <span className="text-[11px] font-semibold text-rose-300/80 block">{t('landing.totalInputCost', 'Total Input Cost')}</span>
                       <span className="text-xl sm:text-2xl font-black text-rose-300 mt-1 block">
                         {formatINR(profitEstimate.cost_breakdown?.total_cost_inr || 0)}
                       </span>
                     </div>
 
                     <div className="p-4 rounded-2xl bg-black/40 border border-sky-500/20">
-                      <span className="text-[11px] font-semibold text-sky-300/80 block">Expected Gross Revenue</span>
+                      <span className="text-[11px] font-semibold text-sky-300/80 block">{t('landing.grossRevenue', 'Expected Gross Revenue')}</span>
                       <span className="text-xl sm:text-2xl font-black text-sky-300 mt-1 block">
                         {formatINR(profitEstimate.expected_revenue_inr || 0)}
                       </span>
@@ -423,29 +426,30 @@ export const LandingPage: React.FC = () => {
                   {/* Highlight Net Profit Card */}
                   <div className="p-5 sm:p-6 rounded-2xl bg-gradient-to-r from-emerald-950/60 to-teal-950/40 border border-emerald-500/30 space-y-2">
                     <span className="text-xs font-bold uppercase tracking-wider text-emerald-300/90 block">
-                      Estimated Net Profit
+                      {t('landing.estimatedNetProfit', 'Estimated Net Profit')}
                     </span>
                     <span className="text-3xl sm:text-4xl font-black text-emerald-400 tracking-tight block">
                       {formatINR(profitEstimate.estimated_profit_inr || 0)}
                     </span>
                     <div className="pt-2 flex flex-wrap items-center gap-3 text-xs text-slate-300">
                       <span className="px-2.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-500/30">
-                        {profitEstimate.return_on_investment_roi_percent}% Net ROI
+                        {profitEstimate.return_on_investment_roi_percent}% {t('landing.netRoi', 'Net ROI')}
                       </span>
                       <span className="text-slate-400">
-                        Break-even: <strong className="text-white">₹{profitEstimate.break_even_price_per_kg}/kg</strong>
+                        {t('landing.breakEvenLabel', 'Break-even:')}{' '}
+                        <strong className="text-white">₹{profitEstimate.break_even_price_per_kg}{t('common.perKg', '/kg')}</strong>
                       </span>
                     </div>
                   </div>
 
                   <p className="text-[11px] text-slate-400 italic">
-                    * Values are agronomic estimates calculated using PAU/ICAR benchmarks and live APMC mandi indices. Regional soil & weather variations apply.
+                    * {t('landing.simDisclaimer', 'Projections are estimated agro-economic models. Actual yields and APMC rates vary by season.')}
                   </p>
                 </div>
               ) : (
                 <div className="p-12 text-center text-slate-400 bg-black/30 rounded-3xl border border-white/5">
                   <Calculator className="w-8 h-8 text-emerald-400 mx-auto animate-pulse mb-3" />
-                  <span>Loading financial forecast...</span>
+                  <span>{t('landing.loadingForecast', 'Loading financial forecast...')}</span>
                 </div>
               )}
             </div>
@@ -461,13 +465,13 @@ export const LandingPage: React.FC = () => {
           <div className="space-y-2">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-bold uppercase tracking-wider">
               <ShoppingBag className="w-3.5 h-3.5 text-emerald-400" />
-              <span>DIRECT FROM FARM</span>
+              <span>{t('landing.marketBadge', 'DIRECT FROM FARM')}</span>
             </div>
             <h2 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
-              Fresh Harvest Marketplace
+              {t('landing.marketHeading', 'Fresh Harvest Marketplace')}
             </h2>
             <p className="text-xs sm:text-sm text-slate-400">
-              Direct farmer-to-buyer commerce with transparent farmgate prices and zero intermediaries.
+              {t('marketplace.subtitle', 'Direct farmer-to-buyer commerce with transparent farmgate prices and zero intermediaries.')}
             </p>
           </div>
 
@@ -475,7 +479,7 @@ export const LandingPage: React.FC = () => {
             to="/marketplace"
             className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white text-xs font-bold transition-all hover:border-emerald-400/40"
           >
-            <span>Browse All Produce</span>
+            <span>{t('landing.browseAllProduce', 'Browse All Produce')}</span>
             <ArrowRight className="w-4 h-4 text-emerald-400" />
           </Link>
         </div>
@@ -492,7 +496,7 @@ export const LandingPage: React.FC = () => {
               <div className="relative h-48 overflow-hidden bg-slate-900">
                 <img
                   src={crop.image_url}
-                  alt={crop.name}
+                  alt={translateCropName(crop.name, t)}
                   loading="lazy"
                   decoding="async"
                   className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
@@ -500,11 +504,11 @@ export const LandingPage: React.FC = () => {
                 <div className="absolute inset-0 bg-gradient-to-t from-[#0D1F18] via-transparent to-transparent opacity-80" />
                 <div className="absolute top-3.5 left-3.5">
                   <span className="px-3 py-1 rounded-full bg-emerald-950/80 border border-emerald-500/30 text-emerald-300 text-[11px] font-bold uppercase tracking-wider backdrop-blur-md">
-                    {crop.category}
+                    {translateDomainValue('category', crop.category, t)}
                   </span>
                 </div>
                 <div className="absolute bottom-3 right-3 bg-black/70 backdrop-blur-md px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-200 border border-white/10">
-                  {crop.duration_days} Days
+                  {crop.duration_days} {t('common.days', 'Days')}
                 </div>
               </div>
 
@@ -512,7 +516,7 @@ export const LandingPage: React.FC = () => {
               <div className="p-6 space-y-4 flex-1 flex flex-col justify-between">
                 <div>
                   <h4 className="font-bold text-lg text-white group-hover:text-emerald-400 transition-colors">
-                    {crop.name}
+                    {translateCropName(crop.name, t)}
                   </h4>
                   <p className="text-xs text-slate-400 line-clamp-2 mt-1.5 leading-relaxed font-normal">
                     {crop.description}
@@ -522,11 +526,11 @@ export const LandingPage: React.FC = () => {
                 <div className="pt-4 border-t border-white/5 flex items-center justify-between">
                   <div>
                     <span className="text-[10px] uppercase tracking-wider text-slate-500 block font-semibold">
-                      Benchmark Price
+                      {t('landing.benchmarkPrice', 'Benchmark Price')}
                     </span>
                     <span className="text-lg font-black text-white">
                       ₹{crop.benchmark_market_price_per_kg}
-                      <span className="text-xs text-slate-400 font-normal">/kg</span>
+                      <span className="text-xs text-slate-400 font-normal">{t('common.perKg', '/kg')}</span>
                     </span>
                   </div>
 
@@ -534,7 +538,7 @@ export const LandingPage: React.FC = () => {
                     to="/marketplace"
                     className="px-4 py-2 bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-slate-950 text-xs font-bold rounded-xl border border-emerald-500/30 transition-all flex items-center gap-1.5"
                   >
-                    <span>Browse</span>
+                    <span>{t('landing.browseBtn', 'Browse')}</span>
                     <ArrowUpRight className="w-3.5 h-3.5" />
                   </Link>
                 </div>
@@ -560,18 +564,15 @@ export const LandingPage: React.FC = () => {
           <div className="relative z-10 max-w-3xl mx-auto space-y-6">
             <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-bold uppercase tracking-widest border border-emerald-400/30 backdrop-blur-md">
               <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
-              <span>TRANSFORM YOUR AGRICULTURE TODAY</span>
+              <span>{t('landing.ctaTitle', 'TRANSFORM YOUR AGRICULTURE TODAY')}</span>
             </div>
 
             <h2 className="text-3xl sm:text-5xl font-black text-white tracking-tight leading-tight">
-              Grow Smarter. <br />
-              <span className="bg-gradient-to-r from-emerald-400 via-teal-300 to-emerald-200 bg-clip-text text-transparent">
-                Build a Better Future.
-              </span>
+              {t('landing.ctaHeading', 'Grow Smarter. Build a Better Future.')}
             </h2>
 
             <p className="text-xs sm:text-base text-emerald-100/90 leading-relaxed max-w-2xl mx-auto font-normal">
-              Bring precision agriculture, market intelligence, and direct agricultural commerce together with AgriVision.
+              {t('landing.ctaDesc', 'Join thousands of progressive farmers, FPOs, and direct buyers utilizing AgriVision for precision agronomy and fair trade.')}
             </p>
 
             <div className="pt-4 flex flex-wrap items-center justify-center gap-4">
@@ -580,7 +581,9 @@ export const LandingPage: React.FC = () => {
                 onClick={() => navigate(user ? dashboardRoute : '/register')}
                 className="px-8 py-4 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm rounded-2xl shadow-xl shadow-emerald-500/30 transition transform hover:-translate-y-0.5 motion-reduce:transition-none cursor-pointer"
               >
-                {user ? `Go to ${dashboardLabel}` : 'Get Started'}
+                {user
+                  ? t('landing.goToWorkspace', 'Go to {workspace}', { workspace: dashboardLabel })
+                  : t('landing.ctaButton', 'Get Started')}
               </button>
 
               <button
@@ -588,7 +591,7 @@ export const LandingPage: React.FC = () => {
                 onClick={() => navigate('/marketplace')}
                 className="px-8 py-4 bg-white/10 hover:bg-white/15 text-white font-bold text-sm rounded-2xl border border-white/20 backdrop-blur-md transition-all cursor-pointer"
               >
-                Explore Marketplace
+                {t('landing.browseMarketplace', 'Explore Marketplace')}
               </button>
             </div>
           </div>

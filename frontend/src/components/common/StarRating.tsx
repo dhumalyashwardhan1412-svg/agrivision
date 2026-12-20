@@ -1,5 +1,6 @@
 import React from 'react';
 import { Star } from 'lucide-react';
+import { useLanguage } from '../../context/LanguageContext';
 
 interface StarRatingProps {
   value: number; // 0 to 5
@@ -20,6 +21,7 @@ export const StarRating: React.FC<StarRatingProps> = ({
   showScore = false,
   className = ''
 }) => {
+  const { t } = useLanguage();
   const sizeClasses = {
     sm: 'w-3.5 h-3.5',
     md: 'w-4 h-4',
@@ -32,8 +34,8 @@ export const StarRating: React.FC<StarRatingProps> = ({
       role={readOnly ? 'img' : 'group'}
       aria-label={
         readOnly
-          ? `Rated ${Number(value).toFixed(1)} out of ${maxStars} stars`
-          : 'Star rating selector'
+          ? t('ui.rating.ratedAria', 'Rated {rating} out of {max} stars', { rating: Number(value).toFixed(1), max: maxStars })
+          : t('ui.rating.selectorAria', 'Star rating selector')
       }
     >
       {Array.from({ length: maxStars }).map((_, idx) => {
@@ -60,7 +62,7 @@ export const StarRating: React.FC<StarRatingProps> = ({
           <button
             type="button"
             key={idx}
-            aria-label={`Rate ${starNumber} out of ${maxStars} stars`}
+            aria-label={t('ui.rating.rateAria', 'Rate {value} out of {max} stars', { value: starNumber, max: maxStars })}
             aria-pressed={starNumber === Math.round(value)}
             onClick={() => onChange && onChange(starNumber)}
             className="cursor-pointer hover:scale-110 transition-transform motion-reduce:transition-none motion-reduce:hover:scale-100 p-0.5 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"

@@ -28,6 +28,8 @@ import {
   useChartAnimation,
 } from '../charts/chartUtils';
 import { EmptyState } from '../ui/EmptyState';
+import { useLanguage } from '../../context/LanguageContext';
+import { translateCropName, translateDomainValue } from '../../utils/i18nDomain';
 
 interface CustomerAnalyticsSectionProps {
   orders: Order[];
@@ -38,6 +40,7 @@ type RangeFilter = 'ALL' | 'LAST_30_DAYS' | 'PAID_ONLY';
 const CATEGORY_COLORS = ['#16a34a', '#0284c7', '#d97706', '#7c3aed', '#0d9488', '#475569'];
 
 export const CustomerAnalyticsSection: React.FC<CustomerAnalyticsSectionProps> = React.memo(({ orders }) => {
+  const { t, language } = useLanguage();
   const [range, setRange] = useState<RangeFilter>('ALL');
   const animate = useChartAnimation();
 
@@ -61,13 +64,13 @@ export const CustomerAnalyticsSection: React.FC<CustomerAnalyticsSectionProps> =
       (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
     );
     return sorted.slice(-10).map((o) => ({
-      label: formatShortDate(o.created_at) || `#${o.order_number.slice(-4)}`,
+      label: formatShortDate(o.created_at, language) || `#${o.order_number.slice(-4)}`,
       orderNumber: o.order_number,
       amount: Number(o.total_amount_inr) || 0,
       status: o.status,
       paymentStatus: o.payment_status || 'PENDING',
     }));
-  }, [filteredOrders]);
+  }, [filteredOrders, language]);
 
   const produceBreakdown = useMemo(() => {
     const map = new Map<string, number>();
@@ -75,13 +78,15 @@ export const CustomerAnalyticsSection: React.FC<CustomerAnalyticsSectionProps> =
       if (order.status === 'CANCELLED') return;
       if (order.items && order.items.length > 0) {
         order.items.forEach((item) => {
-          const name = item.crop_name || item.item_title || 'Farm Produce';
+          const rawName = item.crop_name || item.item_title || t('analytics.customer.farmProduceFallback', 'Farm Produce');
+          const name = translateCropName(rawName, t);
           const amt =
             Number(item.total_price ?? item.subtotal_inr ?? item.quantity * item.unit_price) || 0;
           map.set(name, (map.get(name) || 0) + (amt > 0 ? amt : Number(order.total_amount_inr) || 0));
         });
       } else {
-        map.set('Direct Harvest', (map.get('Direct Harvest') || 0) + (Number(order.total_amount_inr) || 0));
+        const directLabel = t('analytics.customer.directHarvestFallback', 'Direct Harvest');
+        map.set(directLabel, (map.get(directLabel) || 0) + (Number(order.total_amount_inr) || 0));
       }
     });
     const rows = Array.from(map.entries())
@@ -90,7 +95,7 @@ export const CustomerAnalyticsSection: React.FC<CustomerAnalyticsSectionProps> =
       .slice(0, 6);
     const total = rows.reduce((s, r) => s + r.value, 0);
     return { rows, total };
-  }, [filteredOrders]);
+  }, [filteredOrders, t]);
 
   const statusCounts = useMemo(() => {
     const counts = { delivered: 0, active: 0, pendingPayment: 0, cancelled: 0 };
@@ -104,11 +109,11 @@ export const CustomerAnalyticsSection: React.FC<CustomerAnalyticsSectionProps> =
   }, [filteredOrders]);
 
   const filterButtons = (
-    <div className="inline-flex items-center rounded-xl bg-slate-100 p-1 gap-1" role="group" aria-label="Analytics filter">
+    <div className="inline-flex items-center rounded-xl bg-slate-100 p-1 gap-1" role="group" aria-label={t('analytics.customer.filterAria', 'Analytics filter')}>
       {[
-        { id: 'ALL' as const, label: 'All Orders' },
-        { id: 'LAST_30_DAYS' as const, label: '30 Days' },
-        { id: 'PAID_ONLY' as const, label: 'Paid Only' },
+        { id: 'ALL' as const, label: t('analytics.customer.allOrders', 'All Orders') },
+        { id: 'LAST_30_DAYS' as const, label: t('analytics.customer.days30', '30 Days') },
+        { id: 'PAID_ONLY' as const, label: t('analytics.customer.paidOnly', 'Paid Only') },
       ].map((btn) => (
         <button
           key={btn.id}
@@ -125,25 +130,21 @@ export const CustomerAnalyticsSection: React.FC<CustomerAnalyticsSectionProps> =
   );
 
   return (
-    <section aria-label="Buyer Purchase & Spending Analytics" className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <section aria-label={t('analytics.customer.title', 'Buyer Purchase & Spending Analytics')} className="grid grid-cols-1 lg:grid-cols-2 gap-5">
       <ChartCard
-        badge="SPENDING OVERVIEW"
+        badge={t('analytics.customer.spendingBadge', 'SPENDING OVERVIEW')}
         badgeVariant="blue"
         icon={IndianRupee}
-        title="Purchase & Spending History"
-        subtitle="Order values over time based on your direct farm purchases"
+        title={t('analytics.customer.spendingTitle', 'Purchase & Spending History')}
+        subtitle={t('analytics.customer.title', 'Buyer Purchase & Spending Analytics')}
         actions={filterButtons}
       >
         {spendingSeries.length === 0 ? (
           <EmptyState
             icon={ShoppingBag}
-            title="No Purchase History for Filter"
-            description={
-              orders.length === 0
-                ? 'Place your first direct harvest order to view spending charts and savings analytics.'
-                : 'No orders match this filter window. Switch back to All Orders to inspect full history.'
-            }
-            actionLabel={orders.length === 0 ? 'Browse Marketplace' : 'Show All Orders'}
+            title={t('analytics.customer.emptyTitle', 'No Purchase Analytics Yet')}
+            description={t('analytics.customer.emptyDesc', 'Place orders in the marketplace to visualize spending and category breakdowns.')}
+            actionLabel={orders.length === 0 ? t('nav.marketplace', 'Marketplace') : t('analytics.customer.allOrders', 'All Orders')}
             actionTo={orders.length === 0 ? '/marketplace' : undefined}
             onAction={orders.length === 0 ? undefined : () => setRange('ALL')}
             className="border-0 shadow-none p-6"
@@ -167,7 +168,7 @@ export const CustomerAnalyticsSection: React.FC<CustomerAnalyticsSectionProps> =
                   fontSize={11}
                   tickLine={false}
                   axisLine={false}
-                  tickFormatter={(v) => formatCompactINR(Number(v))}
+                  tickFormatter={(v) => formatCompactINR(Number(v), language)}
                 />
                 <Tooltip
                   contentStyle={CHART_TOOLTIP_STYLE}
@@ -175,13 +176,13 @@ export const CustomerAnalyticsSection: React.FC<CustomerAnalyticsSectionProps> =
                   itemStyle={CHART_TOOLTIP_ITEM_STYLE}
                   labelFormatter={(_, payload) => {
                     const row = payload?.[0]?.payload as { orderNumber?: string; status?: string; paymentStatus?: string } | undefined;
-                    return row ? `Order #${row.orderNumber} · ${row.status} (${row.paymentStatus})` : '';
+                    return row ? `#${row.orderNumber} · ${translateDomainValue('status', row.status || '', t)} (${translateDomainValue('status', row.paymentStatus || '', t)})` : '';
                   }}
-                  formatter={(val: any) => [formatINR(Number(val) || 0), 'Order Total']}
+                  formatter={(val: any) => [formatINR(Number(val) || 0), t('analytics.customer.orderTotalSeries', 'Order Total')]}
                 />
                 <Bar
                   dataKey="amount"
-                  name="Order Spend"
+                  name={t('analytics.customer.orderSpendSeries', 'Order Spend')}
                   fill="#0284c7"
                   radius={[6, 6, 0, 0]}
                   maxBarSize={36}
@@ -195,27 +196,27 @@ export const CustomerAnalyticsSection: React.FC<CustomerAnalyticsSectionProps> =
       </ChartCard>
 
       <ChartCard
-        badge="CATEGORY & ORDER MIX"
+        badge={t('analytics.customer.mixBadge', 'CATEGORY & ORDER MIX')}
         badgeVariant="green"
         icon={PieIcon}
-        title="Produce Category & Order Statistics"
-        subtitle="Spend distribution across crops alongside current order fulfillment status"
+        title={t('analytics.customer.mixTitle', 'Produce Category & Order Statistics')}
+        subtitle={t('analytics.customer.title', 'Buyer Purchase & Spending Analytics')}
       >
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3 text-center text-xs">
           <div className="p-2 rounded-xl bg-emerald-50 border border-emerald-100">
-            <span className="text-[10px] font-bold text-emerald-700 block">Delivered</span>
+            <span className="text-[10px] font-bold text-emerald-700 block">{t('analytics.customer.delivered', 'Delivered')}</span>
             <strong className="text-sm font-extrabold text-slate-900">{statusCounts.delivered}</strong>
           </div>
           <div className="p-2 rounded-xl bg-sky-50 border border-sky-100">
-            <span className="text-[10px] font-bold text-sky-700 block">Active</span>
+            <span className="text-[10px] font-bold text-sky-700 block">{t('analytics.customer.active', 'Active')}</span>
             <strong className="text-sm font-extrabold text-slate-900">{statusCounts.active}</strong>
           </div>
           <div className="p-2 rounded-xl bg-amber-50 border border-amber-100">
-            <span className="text-[10px] font-bold text-amber-700 block">Awaiting Pay</span>
+            <span className="text-[10px] font-bold text-amber-700 block">{t('analytics.customer.awaitingPay', 'Awaiting Pay')}</span>
             <strong className="text-sm font-extrabold text-slate-900">{statusCounts.pendingPayment}</strong>
           </div>
           <div className="p-2 rounded-xl bg-slate-100 border border-slate-200">
-            <span className="text-[10px] font-bold text-slate-600 block">Cancelled</span>
+            <span className="text-[10px] font-bold text-slate-600 block">{t('analytics.customer.cancelled', 'Cancelled')}</span>
             <strong className="text-sm font-extrabold text-slate-900">{statusCounts.cancelled}</strong>
           </div>
         </div>
@@ -223,8 +224,8 @@ export const CustomerAnalyticsSection: React.FC<CustomerAnalyticsSectionProps> =
         {produceBreakdown.rows.length === 0 ? (
           <EmptyState
             icon={PieIcon}
-            title="No Produce Breakdown Yet"
-            description="Completed or active crop purchases will automatically populate your category chart."
+            title={t('analytics.customer.emptyTitle', 'No Purchase Analytics Yet')}
+            description={t('analytics.customer.emptyDesc', 'Place orders in the marketplace to visualize spending and category breakdowns.')}
             className="border-0 shadow-none p-6"
           />
         ) : (
@@ -260,7 +261,7 @@ export const CustomerAnalyticsSection: React.FC<CustomerAnalyticsSectionProps> =
                       produceBreakdown.total > 0
                         ? Math.round((num / produceBreakdown.total) * 100)
                         : 0;
-                    const label = props?.payload?.fullName || props?.name || 'Produce';
+                    const label = props?.payload?.fullName || props?.name || t('analytics.customer.farmProduceFallback', 'Farm Produce');
                     return [`${formatINR(num)} (${pct}%)`, label];
                   }}
                 />

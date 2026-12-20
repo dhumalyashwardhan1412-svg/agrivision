@@ -26,8 +26,11 @@ import { ErrorAlert } from '../../components/ui/ErrorAlert';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { useToast } from '../../components/ui/Toast';
 import { cacheDataItems, getCachedDataItems, enqueueOfflineMutation } from '../../utils/offlineStorage';
+import { useLanguage } from '../../context/LanguageContext';
+import { localizeSchemeFields, translateDomainValue } from '../../utils/i18nDomain';
 
 export const GovernmentSchemes: React.FC = () => {
+  const { t } = useLanguage();
   const toast = useToast();
   const [schemes, setSchemes] = useState<GovernmentScheme[]>([]);
   const [recommended, setRecommended] = useState<GovernmentScheme[]>([]);
@@ -75,10 +78,10 @@ export const GovernmentSchemes: React.FC = () => {
         setSchemes(cached.items);
         setCachedTime(cached.lastUpdated);
         if (!cached.items || cached.items.length === 0) {
-          setFetchError('Unable to load government schemes right now. Please try again.');
+          setFetchError(t('schemes.loadError', 'Unable to load government schemes right now.'));
         }
       } catch {
-        setFetchError('Unable to load government schemes right now. Please try again.');
+        setFetchError(t('schemes.loadError', 'Unable to load government schemes right now.'));
       }
     } finally {
       setLoading(false);
@@ -107,10 +110,10 @@ export const GovernmentSchemes: React.FC = () => {
       if (navigator.onLine) {
         if (isCurrentlySaved) {
           await schemesApi.unsaveScheme(scheme.id);
-          toast.info(`Removed "${scheme.name}" from saved schemes.`);
+          toast.info(t('schemes.removedToast', 'Removed from saved schemes.'));
         } else {
           await schemesApi.saveScheme(scheme.id);
-          toast.success(`Saved "${scheme.name}" for quick access.`);
+          toast.success(t('schemes.savedToast', 'Scheme saved to your list.'));
         }
       } else {
         // Enqueue offline mutation
@@ -118,13 +121,13 @@ export const GovernmentSchemes: React.FC = () => {
           isCurrentlySaved ? 'UNSAVE_SCHEME' : 'SAVE_SCHEME',
           { scheme_id: scheme.id }
         );
-        toast.info('Saved change queued for sync when you reconnect.');
+        toast.info(t('schemes.queuedToast', 'Saved change queued for offline sync.'));
       }
     } catch (err) {
       console.error('Failed to toggle save state:', err);
       // Revert optimistic update on failure
       applySavedState(isCurrentlySaved);
-      toast.error('Could not update saved scheme status. Changes were reverted.');
+      toast.error(t('schemes.updateError', 'Could not update saved scheme.'));
     }
   };
 
@@ -156,7 +159,7 @@ export const GovernmentSchemes: React.FC = () => {
       }
     } catch (err) {
       console.error('Eligibility check failed:', err);
-      setEligibilityError('Unable to evaluate eligibility for this scheme right now. Please try again.');
+      setEligibilityError(t('schemes.modal.checkFailed', 'Eligibility Check Failed'));
     } finally {
       setModalLoading(false);
     }
@@ -179,13 +182,13 @@ export const GovernmentSchemes: React.FC = () => {
   });
 
   const categories: { label: string; value: string }[] = [
-    { label: 'All Schemes', value: 'ALL' },
-    { label: 'Direct Subsidy', value: 'SUBSIDY' },
-    { label: 'Crop Insurance', value: 'INSURANCE' },
-    { label: 'Kisan Credit / Loans', value: 'LOAN_CREDIT' },
-    { label: 'Farm Equipment', value: 'EQUIPMENT' },
-    { label: 'Micro-Irrigation', value: 'IRRIGATION' },
-    { label: 'Crop Support', value: 'CROP_SUPPORT' }
+    { label: t('schemes.categories.ALL', 'All Schemes'), value: 'ALL' },
+    { label: t('schemes.categories.SUBSIDY', 'Subsidies'), value: 'SUBSIDY' },
+    { label: t('schemes.categories.INSURANCE', 'Crop Insurance'), value: 'INSURANCE' },
+    { label: t('schemes.categories.LOAN_CREDIT', 'Kisan Loans & Credit'), value: 'LOAN_CREDIT' },
+    { label: t('schemes.categories.EQUIPMENT', 'Machinery / SMAM'), value: 'EQUIPMENT' },
+    { label: t('schemes.categories.IRRIGATION', 'Micro-Irrigation'), value: 'IRRIGATION' },
+    { label: t('schemes.categories.CROP_SUPPORT', 'Direct Crop Support'), value: 'CROP_SUPPORT' }
   ];
 
   return (
@@ -193,11 +196,11 @@ export const GovernmentSchemes: React.FC = () => {
       {/* Top Banner */}
       <PageHeader
         variant="farmer"
-        badge="AgriVision V3 Ecosystem"
+        badge={t('schemes.badge', 'AgriVision V3 Ecosystem')}
         badgeIcon={Landmark}
         meta={<ConnectivityBadge cachedTimestamp={cachedTime} />}
-        title="Government Scheme Finder & Eligibility Matcher"
-        subtitle="Match verified Central & State agricultural subsidies, credit incentives, and insurance tailored to your registered land area, soil, and crop profile."
+        title={t('schemes.title', 'Government Scheme Finder & Eligibility Matcher')}
+        subtitle={t('schemes.subtitle', 'Discover verified Central and State agricultural subsidies, insurance, credit, and irrigation schemes.')}
         actions={
           <Button
             variant="secondary"
@@ -207,7 +210,7 @@ export const GovernmentSchemes: React.FC = () => {
             disabled={loading}
             isLoading={loading}
           >
-            Refresh Schemes
+            {t('schemes.refreshSchemes', 'Refresh Schemes')}
           </Button>
         }
       />
@@ -219,16 +222,18 @@ export const GovernmentSchemes: React.FC = () => {
             <div className="flex items-center gap-2">
               <Sparkles className="w-5 h-5 text-emerald-600" />
               <h2 className="text-base font-bold text-slate-800">
-                Recommended For Your Farm Profile
+                {t('schemes.recommendedTitle', 'Recommended For Your Farm Profile')}
               </h2>
             </div>
             <span className="text-xs text-slate-500 font-medium">
-              Based on your registered location & crops
+              {t('schemes.badge', 'AgriVision V3 Ecosystem')}
             </span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pt-1">
-            {recommended.slice(0, 3).map((rec) => (
+            {recommended.slice(0, 3).map((rec) => {
+              const locRec = localizeSchemeFields(rec, t);
+              return (
               <div
                 key={rec.id}
                 className="bg-white border border-emerald-200 rounded-xl p-4 shadow-sm hover:shadow-md transition flex flex-col justify-between space-y-3"
@@ -236,17 +241,17 @@ export const GovernmentSchemes: React.FC = () => {
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">
-                      {rec.category}
+                      {translateDomainValue('schemeCategory', rec.category, t)}
                     </span>
                     <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200 inline-flex items-center gap-1">
                       {rec.eligibility_status === 'ELIGIBLE' && (
                         <Check className="w-3 h-3 text-emerald-600" aria-hidden="true" />
                       )}
-                      <span>{rec.eligibility_status === 'ELIGIBLE' ? 'High Match' : 'Possible Match'}</span>
+                      <span>{rec.eligibility_status === 'ELIGIBLE' ? t('schemes.highMatch', 'High Match') : t('schemes.possibleMatch', 'Possible Match')}</span>
                     </span>
                   </div>
-                  <h4 className="font-bold text-sm text-slate-800 line-clamp-2">{rec.name}</h4>
-                  <p className="text-xs text-slate-600 line-clamp-2">{rec.short_description}</p>
+                  <h4 className="font-bold text-sm text-slate-800 line-clamp-2">{locRec.name}</h4>
+                  <p className="text-xs text-slate-600 line-clamp-2">{locRec.short_description}</p>
                 </div>
 
                 <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
@@ -254,10 +259,11 @@ export const GovernmentSchemes: React.FC = () => {
                     onClick={() => handleOpenEligibility(rec)}
                     className="text-xs font-bold text-emerald-700 hover:text-emerald-800"
                   >
-                    Check Eligibility →
+                    {t('schemes.checkEligibilityArrow', 'Check Eligibility →')}
                   </button>
                   <button
                     onClick={() => handleToggleSave(rec)}
+                    aria-label={rec.is_saved ? t('schemes.removeFromSaved', 'Remove from saved') : t('schemes.saveScheme', 'Save scheme')}
                     className="p-1.5 text-slate-400 hover:text-emerald-600 rounded-lg hover:bg-slate-50 transition"
                   >
                     {rec.is_saved ? (
@@ -268,7 +274,8 @@ export const GovernmentSchemes: React.FC = () => {
                   </button>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
@@ -281,7 +288,7 @@ export const GovernmentSchemes: React.FC = () => {
             <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
-              placeholder="Search scheme name, subsidy benefits, crop, or keywords..."
+              placeholder={t('schemes.searchPlaceholder', 'Search scheme name, benefit, or keyword...')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full pl-10 pr-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition"
@@ -289,7 +296,7 @@ export const GovernmentSchemes: React.FC = () => {
           </div>
 
           {/* Government Type Filter */}
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 flex-wrap">
             {['ALL', 'CENTRAL', 'STATE'].map((type) => (
               <button
                 key={type}
@@ -300,7 +307,7 @@ export const GovernmentSchemes: React.FC = () => {
                     : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                 }`}
               >
-                {type === 'ALL' ? 'All Types' : type.charAt(0) + type.slice(1).toLowerCase()}
+                {type === 'ALL' ? t('schemes.allTypes', 'All Types') : type === 'CENTRAL' ? t('schemes.central', 'Central') : t('schemes.stateType', 'State')}
               </button>
             ))}
 
@@ -313,7 +320,7 @@ export const GovernmentSchemes: React.FC = () => {
               }`}
             >
               <Bookmark className="w-3.5 h-3.5" />
-              <span>Saved Schemes</span>
+              <span>{t('schemes.savedSchemes', 'Saved Schemes')}</span>
             </button>
           </div>
         </div>
@@ -342,19 +349,19 @@ export const GovernmentSchemes: React.FC = () => {
       ) : fetchError ? (
         <ErrorAlert
           variant="card"
-          title="Unable to Load Schemes"
+          title={t('farmer.dashboardUnavailable', 'Unable to Load Schemes')}
           message={fetchError}
           onRetry={fetchSchemes}
         />
       ) : filteredSchemes.length === 0 ? (
         <EmptyState
           icon={FileText}
-          title="No Matching Schemes Found"
-          description="No government schemes match your active search filters. Clear filters or browse all available schemes."
+          title={t('schemes.emptyTitle', 'No Matching Schemes Found')}
+          description={t('schemes.emptyDesc', 'Try adjusting your category filter or search terms.')}
           actionLabel={
             searchQuery || selectedCategory !== 'ALL' || selectedType !== 'ALL' || showSavedOnly
-              ? 'Reset Filters'
-              : 'Refresh Schemes'
+              ? t('common.resetFilters', 'Reset Filters')
+              : t('schemes.refreshSchemes', 'Refresh Schemes')
           }
           onAction={() => {
             if (searchQuery || selectedCategory !== 'ALL' || selectedType !== 'ALL' || showSavedOnly) {
@@ -369,26 +376,28 @@ export const GovernmentSchemes: React.FC = () => {
         />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {filteredSchemes.map((scheme) => (
+          {filteredSchemes.map((scheme) => {
+            const locScheme = localizeSchemeFields(scheme, t);
+            return (
             <div
               key={scheme.id}
               className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm hover:shadow-md transition flex flex-col justify-between space-y-4"
             >
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1.5 flex-wrap">
                     <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
-                      {scheme.category}
+                      {translateDomainValue('schemeCategory', scheme.category, t)}
                     </span>
                     <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
-                      {scheme.government_type} • {scheme.state}
+                      {translateDomainValue('governmentType', scheme.government_type, t)} • {translateDomainValue('states', scheme.state, t)}
                     </span>
                   </div>
 
                   <button
                     onClick={() => handleToggleSave(scheme)}
-                    className="p-1.5 text-slate-400 hover:text-emerald-600 rounded-lg hover:bg-slate-50 transition"
-                    title={scheme.is_saved ? 'Remove from saved' : 'Save scheme'}
+                    className="p-1.5 text-slate-400 hover:text-emerald-600 rounded-lg hover:bg-slate-50 transition shrink-0"
+                    title={scheme.is_saved ? t('schemes.removeFromSaved', 'Remove from saved') : t('schemes.saveScheme', 'Save scheme')}
                   >
                     {scheme.is_saved ? (
                       <BookmarkCheck className="w-4 h-4 text-emerald-600 fill-emerald-600" />
@@ -399,21 +408,21 @@ export const GovernmentSchemes: React.FC = () => {
                 </div>
 
                 <div>
-                  <h3 className="font-bold text-base text-slate-800 line-clamp-2">{scheme.name}</h3>
+                  <h3 className="font-bold text-base text-slate-800 line-clamp-2">{locScheme.name}</h3>
                   <span className="text-[11px] font-mono text-slate-400 block mt-0.5">
-                    Code: {scheme.scheme_code}
+                    {t('schemes.codeLabel', 'Code:')} {scheme.scheme_code}
                   </span>
                 </div>
 
                 <p className="text-xs text-slate-600 line-clamp-3 leading-relaxed">
-                  {scheme.short_description}
+                  {locScheme.short_description}
                 </p>
 
                 {/* Key Benefits snippet */}
                 <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-100 space-y-1">
-                  <span className="text-[10px] uppercase font-bold text-slate-400 block">Benefits:</span>
+                  <span className="text-[10px] uppercase font-bold text-slate-400 block">{t('schemes.benefitsLabel', 'Benefits:')}</span>
                   <p className="text-xs text-slate-700 font-medium line-clamp-2">
-                    {scheme.benefits}
+                    {locScheme.benefits}
                   </p>
                 </div>
               </div>
@@ -424,7 +433,7 @@ export const GovernmentSchemes: React.FC = () => {
                     onClick={() => handleOpenEligibility(scheme)}
                     className="font-bold text-emerald-700 hover:text-emerald-800 flex items-center gap-1"
                   >
-                    <span>Check Eligibility</span>
+                    <span>{t('schemes.checkEligibility', 'Check Eligibility')}</span>
                     <span>→</span>
                   </button>
 
@@ -435,14 +444,15 @@ export const GovernmentSchemes: React.FC = () => {
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 hover:text-slate-800 transition"
                     >
-                      <span>Official Portal</span>
+                      <span>{t('schemes.officialPortal', 'Official Portal')}</span>
                       <ExternalLink className="w-3 h-3" />
                     </a>
                   )}
                 </div>
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -450,9 +460,9 @@ export const GovernmentSchemes: React.FC = () => {
       <div className="p-4 bg-slate-100 border border-slate-200 rounded-xl text-xs text-slate-600 flex items-start gap-3">
         <Info className="w-5 h-5 text-slate-400 shrink-0 mt-0.5" />
         <div>
-          <h5 className="font-bold text-slate-700">Official Transparency Notice</h5>
+          <h5 className="font-bold text-slate-700">{t('schemes.transparencyTitle', 'Official Transparency Notice')}</h5>
           <p className="text-slate-500 mt-0.5 leading-relaxed">
-            All schemes listed on AgriVision are sourced from official Central and State portals (pmkisan.gov.in, pmfby.gov.in, agrimachinery.nic.in, mahadbt.maharashtra.gov.in). AgriVision does not charge fees or approve applications directly. Eligibility scores are transparent mathematical estimates based on your profile.
+            {t('schemes.transparencyDesc', 'AgriVision aggregates official government scheme outlines for awareness. Final verification and disbursement are governed solely by respective government portals.')}
           </p>
         </div>
       </div>

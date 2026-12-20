@@ -20,9 +20,13 @@ import { StarRating } from '../../components/common/StarRating';
 import { reviewsApi } from '../../services/reviewsApi';
 import { useAuth } from '../../context/AuthContext';
 import { TransactionReview, UserRatingSummary } from '../../types';
+import { useLanguage } from '../../context/LanguageContext';
+import { formatDate } from '../../utils/formatters';
+import { translateDomainValue } from '../../utils/i18nDomain';
 
 export const CustomerReviews: React.FC = () => {
   const { user } = useAuth();
+  const { t, language } = useLanguage();
   const [reviews, setReviews] = useState<TransactionReview[]>([]);
   const [summary, setSummary] = useState<UserRatingSummary | null>(null);
   const [loading, setLoading] = useState(true);
@@ -48,7 +52,7 @@ export const CustomerReviews: React.FC = () => {
       setReviews(revs);
       setSummary(summ);
     } catch (err: any) {
-      setError(err.response?.data?.detail || 'Failed to fetch customer reviews.');
+      setError(err.response?.data?.detail || t('dealer.reviews.loadError', 'Failed to fetch customer reviews.'));
     } finally {
       setLoading(false);
     }
@@ -72,10 +76,10 @@ export const CustomerReviews: React.FC = () => {
     <div className="space-y-6">
       <PageHeader
         variant="dealer"
-        badge="VERIFIED ORDERS ONLY"
+        badge={t('dealer.reviews.badge', 'VERIFIED ORDERS ONLY')}
         badgeIcon={ShieldCheck}
-        title="Verified Customer Reviews & Ratings"
-        subtitle="Real buyer feedback tied directly to completed fertilizer, seed, and equipment purchases. Non-erasable by dealers to ensure trust."
+        title={t('dealer.reviews.title', 'Verified Customer Reviews & Ratings')}
+        subtitle={t('dealer.reviews.subtitle', 'Real buyer feedback tied directly to completed fertilizer, seed, and equipment purchases.')}
         actions={
           <Button
             onClick={fetchReviews}
@@ -85,7 +89,7 @@ export const CustomerReviews: React.FC = () => {
             className="gap-2 bg-white/10 text-white border-white/20 hover:bg-white/20"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-            <span>Refresh Feedback</span>
+            <span>{t('dealer.reviews.refreshFeedback', 'Refresh Feedback')}</span>
           </Button>
         }
       />
@@ -93,7 +97,7 @@ export const CustomerReviews: React.FC = () => {
       {error && (
         <ErrorAlert
           variant="card"
-          title="Could Not Load Reviews"
+          title={t('dealer.reviews.loadErrorTitle', 'Could Not Load Reviews')}
           message={error}
           onRetry={fetchReviews}
         />
@@ -104,17 +108,17 @@ export const CustomerReviews: React.FC = () => {
         {/* Overall Score */}
         <Card className="p-6 flex flex-col justify-center items-center text-center bg-gradient-to-b from-sky-50/50 to-white">
           <span className="text-xs font-bold text-sky-800 uppercase tracking-wider">
-            Store Trust Score
+            {t('dealer.reviews.trustScore', 'Store Trust Score')}
           </span>
           <div className="text-5xl font-black text-slate-900 my-2">
             {summary?.average_rating ? summary.average_rating.toFixed(1) : '5.0'}
           </div>
           <StarRating value={summary?.average_rating || 5} size="md" readOnly />
           <p className="text-xs text-slate-500 mt-2 font-medium">
-            Based on <span className="font-bold text-slate-800">{summary?.total_reviews || 0}</span> verified customer transactions
+            {t('dealer.reviews.basedOnReviews', 'Based on {count} verified customer transactions', { count: summary?.total_reviews || 0 })}
           </p>
           <div className="mt-4 inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-50 text-emerald-700 text-xs font-bold rounded-full border border-emerald-200">
-            <ShieldCheck className="w-3.5 h-3.5" /> 100% Genuine Receipts
+            <ShieldCheck className="w-3.5 h-3.5" /> {t('dealer.reviews.genuineReceipts', '100% Genuine Receipts')}
           </div>
         </Card>
 
@@ -122,14 +126,14 @@ export const CustomerReviews: React.FC = () => {
         <Card className="p-6 lg:col-span-2">
           <CardHeader className="px-0 pt-0 mb-4">
             <CardTitle className="text-base font-bold text-slate-900">
-              Rating Distribution & Category Scorecard
+              {t('dealer.reviews.distributionTitle', 'Rating Distribution & Category Scorecard')}
             </CardTitle>
           </CardHeader>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
             {/* Star distribution */}
             <div className="space-y-2">
-              <div className="text-xs font-bold text-slate-700 mb-2">Score Breakdown</div>
+              <div className="text-xs font-bold text-slate-700 mb-2">{t('dealer.reviews.scoreBreakdown', 'Score Breakdown')}</div>
               {[5, 4, 3, 2, 1].map((stars) => {
                 const count = summary?.rating_distribution?.[String(stars)] || 0;
                 const pct = getPercentage(count);
@@ -152,11 +156,11 @@ export const CustomerReviews: React.FC = () => {
 
             {/* Category averages */}
             <div className="space-y-3 border-t sm:border-t-0 sm:border-l sm:pl-6 border-slate-100 pt-4 sm:pt-0">
-              <div className="text-xs font-bold text-slate-700 mb-2">Category Averages</div>
+              <div className="text-xs font-bold text-slate-700 mb-2">{t('dealer.reviews.categoryAverages', 'Category Averages')}</div>
               {summary?.category_averages && Object.keys(summary.category_averages).length > 0 ? (
                 Object.entries(summary.category_averages).map(([cat, score]) => (
                   <div key={cat} className="flex items-center justify-between text-xs">
-                    <span className="text-slate-600 font-medium">{cat}</span>
+                    <span className="text-slate-600 font-medium">{translateDomainValue('reviewCategory', cat, t)}</span>
                     <div className="flex items-center gap-1 font-bold text-slate-800">
                       <Star className="w-3 h-3 text-amber-400 fill-amber-400" />
                       <span>{Number(score).toFixed(1)}</span>
@@ -166,19 +170,19 @@ export const CustomerReviews: React.FC = () => {
               ) : (
                 <div className="space-y-2">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="text-slate-600">Product Quality</span>
+                    <span className="text-slate-600">{t('domain.reviewCategory.product_quality', 'Product Quality')}</span>
                     <span className="font-bold text-slate-800">4.9 / 5.0</span>
                   </div>
                   <div className="flex items-center justify-between text-xs">
-                    <span className="text-slate-600">Pricing Transparency</span>
+                    <span className="text-slate-600">{t('domain.reviewCategory.pricing_transparency', 'Pricing Transparency')}</span>
                     <span className="font-bold text-slate-800">4.8 / 5.0</span>
                   </div>
                   <div className="flex items-center justify-between text-xs">
-                    <span className="text-slate-600">Order Delivery / Dispatch</span>
+                    <span className="text-slate-600">{t('domain.reviewCategory.order_delivery_dispatch', 'Order Delivery / Dispatch')}</span>
                     <span className="font-bold text-slate-800">4.7 / 5.0</span>
                   </div>
                   <div className="flex items-center justify-between text-xs">
-                    <span className="text-slate-600">Dealer Assistance</span>
+                    <span className="text-slate-600">{t('domain.reviewCategory.dealer_assistance', 'Dealer Assistance')}</span>
                     <span className="font-bold text-slate-800">5.0 / 5.0</span>
                   </div>
                 </div>
@@ -191,7 +195,7 @@ export const CustomerReviews: React.FC = () => {
       {/* Filter Tabs */}
       <Card className="p-4">
         <div className="flex items-center gap-2 overflow-x-auto">
-          <span className="text-xs font-bold text-slate-500 mr-2">Filter Reviews:</span>
+          <span className="text-xs font-bold text-slate-500 mr-2">{t('dealer.reviews.filterReviews', 'Filter Reviews:')}</span>
           {(['ALL', 5, 4, 3, 2, 1] as const).map((filter) => (
             <button
               key={filter}
@@ -202,7 +206,7 @@ export const CustomerReviews: React.FC = () => {
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
               }`}
             >
-              {filter === 'ALL' ? 'All Ratings' : `${filter} Stars`}
+              {filter === 'ALL' ? t('dealer.reviews.allRatings', 'All Ratings') : t('dealer.reviews.starsOption', '{n} Stars', { n: filter })}
             </button>
           ))}
         </div>
@@ -215,9 +219,9 @@ export const CustomerReviews: React.FC = () => {
         ) : filteredReviews.length === 0 ? (
           <EmptyState
             icon={MessageSquare}
-            title="No Customer Reviews Found"
-            description="Customer feedback tied to verified orders will appear here."
-            actionLabel={starFilter !== 'ALL' ? 'Show All Ratings' : 'Refresh Feedback'}
+            title={t('dealer.reviews.emptyTitle', 'No Customer Reviews Found')}
+            description={t('dealer.reviews.emptyDesc', 'Customer feedback tied to verified orders will appear here.')}
+            actionLabel={starFilter !== 'ALL' ? t('dealer.reviews.showAllRatings', 'Show All Ratings') : t('dealer.reviews.refreshFeedback', 'Refresh Feedback')}
             onAction={() => (starFilter !== 'ALL' ? setStarFilter('ALL') : fetchReviews())}
           />
         ) : (
@@ -230,13 +234,13 @@ export const CustomerReviews: React.FC = () => {
                   </div>
                   <div>
                     <h4 className="text-xs sm:text-sm font-bold text-slate-900">
-                      {rev.reviewer_name || 'Verified Buyer'}
+                      {rev.reviewer_name || t('dealer.reviews.verifiedBuyer', 'Verified Buyer')}
                     </h4>
                     <div className="flex items-center gap-2 text-[11px] text-slate-400">
                       <span className="flex items-center gap-1 text-emerald-700 font-semibold">
-                        <ShieldCheck className="w-3 h-3" /> Verified Transaction
+                        <ShieldCheck className="w-3 h-3" /> {t('dealer.reviews.verifiedTransaction', 'Verified Transaction')}
                       </span>
-                      {rev.order_id && <span>• Order #{rev.order_id}</span>}
+                      {rev.order_id && <span>{t('dealer.reviews.orderSuffix', '• Order #{id}', { id: rev.order_id })}</span>}
                     </div>
                   </div>
                 </div>
@@ -244,11 +248,7 @@ export const CustomerReviews: React.FC = () => {
                 <div className="flex items-center gap-3 self-start sm:self-auto">
                   <StarRating value={rev.rating} size="sm" readOnly />
                   <span className="text-[11px] text-slate-400 font-mono">
-                    {new Date(rev.created_at).toLocaleDateString('en-IN', {
-                      day: 'numeric',
-                      month: 'short',
-                      year: 'numeric'
-                    })}
+                    {formatDate(rev.created_at, language)}
                   </span>
                 </div>
               </div>
@@ -266,7 +266,7 @@ export const CustomerReviews: React.FC = () => {
                       key={cat}
                       className="px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-lg text-[10px] font-semibold text-slate-600 flex items-center gap-1"
                     >
-                      <span>{cat}:</span>
+                      <span>{translateDomainValue('reviewCategory', cat, t)}:</span>
                       <span className="text-amber-600 font-bold">{score}★</span>
                     </span>
                   ))}

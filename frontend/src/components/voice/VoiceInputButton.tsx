@@ -1,6 +1,6 @@
 import React from 'react';
-import { Mic, MicOff, Loader2, AlertCircle, Volume2 } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { Mic, MicOff, Loader2 } from 'lucide-react';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { VoiceInputState } from '../../hooks/useSpeechRecognition';
 import { useLanguage } from '../../context/LanguageContext';
 
@@ -26,6 +26,7 @@ export const VoiceInputButton: React.FC<VoiceInputButtonProps> = ({
   disabled = false
 }) => {
   const { t } = useLanguage();
+  const prefersReducedMotion = useReducedMotion();
 
   const handleClick = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -57,24 +58,24 @@ export const VoiceInputButton: React.FC<VoiceInputButtonProps> = ({
         onClick={handleClick}
         disabled={disabled}
         aria-label={isListening ? t('voice.listening', 'Listening...') : t('voice.idle', 'Tap microphone to speak')}
-        className={`relative flex items-center justify-center rounded-2xl font-bold transition-all duration-200 shadow-sm border ${
+        className={`relative flex items-center justify-center rounded-xl font-semibold transition-all duration-200 border focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
           sizeClasses[size]
         } ${
           isListening
-            ? 'bg-rose-600 hover:bg-rose-700 text-white border-rose-500 shadow-rose-600/30'
+            ? 'bg-rose-600 hover:bg-rose-700 text-white border-rose-500 shadow-sm shadow-rose-600/25'
             : voiceState === 'PROCESSING'
-            ? 'bg-amber-600 hover:bg-amber-700 text-white border-amber-500'
+            ? 'bg-amber-600 hover:bg-amber-700 text-white border-amber-500 shadow-sm'
             : voiceState === 'ERROR'
-            ? 'bg-slate-100 hover:bg-slate-200 text-rose-600 border-rose-200'
-            : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-300/80 hover:border-emerald-400'
-        } ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer active:scale-95'}`}
+            ? 'bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200'
+            : 'bg-emerald-50/90 hover:bg-emerald-100 text-emerald-700 border-emerald-200/80 hover:border-emerald-300'
+        } ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer active:scale-95 motion-reduce:transform-none'}`}
       >
         {/* Subtle Pulse Animation When Listening */}
-        {isListening && (
+        {isListening && !prefersReducedMotion && (
           <motion.span
-            className="absolute inset-0 rounded-2xl bg-rose-500"
-            initial={{ opacity: 0.6, scale: 1 }}
-            animate={{ opacity: 0, scale: 1.4 }}
+            className="absolute inset-0 rounded-xl bg-rose-500"
+            initial={{ opacity: 0.55, scale: 1 }}
+            animate={{ opacity: 0, scale: 1.38 }}
             transition={{ duration: 1.2, repeat: Infinity, ease: 'easeOut' }}
           />
         )}
@@ -83,9 +84,9 @@ export const VoiceInputButton: React.FC<VoiceInputButtonProps> = ({
           {isListening ? (
             <motion.div
               key="listening"
-              initial={{ scale: 0.8 }}
+              initial={prefersReducedMotion ? false : { scale: 0.85 }}
               animate={{ scale: 1 }}
-              exit={{ scale: 0.8 }}
+              exit={prefersReducedMotion ? undefined : { scale: 0.85 }}
               className="flex items-center gap-1.5 z-10"
             >
               <MicOff className={iconSizes[size]} />
@@ -94,20 +95,20 @@ export const VoiceInputButton: React.FC<VoiceInputButtonProps> = ({
           ) : voiceState === 'PROCESSING' ? (
             <motion.div
               key="processing"
-              initial={{ scale: 0.8 }}
+              initial={prefersReducedMotion ? false : { scale: 0.85 }}
               animate={{ scale: 1 }}
-              exit={{ scale: 0.8 }}
+              exit={prefersReducedMotion ? undefined : { scale: 0.85 }}
               className="flex items-center gap-1.5 z-10"
             >
-              <Loader2 className={`${iconSizes[size]} animate-spin`} />
+              <Loader2 className={`${iconSizes[size]} animate-spin motion-reduce:animate-none`} />
               {showLabel && <span>{t('voice.processing', 'Processing...')}</span>}
             </motion.div>
           ) : (
             <motion.div
               key="idle"
-              initial={{ scale: 0.8 }}
+              initial={prefersReducedMotion ? false : { scale: 0.85 }}
               animate={{ scale: 1 }}
-              exit={{ scale: 0.8 }}
+              exit={prefersReducedMotion ? undefined : { scale: 0.85 }}
               className="flex items-center gap-1.5 z-10"
             >
               <Mic className={iconSizes[size]} />

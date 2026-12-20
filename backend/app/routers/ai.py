@@ -14,6 +14,7 @@ from app.schemas.ai import (
 )
 from app.services.ai_service import ai_service
 from app.services.image_service import image_service
+from app.utils.language_mapping import validate_language_code
 
 
 router = APIRouter(
@@ -82,6 +83,7 @@ async def analyze_crop_leaf_disease(
     file: UploadFile = File(...),
     crop_hint: Optional[str] = Form(None),
     farm_id: Optional[int] = Form(None),
+    language: Optional[str] = Form(None),
     db: Session = Depends(get_db),
     current_user: Optional[User] = Depends(get_optional_user),
 ):
@@ -107,10 +109,15 @@ async def analyze_crop_leaf_disease(
         filename,
     )
 
+    normalized_lang = validate_language_code(language) or (
+        getattr(current_user, "preferred_language", None) if current_user else None
+    ) or "en"
+
     # Analyze image
     diagnosis = image_service.diagnose_crop_image(
         file_url,
         crop_hint,
+        language=normalized_lang,
     )
 
     # Save analysis result if user is authenticated
@@ -151,6 +158,7 @@ async def analyze_crop_leaf_disease(
 async def analyze_soil_photo(
     file: UploadFile = File(...),
     farm_id: Optional[int] = Form(None),
+    language: Optional[str] = Form(None),
     db: Session = Depends(get_db),
     current_user: Optional[User] = Depends(get_optional_user),
 ):
@@ -178,10 +186,14 @@ async def analyze_soil_photo(
         filename,
     )
 
+    normalized_lang = validate_language_code(language) or (
+        getattr(current_user, "preferred_language", None) if current_user else None
+    ) or "en"
+
     # IMPORTANT:
     # image_service.py contains analyze_soil_image(),
     # not analyze_soil_photo().
-    obs = image_service.analyze_soil_image(file_url)
+    obs = image_service.analyze_soil_image(file_url, language=normalized_lang)
 
     # Save result if user is authenticated
     if current_user:

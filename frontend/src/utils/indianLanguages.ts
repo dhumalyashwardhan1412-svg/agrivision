@@ -32,6 +32,25 @@ export const SUPPORTED_LANGUAGE_CODES = [
 
 export type SupportedLanguageCode = (typeof SUPPORTED_LANGUAGE_CODES)[number];
 
+export const FULL_UI_LANGUAGE_CODES = [
+  'en',
+  'hi',
+  'mr',
+  'pa',
+  'gu',
+  'bn',
+  'ta',
+  'te',
+  'kn',
+  'ml',
+  'or',
+  'as',
+  'ur',
+  'ne',
+] as const;
+
+export type FullUiLanguageCode = (typeof FULL_UI_LANGUAGE_CODES)[number];
+
 export interface LanguageMetadata {
   code: SupportedLanguageCode;
   name: string;
@@ -39,6 +58,10 @@ export interface LanguageMetadata {
   speechLocale: string;
   /** Whether Chromium/Android TTS commonly provides native or Indic fallback voices */
   voiceAvailability: 'common' | 'regional' | 'limited';
+  /** Whether a complete UI locale dictionary exists vs AI/Voice advisory only */
+  uiSupport: 'full' | 'ai_only';
+  /** Complete UI language used when a user's regional preference is AI/Voice-only */
+  uiFallbackCode: FullUiLanguageCode;
 }
 
 export interface StateLanguageRule {
@@ -54,28 +77,28 @@ export interface StateLanguageOption extends LanguageMetadata {
 }
 
 export const LANGUAGE_METADATA: Record<SupportedLanguageCode, LanguageMetadata> = {
-  en: { code: 'en', name: 'English', native: 'English', speechLocale: 'en-IN', voiceAvailability: 'common' },
-  hi: { code: 'hi', name: 'Hindi', native: 'हिन्दी', speechLocale: 'hi-IN', voiceAvailability: 'common' },
-  mr: { code: 'mr', name: 'Marathi', native: 'मराठी', speechLocale: 'mr-IN', voiceAvailability: 'regional' },
-  pa: { code: 'pa', name: 'Punjabi', native: 'ਪੰਜਾਬੀ', speechLocale: 'pa-IN', voiceAvailability: 'regional' },
-  gu: { code: 'gu', name: 'Gujarati', native: 'ગુજરાતી', speechLocale: 'gu-IN', voiceAvailability: 'regional' },
-  bn: { code: 'bn', name: 'Bengali', native: 'বাংলা', speechLocale: 'bn-IN', voiceAvailability: 'regional' },
-  ta: { code: 'ta', name: 'Tamil', native: 'தமிழ்', speechLocale: 'ta-IN', voiceAvailability: 'regional' },
-  te: { code: 'te', name: 'Telugu', native: 'తెలుగు', speechLocale: 'te-IN', voiceAvailability: 'regional' },
-  kn: { code: 'kn', name: 'Kannada', native: 'ಕನ್ನಡ', speechLocale: 'kn-IN', voiceAvailability: 'regional' },
-  ml: { code: 'ml', name: 'Malayalam', native: 'മലയാളം', speechLocale: 'ml-IN', voiceAvailability: 'regional' },
-  or: { code: 'or', name: 'Odia', native: 'ଓଡ଼ିଆ', speechLocale: 'or-IN', voiceAvailability: 'limited' },
-  as: { code: 'as', name: 'Assamese', native: 'অসমীয়া', speechLocale: 'as-IN', voiceAvailability: 'limited' },
-  ur: { code: 'ur', name: 'Urdu', native: 'اردو', speechLocale: 'ur-IN', voiceAvailability: 'regional' },
-  ne: { code: 'ne', name: 'Nepali', native: 'नेपाली', speechLocale: 'ne-NP', voiceAvailability: 'limited' },
-  kok: { code: 'kok', name: 'Konkani', native: 'कोंकणी', speechLocale: 'kok-IN', voiceAvailability: 'limited' },
-  ks: { code: 'ks', name: 'Kashmiri', native: 'کٲشُر', speechLocale: 'ks-IN', voiceAvailability: 'limited' },
-  doi: { code: 'doi', name: 'Dogri', native: 'डोगरी', speechLocale: 'doi-IN', voiceAvailability: 'limited' },
-  mni: { code: 'mni', name: 'Manipuri', native: 'ꯃꯩꯇꯩꯂꯣꯟ', speechLocale: 'mni-IN', voiceAvailability: 'limited' },
-  sat: { code: 'sat', name: 'Santali', native: 'ᱥᱟᱱᱛᱟᱲᱤ', speechLocale: 'sat-IN', voiceAvailability: 'limited' },
-  brx: { code: 'brx', name: 'Bodo', native: 'बड़ो', speechLocale: 'brx-IN', voiceAvailability: 'limited' },
-  lus: { code: 'lus', name: 'Mizo', native: 'Mizo ṭawng', speechLocale: 'lus-IN', voiceAvailability: 'limited' },
-  kha: { code: 'kha', name: 'Khasi', native: 'Ka Ktien Khasi', speechLocale: 'kha-IN', voiceAvailability: 'limited' },
+  en: { code: 'en', name: 'English', native: 'English', speechLocale: 'en-IN', voiceAvailability: 'common', uiSupport: 'full', uiFallbackCode: 'en' },
+  hi: { code: 'hi', name: 'Hindi', native: 'हिन्दी', speechLocale: 'hi-IN', voiceAvailability: 'common', uiSupport: 'full', uiFallbackCode: 'hi' },
+  mr: { code: 'mr', name: 'Marathi', native: 'मराठी', speechLocale: 'mr-IN', voiceAvailability: 'regional', uiSupport: 'full', uiFallbackCode: 'mr' },
+  pa: { code: 'pa', name: 'Punjabi', native: 'ਪੰਜਾਬੀ', speechLocale: 'pa-IN', voiceAvailability: 'regional', uiSupport: 'full', uiFallbackCode: 'pa' },
+  gu: { code: 'gu', name: 'Gujarati', native: 'ગુજરાતી', speechLocale: 'gu-IN', voiceAvailability: 'regional', uiSupport: 'full', uiFallbackCode: 'gu' },
+  bn: { code: 'bn', name: 'Bengali', native: 'বাংলা', speechLocale: 'bn-IN', voiceAvailability: 'regional', uiSupport: 'full', uiFallbackCode: 'bn' },
+  ta: { code: 'ta', name: 'Tamil', native: 'தமிழ்', speechLocale: 'ta-IN', voiceAvailability: 'regional', uiSupport: 'full', uiFallbackCode: 'ta' },
+  te: { code: 'te', name: 'Telugu', native: 'తెలుగు', speechLocale: 'te-IN', voiceAvailability: 'regional', uiSupport: 'full', uiFallbackCode: 'te' },
+  kn: { code: 'kn', name: 'Kannada', native: 'ಕನ್ನಡ', speechLocale: 'kn-IN', voiceAvailability: 'regional', uiSupport: 'full', uiFallbackCode: 'kn' },
+  ml: { code: 'ml', name: 'Malayalam', native: 'മലയാളം', speechLocale: 'ml-IN', voiceAvailability: 'regional', uiSupport: 'full', uiFallbackCode: 'ml' },
+  or: { code: 'or', name: 'Odia', native: 'ଓଡ଼ିଆ', speechLocale: 'or-IN', voiceAvailability: 'limited', uiSupport: 'full', uiFallbackCode: 'or' },
+  as: { code: 'as', name: 'Assamese', native: 'অসমীয়া', speechLocale: 'as-IN', voiceAvailability: 'limited', uiSupport: 'full', uiFallbackCode: 'as' },
+  ur: { code: 'ur', name: 'Urdu', native: 'اردو', speechLocale: 'ur-IN', voiceAvailability: 'regional', uiSupport: 'full', uiFallbackCode: 'ur' },
+  ne: { code: 'ne', name: 'Nepali', native: 'नेपाली', speechLocale: 'ne-NP', voiceAvailability: 'limited', uiSupport: 'full', uiFallbackCode: 'ne' },
+  kok: { code: 'kok', name: 'Konkani', native: 'कोंकणी', speechLocale: 'kok-IN', voiceAvailability: 'limited', uiSupport: 'ai_only', uiFallbackCode: 'mr' },
+  ks: { code: 'ks', name: 'Kashmiri', native: 'کٲشُر', speechLocale: 'ks-IN', voiceAvailability: 'limited', uiSupport: 'ai_only', uiFallbackCode: 'ur' },
+  doi: { code: 'doi', name: 'Dogri', native: 'डोगरी', speechLocale: 'doi-IN', voiceAvailability: 'limited', uiSupport: 'ai_only', uiFallbackCode: 'hi' },
+  mni: { code: 'mni', name: 'Manipuri', native: 'ꯃꯩꯇꯩꯂꯣꯟ', speechLocale: 'mni-IN', voiceAvailability: 'limited', uiSupport: 'ai_only', uiFallbackCode: 'en' },
+  sat: { code: 'sat', name: 'Santali', native: 'ᱥᱟᱱᱛᱟᱲᱤ', speechLocale: 'sat-IN', voiceAvailability: 'limited', uiSupport: 'ai_only', uiFallbackCode: 'hi' },
+  brx: { code: 'brx', name: 'Bodo', native: 'बड़ो', speechLocale: 'brx-IN', voiceAvailability: 'limited', uiSupport: 'ai_only', uiFallbackCode: 'as' },
+  lus: { code: 'lus', name: 'Mizo', native: 'Mizo ṭawng', speechLocale: 'lus-IN', voiceAvailability: 'limited', uiSupport: 'ai_only', uiFallbackCode: 'en' },
+  kha: { code: 'kha', name: 'Khasi', native: 'Ka Ktien Khasi', speechLocale: 'kha-IN', voiceAvailability: 'limited', uiSupport: 'ai_only', uiFallbackCode: 'en' },
 };
 
 // All 28 Indian States + 8 Union Territories
@@ -142,6 +165,24 @@ const STATE_LOOKUP: Record<string, StateLanguageRule> = Object.fromEntries(
 );
 
 const SUPPORTED_SET = new Set<string>(SUPPORTED_LANGUAGE_CODES);
+const FULL_UI_SET = new Set<string>(FULL_UI_LANGUAGE_CODES);
+
+/**
+ * Checks whether a code has a complete interface translation dictionary.
+ */
+export function isFullUiLanguageCode(code?: string | null): code is FullUiLanguageCode {
+  if (!code) return false;
+  return FULL_UI_SET.has(code.trim().toLowerCase().split('-')[0]);
+}
+
+/**
+ * Resolves any supported language code to the active UI dictionary code
+ * without altering the user's saved AI/Voice preference.
+ */
+export function resolveUiLanguageCode(code?: string | null): FullUiLanguageCode {
+  const normalized = normalizeLanguageCode(code, 'en');
+  return LANGUAGE_METADATA[normalized].uiFallbackCode;
+}
 
 /**
  * Checks whether a code belongs to the strict supported language allowlist.

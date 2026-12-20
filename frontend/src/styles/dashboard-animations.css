@@ -184,6 +184,118 @@
 }
 
 /* ========================================================================== */
+/* AGRIGUIDE AI ASSISTANT ANIMATIONS                                          */
+/* ========================================================================== */
+
+@keyframes av-msg-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.agriguide-msg-enter {
+  animation: av-msg-in 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes av-typing-dot {
+  0%, 60%, 100% {
+    transform: translateY(0);
+    opacity: 0.45;
+  }
+  30% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
+}
+
+.agriguide-typing-dot {
+  animation: av-typing-dot 1.2s ease-in-out infinite;
+}
+
+.agriguide-typing-dot:nth-child(2) {
+  animation-delay: 0.16s;
+}
+
+.agriguide-typing-dot:nth-child(3) {
+  animation-delay: 0.32s;
+}
+
+@keyframes av-avatar-glow {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(16, 185, 129, 0);
+  }
+}
+
+.agriguide-avatar-glow {
+  animation: av-avatar-glow 2.8s ease-in-out infinite;
+}
+
+@keyframes av-voice-bar {
+  0%, 100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.agriguide-voice-bar {
+  transform-origin: center;
+  animation: av-voice-bar 0.78s ease-in-out infinite;
+}
+
+/* ========================================================================== */
+/* REGISTRATION PAGE MOBILE & TABLET REFINEMENT (< 1280px ONLY)               */
+/* Desktop >= 1280px stays completely untouched.                              */
+/* ========================================================================== */
+
+@media (max-width: 1279px) {
+  .register-refined label {
+    color: #172B25;
+    font-weight: 600;
+  }
+
+  .register-refined input:not([type="checkbox"]):not([type="radio"]) {
+    min-height: 44px;
+    border-color: #E3ECE7;
+    background-color: #FFFFFF;
+    color: #172B25;
+    border-radius: 12px;
+    font-size: 14px;
+    box-shadow: 0 1px 2px rgba(6, 61, 46, 0.03);
+    transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+  }
+
+  .register-refined input:not([type="checkbox"]):not([type="radio"])::placeholder {
+    color: #718078;
+    opacity: 0.85;
+  }
+
+  .register-refined input:not([type="checkbox"]):not([type="radio"]):focus {
+    border-color: #079B70;
+    box-shadow: 0 0 0 3px rgba(7, 155, 112, 0.14);
+    outline: none;
+  }
+
+  .register-refined input[aria-invalid="true"] {
+    border-color: #EF4444;
+  }
+
+  .register-refined input[aria-invalid="true"]:focus {
+    border-color: #DC2626;
+    box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.14);
+  }
+}
+
+/* ========================================================================== */
 /* REVERSIBILITY AND ACCESSIBILITY OVERRIDES                                  */
 /* When animations are disabled or reduced motion is active, cancel effects. */
 /* ========================================================================== */
@@ -201,7 +313,11 @@
   .animate-float-gentle,
   .status-dot-pulse,
   .status-dot-pulse-sky,
-  .status-dot-pulse-purple {
+  .status-dot-pulse-purple,
+  .agriguide-msg-enter,
+  .agriguide-typing-dot,
+  .agriguide-avatar-glow,
+  .agriguide-voice-bar {
     animation: none !important;
   }
   .dashboard-card-hover:hover,

@@ -42,7 +42,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
   return (
     <div
       className={clsx(
-        'bg-gradient-to-r text-white rounded-3xl p-6 sm:p-8 shadow-lg flex flex-col md:flex-row md:items-center justify-between gap-4',
+        'bg-gradient-to-r text-white rounded-3xl px-5 py-5 sm:px-7 sm:py-6 shadow-lg flex flex-col md:flex-row md:items-center justify-between gap-4',
         VARIANT_BG[variant],
         className
       )}

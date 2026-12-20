@@ -1,5 +1,6 @@
 import React from 'react';
 import clsx from 'clsx';
+import { useLanguage } from '../../context/LanguageContext';
 
 interface ProgressProps {
   value: number; // 0 to 100
@@ -20,6 +21,7 @@ export const Progress: React.FC<ProgressProps> = ({
   size = 'md',
   className,
 }) => {
+  const { t } = useLanguage();
   const safeMax = max > 0 ? max : 100;
   const percentage = Math.min(100, Math.max(0, (value / safeMax) * 100));
 
@@ -47,7 +49,7 @@ export const Progress: React.FC<ProgressProps> = ({
       )}
       <div
         role="progressbar"
-        aria-label={label || 'Progress'}
+        aria-label={label || t('ui.progressAria', 'Progress')}
         aria-valuenow={Math.round(percentage)}
         aria-valuemin={0}
         aria-valuemax={100}

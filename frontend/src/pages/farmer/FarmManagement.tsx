@@ -14,9 +14,12 @@ import { farmApi } from '../../services/farmApi';
 import { useAuth } from '../../context/AuthContext';
 import { Farm } from '../../types';
 import { formatINR } from '../../utils/formatters';
+import { useLanguage } from '../../context/LanguageContext';
+import { translateDomainValue } from '../../utils/i18nDomain';
 
 export const FarmManagement: React.FC = () => {
   const { user } = useAuth();
+  const { t } = useLanguage();
   const toast = useToast();
   const confirmAction = useConfirm();
   const [farms, setFarms] = useState<Farm[]>([]);
@@ -43,7 +46,7 @@ export const FarmManagement: React.FC = () => {
       setFarms(data);
     } catch (err) {
       console.error('Failed to load farms', err);
-      setFetchError('Unable to load your farm profiles right now. Please try again.');
+      setFetchError(t('farms.loadError', 'Unable to load your farm profiles right now.'));
     } finally {
       setIsFetchingFarms(false);
     }
@@ -72,31 +75,31 @@ export const FarmManagement: React.FC = () => {
         longitude: 75.8573,
       });
       setIsModalOpen(false);
-      toast.success('Farm profile created successfully.');
+      toast.success(t('farms.createdToast', 'Farm profile created successfully.'));
       await loadFarms();
     } catch (err) {
       console.error('Failed to create farm', err);
-      toast.error('Error creating farm record. Please verify fields.');
+      toast.error(t('farms.saveError', 'Failed to save farm profile.'));
     } finally {
       setIsLoading(false);
     }
   };
 
-  const handleDeleteFarm = async (farmId: number) => {
+  const handleDeleteFarm = async (farmId: number, farmName: string) => {
     const confirmed = await confirmAction({
-      title: 'Delete Farm Profile',
-      message: 'Are you sure you want to remove this farm profile?',
-      confirmLabel: 'Delete Farm',
+      title: t('farms.deleteConfirmTitle', 'Delete Farm Profile'),
+      message: t('farms.deleteConfirmMsg', 'Are you sure you want to delete {name}? Related recommendations will be removed.', { name: farmName }),
+      confirmLabel: t('common.delete', 'Delete'),
       variant: 'danger',
     });
     if (!confirmed) return;
     try {
       await farmApi.deleteFarm(farmId);
-      toast.success('Farm profile removed.');
+      toast.success(t('farms.deletedToast', 'Farm profile removed.'));
       await loadFarms();
     } catch (err) {
       console.error('Failed to delete farm', err);
-      toast.error('Failed to remove farm profile.');
+      toast.error(t('farms.saveError', 'Failed to remove farm profile.'));
     }
   };
 
@@ -104,13 +107,13 @@ export const FarmManagement: React.FC = () => {
     <div className="space-y-6">
       <PageHeader
         variant="farmer"
-        badge="LAND & SOIL REGISTRY"
+        badge={t('farms.badge', 'LAND & SOIL REGISTRY')}
         badgeIcon={Sprout}
-        title="Farm & Land Profiling"
-        subtitle="Manage your land parcels, irrigation infrastructure, and soil zones."
+        title={t('farms.title', 'Farm & Land Profiling')}
+        subtitle={t('farms.subtitle', 'Register land parcels, soil texture, water sources, and seasonal budgets for precision AI guidance.')}
         actions={
           <Button variant="secondary" icon={Plus} onClick={() => setIsModalOpen(true)}>
-            Register New Farm
+            {t('farms.registerNew', 'Register New Farm')}
           </Button>
         }
       />
@@ -121,16 +124,16 @@ export const FarmManagement: React.FC = () => {
       ) : fetchError ? (
         <ErrorAlert
           variant="card"
-          title="Could Not Load Farm Profiles"
+          title={t('farmer.dashboardUnavailable', 'Could Not Load Farm Profiles')}
           message={fetchError}
           onRetry={loadFarms}
         />
       ) : farms.length === 0 ? (
         <EmptyState
           icon={Sprout}
-          title="No Farm Profiles Registered Yet"
-          description="Register your first parcel with soil texture, water source, and acreage to receive personalized crop plans."
-          actionLabel="Register Your First Farm"
+          title={t('farms.emptyTitle', 'No Farms Registered Yet')}
+          description={t('farms.emptyDesc', 'Register your first farm parcel to unlock AI crop recommendations and schedules.')}
+          actionLabel={t('farms.registerNew', 'Register New Farm')}
           onAction={() => setIsModalOpen(true)}
         />
       ) : (
@@ -141,12 +144,12 @@ export const FarmManagement: React.FC = () => {
               <div className="flex items-start justify-between">
                 <div>
                   <span className="text-[10px] font-bold uppercase tracking-wider text-agri-700 bg-agri-50 px-2 py-0.5 rounded">
-                    Farm #{farm.id}
+                    {t('farms.farmIndex', 'Farm #{id}', { id: farm.id })}
                   </span>
                   <h3 className="text-xl font-bold text-slate-900 mt-1">{farm.name}</h3>
                   <p className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
                     <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                    <span>{farm.location_name}, {farm.district}, {farm.state}</span>
+                    <span>{farm.location_name}, {farm.district}, {translateDomainValue('states', farm.state, t)}</span>
                   </p>
                 </div>
                 <div className="p-3 rounded-2xl bg-emerald-50 text-emerald-700">
@@ -156,19 +159,19 @@ export const FarmManagement: React.FC = () => {
 
               <div className="grid grid-cols-2 gap-3 pt-3 border-t border-slate-100 text-xs">
                 <div className="p-3 bg-slate-50 rounded-xl">
-                  <span className="text-slate-400 block text-[10px] uppercase font-bold">Total Land Area</span>
-                  <span className="font-extrabold text-slate-900 text-base">{farm.total_area_acres} Acres</span>
+                  <span className="text-slate-400 block text-[10px] uppercase font-bold">{t('farms.totalLandArea', 'Total Land Area')}</span>
+                  <span className="font-extrabold text-slate-900 text-base">{farm.total_area_acres} {t('common.acres', 'Acres')}</span>
                 </div>
                 <div className="p-3 bg-slate-50 rounded-xl">
-                  <span className="text-slate-400 block text-[10px] uppercase font-bold">Soil Texture</span>
-                  <span className="font-extrabold text-slate-900 text-base">{farm.primary_soil_type}</span>
+                  <span className="text-slate-400 block text-[10px] uppercase font-bold">{t('farms.soilTexture', 'Soil Texture')}</span>
+                  <span className="font-extrabold text-slate-900 text-base">{translateDomainValue('soilType', farm.primary_soil_type, t)}</span>
                 </div>
                 <div className="p-3 bg-slate-50 rounded-xl">
-                  <span className="text-slate-400 block text-[10px] uppercase font-bold">Irrigation System</span>
-                  <span className="font-extrabold text-slate-900 text-base">{farm.irrigation_system}</span>
+                  <span className="text-slate-400 block text-[10px] uppercase font-bold">{t('farms.irrigationSystem', 'Irrigation System')}</span>
+                  <span className="font-extrabold text-slate-900 text-base">{translateDomainValue('irrigationSystem', farm.irrigation_system, t)}</span>
                 </div>
                 <div className="p-3 bg-slate-50 rounded-xl">
-                  <span className="text-slate-400 block text-[10px] uppercase font-bold">Allocated Budget</span>
+                  <span className="text-slate-400 block text-[10px] uppercase font-bold">{t('farms.allocatedBudget', 'Allocated Budget')}</span>
                   <span className="font-extrabold text-emerald-700 text-base">{formatINR(farm.budget_inr)}</span>
                 </div>
               </div>
@@ -176,10 +179,11 @@ export const FarmManagement: React.FC = () => {
 
             <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
               <span className="text-slate-400 flex items-center gap-1 font-medium">
-                <CheckCircle className="w-3.5 h-3.5 text-emerald-600" /> Active Farm Entity
+                <CheckCircle className="w-3.5 h-3.5 text-emerald-600" /> {t('farms.activeEntity', 'Active Farm Entity')}
               </span>
               <button
-                onClick={() => handleDeleteFarm(farm.id)}
+                onClick={() => handleDeleteFarm(farm.id, farm.name)}
+                aria-label={t('farms.deleteConfirmTitle', 'Delete Farm Profile')}
                 className="p-2 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition"
               >
                 <Trash2 className="w-4 h-4" />
@@ -194,34 +198,34 @@ export const FarmManagement: React.FC = () => {
       <Modal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        title="Register Farm Profile"
-        description="Provide agro-climatic and irrigation details for precision calculations."
+        title={t('farms.modalTitle', 'Register New Farm Profile')}
+        description={t('farms.modalDesc', 'Add agronomic land and irrigation parameters for personalized crop advisory.')}
         maxWidth="lg"
       >
         <form onSubmit={handleCreateFarm} className="space-y-4 text-xs sm:text-sm">
           <Input
-            label="Farm / Land Name"
+            label={t('farms.farmName', 'Farm Name')}
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder={`e.g. ${user?.full_name ? `${user.full_name.split(' ')[0]}'s Farm` : 'My Farm'}`}
+            placeholder={t('farms.farmNamePlaceholder', 'e.g. Green Valley Plot A')}
             required
           />
           <Input
-            label="Location / Landmark"
+            label={t('farms.locationName', 'Village / Location Name')}
             value={locationName}
             onChange={(e) => setLocationName(e.target.value)}
-            placeholder="e.g. Bhamian Kalan Sector"
+            placeholder={t('farms.locationPlaceholder', 'e.g. Baramati')}
             required
           />
 
           <div className="grid grid-cols-2 gap-3">
-            <Input label="State" value={state} onChange={(e) => setState(e.target.value)} required />
-            <Input label="District" value={district} onChange={(e) => setDistrict(e.target.value)} required />
+            <Input label={t('auth.state', 'State')} value={state} onChange={(e) => setState(e.target.value)} required />
+            <Input label={t('auth.district', 'District')} value={district} onChange={(e) => setDistrict(e.target.value)} required />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <Input
-              label="Total Land Area (Acres)"
+              label={t('auth.farmLand', 'Total Land Area (Acres)')}
               type="number"
               step="0.5"
               value={area}
@@ -229,52 +233,52 @@ export const FarmManagement: React.FC = () => {
               required
             />
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Primary Soil Type</label>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">{t('farms.primarySoilType', 'Primary Soil Type')}</label>
               <select
                 value={soilType}
                 onChange={(e) => setSoilType(e.target.value)}
                 className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-agri-600/30"
               >
-                <option value="Loamy">Loamy Soil</option>
-                <option value="Alluvial">Alluvial Silt Loam</option>
-                <option value="Black Cotton">Black Cotton Soil</option>
-                <option value="Red Soil">Red Sandy Loam</option>
-                <option value="Clay Loam">Clay Loam</option>
+                <option value="Loamy">{translateDomainValue('soilType', 'Loamy', t)}</option>
+                <option value="Alluvial">{translateDomainValue('soilType', 'Alluvial', t)}</option>
+                <option value="Black Cotton">{translateDomainValue('soilType', 'Black Cotton', t)}</option>
+                <option value="Red Soil">{translateDomainValue('soilType', 'Red', t)}</option>
+                <option value="Clay Loam">{translateDomainValue('soilType', 'Clay', t)}</option>
               </select>
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Water Source</label>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">{t('farms.waterSource', 'Water Source')}</label>
               <select
                 value={waterSource}
                 onChange={(e) => setWaterSource(e.target.value)}
                 className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-agri-600/30"
               >
-                <option value="Borewell">Borewell Tubewell</option>
-                <option value="Canal">Canal Irrigation</option>
+                <option value="Borewell">{translateDomainValue('irrigationSystem', 'Borewell', t)}</option>
+                <option value="Canal">{translateDomainValue('irrigationSystem', 'Canal', t)}</option>
                 <option value="River">River / Stream</option>
-                <option value="Rainfed">Rainfed / Monsoon</option>
+                <option value="Rainfed">{translateDomainValue('irrigationSystem', 'Rainfed', t)}</option>
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Irrigation System</label>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">{t('farms.irrigationSystem', 'Irrigation System')}</label>
               <select
                 value={irrigation}
                 onChange={(e) => setIrrigation(e.target.value)}
                 className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-agri-600/30"
               >
-                <option value="Drip">Drip Irrigation</option>
-                <option value="Sprinkler">Micro Sprinkler</option>
+                <option value="Drip">{translateDomainValue('irrigationSystem', 'Drip Irrigation', t)}</option>
+                <option value="Sprinkler">{translateDomainValue('irrigationSystem', 'Sprinkler', t)}</option>
                 <option value="Flood">Flood / Furrow</option>
-                <option value="Rainfed">Rainfed</option>
+                <option value="Rainfed">{translateDomainValue('irrigationSystem', 'Rainfed', t)}</option>
               </select>
             </div>
           </div>
 
           <Input
-            label="Allocated Input Budget (INR)"
+            label={t('farms.allocatedBudgetInr', 'Allocated Input Budget (₹)')}
             type="number"
             value={budget}
             onChange={(e) => setBudget(e.target.value)}
@@ -283,10 +287,10 @@ export const FarmManagement: React.FC = () => {
 
           <div className="pt-4 flex items-center justify-end gap-3 border-t border-slate-100">
             <Button variant="outline" type="button" onClick={() => setIsModalOpen(false)}>
-              Cancel
+              {t('common.cancel', 'Cancel')}
             </Button>
             <Button variant="primary" type="submit" isLoading={isLoading}>
-              Save Farm Profile
+              {t('farms.saveFarmProfile', 'Save Farm Profile')}
             </Button>
           </div>
         </form>

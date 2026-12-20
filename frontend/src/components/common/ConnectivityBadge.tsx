@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { Wifi, WifiOff, RefreshCw } from 'lucide-react';
 import { syncPendingMutationsNow } from '../../services/offlineSync';
 import { getPendingOfflineMutations } from '../../utils/offlineStorage';
+import { useLanguage } from '../../context/LanguageContext';
+import { formatTimeOnly } from '../../utils/formatters';
 
 interface ConnectivityBadgeProps {
   cachedTimestamp?: string | null;
@@ -12,6 +14,7 @@ export const ConnectivityBadge: React.FC<ConnectivityBadgeProps> = ({
   cachedTimestamp,
   className = ''
 }) => {
+  const { t, language } = useLanguage();
   const [isOnline, setIsOnline] = useState<boolean>(navigator.onLine);
   const [pendingCount, setPendingCount] = useState<number>(0);
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
@@ -66,35 +69,35 @@ export const ConnectivityBadge: React.FC<ConnectivityBadgeProps> = ({
         : 'bg-amber-50 text-amber-700 border border-amber-200'
     } ${className}`}>
       {isOnline ? (
-        <span className="flex items-center gap-1.5" title="Online">
+        <span className="flex items-center gap-1.5" title={t('offline.connectivity.online', 'Online')}>
           <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse motion-reduce:animate-none" />
           <Wifi className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
-          <span className="hidden sm:inline">Online</span>
+          <span className="hidden sm:inline">{t('offline.connectivity.online', 'Online')}</span>
         </span>
       ) : (
-        <span className="flex items-center gap-1.5" title="Offline Mode">
+        <span className="flex items-center gap-1.5" title={t('offline.connectivity.offlineMode', 'Offline Mode')}>
           <span className="h-2 w-2 rounded-full bg-amber-500" />
           <WifiOff className="w-3.5 h-3.5 text-amber-600" aria-hidden="true" />
-          <span className="hidden sm:inline">Offline Mode</span>
+          <span className="hidden sm:inline">{t('offline.connectivity.offlineMode', 'Offline Mode')}</span>
         </span>
       )}
 
       {cachedTimestamp && !isOnline && (
         <span className="text-[10px] text-amber-600/80 border-l border-amber-300 pl-2">
-          Cached: {new Date(cachedTimestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+          {t('offline.connectivity.cachedPrefix', 'Cached:')} {formatTimeOnly(cachedTimestamp, language)}
         </span>
       )}
 
       {pendingCount > 0 && (
         <span className="flex items-center gap-1 text-[11px] font-semibold bg-amber-200/60 px-2 py-0.5 rounded-full text-amber-900">
-          {pendingCount} unsynced
+          {pendingCount} {t('offline.connectivity.unsyncedSuffix', 'unsynced')}
           {isOnline && (
             <button
               type="button"
               onClick={handleManualSync}
               disabled={isSyncing}
-              title="Sync now"
-              aria-label="Sync pending offline mutations"
+              title={t('offline.connectivity.syncNow', 'Sync now')}
+              aria-label={t('offline.connectivity.syncAria', 'Sync pending offline mutations')}
               className="ml-1 p-0.5 hover:bg-amber-300 rounded transition"
             >
               <RefreshCw className={`w-3 h-3 ${isSyncing ? 'animate-spin motion-reduce:animate-none' : ''}`} aria-hidden="true" />

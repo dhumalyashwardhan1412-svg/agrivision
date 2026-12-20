@@ -11,6 +11,7 @@ import { adminV3Api } from '../../services/adminV3Api';
 import { marketplaceApi } from '../../services/marketplaceApi';
 import { marketApi } from '../../services/marketApi';
 import { AdminUserItem, OfflineSyncStats, Order } from '../../types';
+import { useLanguage } from '../../context/LanguageContext';
 
 const AdminAnalyticsSection = lazy(() =>
   import('../../components/analytics/AdminAnalyticsSection').then((m) => ({
@@ -19,6 +20,7 @@ const AdminAnalyticsSection = lazy(() =>
 );
 
 export const AdminDashboard: React.FC = () => {
+  const { t } = useLanguage();
   const [users, setUsers] = useState<AdminUserItem[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [schemeCount, setSchemeCount] = useState<number>(0);
@@ -45,7 +47,7 @@ export const AdminDashboard: React.FC = () => {
       setPriceCount(priceList.length);
     } catch (err) {
       console.error('Failed to load admin dashboard telemetry:', err);
-      setError('Unable to load platform telemetry right now. Please try again.');
+      setError(t('admin.dashboard.loadError', 'Unable to load platform telemetry right now. Please try again.'));
     } finally {
       setIsLoading(false);
     }
@@ -61,23 +63,22 @@ export const AdminDashboard: React.FC = () => {
   const pendingCount = users.filter((u) => u.verification_status === 'PENDING').length;
 
   return (
-    <MotionPage className="space-y-6">
+    <MotionPage className="space-y-5">
       <PageHeader
         variant="admin"
-        badge="SYSTEM OVERWATCH & PLATFORM OPERATIONS"
+        badge={t('admin.dashboard.badge', 'SYSTEM OVERWATCH & PLATFORM OPERATIONS')}
         badgeIcon={ShieldCheck}
-        title="AgriVision Platform Admin Center"
-        subtitle="Real-time monitoring of active users, agronomic databases, and APMC market synchronizers."
+        title={t('admin.dashboard.title', 'AgriVision Platform Admin Center')}
+        subtitle={t('admin.dashboard.subtitle', 'Real-time monitoring of active users, agronomic databases, and APMC market synchronizers.')}
         actions={
           <Button
             onClick={loadAdminTelemetry}
             isLoading={isLoading}
-            variant="secondary"
+            variant="glass"
             size="sm"
             icon={RefreshCw}
-            className="bg-white/10 text-white border-white/20 hover:bg-white/20"
           >
-            Refresh Telemetry
+            {t('admin.dashboard.refreshTelemetry', 'Refresh Telemetry')}
           </Button>
         }
       />
@@ -85,7 +86,7 @@ export const AdminDashboard: React.FC = () => {
       {error && (
         <ErrorAlert
           variant="card"
-          title="Telemetry Load Error"
+          title={t('admin.dashboard.loadErrorTitle', 'Telemetry Load Error')}
           message={error}
           onRetry={loadAdminTelemetry}
         />
@@ -98,36 +99,36 @@ export const AdminDashboard: React.FC = () => {
       <MotionGrid className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" staggerDelay={0.07}>
         <MotionCard hoverEffect={false}>
           <StatCard
-            title="Registered Farmers"
+            title={t('admin.dashboard.registeredFarmers', 'Registered Farmers')}
             value={farmerCount.toLocaleString('en-IN')}
-            subtitle={`${verifiedCount} verified platform accounts`}
+            subtitle={t('admin.dashboard.verifiedAccountsCount', '{count} verified platform accounts', { count: verifiedCount })}
             icon={Sprout}
             color="green"
           />
         </MotionCard>
         <MotionCard hoverEffect={false}>
           <StatCard
-            title="Direct Produce Buyers"
+            title={t('admin.dashboard.directBuyers', 'Direct Produce Buyers')}
             value={buyerCount.toLocaleString('en-IN')}
-            subtitle={`${orders.length} total marketplace orders`}
+            subtitle={t('admin.dashboard.totalOrdersCount', '{count} total marketplace orders', { count: orders.length })}
             icon={Users}
             color="blue"
           />
         </MotionCard>
         <MotionCard hoverEffect={false}>
           <StatCard
-            title="Mandi Price Feeds"
+            title={t('admin.dashboard.mandiFeeds', 'Mandi Price Feeds')}
             value={priceCount.toLocaleString('en-IN')}
-            subtitle={`${schemeCount} government schemes indexed`}
+            subtitle={t('admin.dashboard.schemesIndexed', '{count} government schemes indexed', { count: schemeCount })}
             icon={TrendingUp}
             color="amber"
           />
         </MotionCard>
         <MotionCard hoverEffect={false}>
           <StatCard
-            title="Verification & Sync"
-            value={`${pendingCount} Pending`}
-            subtitle={syncStats ? `${syncStats.failed_syncs} failed / ${syncStats.pending_syncs} queued syncs` : 'FastAPI + SQLAlchemy'}
+            title={t('admin.dashboard.verifAndSync', 'Verification & Sync')}
+            value={t('admin.dashboard.pendingCount', '{count} Pending', { count: pendingCount })}
+            subtitle={syncStats ? t('admin.dashboard.syncQueueNote', '{failed} failed / {queued} queued syncs', { failed: syncStats.failed_syncs, queued: syncStats.pending_syncs }) : 'FastAPI + SQLAlchemy'}
             icon={Activity}
             color="purple"
           />
@@ -145,47 +146,47 @@ export const AdminDashboard: React.FC = () => {
       )}
 
       {/* Two Main Cards: Telemetry and Security */}
-      <MotionGrid className="grid grid-cols-1 md:grid-cols-2 gap-6" staggerDelay={0.09}>
+      <MotionGrid className="grid grid-cols-1 md:grid-cols-2 gap-5 items-stretch" staggerDelay={0.09}>
         <MotionCard hoverEffect={false}>
-          <Card className="p-6 space-y-4 dashboard-card-hover h-full flex flex-col justify-between">
+          <Card className="p-5 space-y-4 dashboard-card-hover h-full flex flex-col justify-between">
             <div>
               <CardHeader>
                 <div>
                   <CardTitle className="text-base flex items-center gap-2">
                     <Server className="w-4 h-4 text-purple-600" />
-                    <span>System Telemetry & Architecture</span>
+                    <span>{t('admin.dashboard.telemetryTitle', 'System Telemetry & Architecture')}</span>
                   </CardTitle>
-                  <CardDescription>Operational microservices status</CardDescription>
+                  <CardDescription>{t('admin.dashboard.telemetryDesc', 'Operational microservices status')}</CardDescription>
                 </div>
               </CardHeader>
 
               <div className="space-y-3 text-xs">
                 <div className="flex justify-between items-center p-3 bg-slate-50 hover:bg-slate-100/80 rounded-xl transition-colors">
-                  <span className="font-semibold text-slate-800">REST API Gateway (FastAPI)</span>
+                  <span className="font-semibold text-slate-800">{t('admin.dashboard.serviceGateway', 'REST API Gateway (FastAPI)')}</span>
                   <span className="font-bold text-emerald-700 inline-flex items-center gap-1.5">
                     <span className="w-2 h-2 rounded-full bg-emerald-500 status-dot-pulse" />
-                    ONLINE (Port 8000)
+                    {t('admin.dashboard.statusOnline', 'ONLINE (Port 8000)')}
                   </span>
                 </div>
                 <div className="flex justify-between items-center p-3 bg-slate-50 hover:bg-slate-100/80 rounded-xl transition-colors">
-                  <span className="font-semibold text-slate-800">Recommendation Scoring Engine</span>
+                  <span className="font-semibold text-slate-800">{t('admin.dashboard.serviceRec', 'Recommendation Scoring Engine')}</span>
                   <span className="font-bold text-emerald-700 inline-flex items-center gap-1.5">
                     <span className="w-2 h-2 rounded-full bg-emerald-500 status-dot-pulse" />
-                    OPTIMAL
+                    {t('admin.dashboard.statusOptimal', 'OPTIMAL')}
                   </span>
                 </div>
                 <div className="flex justify-between items-center p-3 bg-slate-50 hover:bg-slate-100/80 rounded-xl transition-colors">
-                  <span className="font-semibold text-slate-800">Gemini 2.5 Agronomy Assistant & Vision</span>
+                  <span className="font-semibold text-slate-800">{t('admin.dashboard.serviceAi', 'Gemini Agronomy Assistant & Vision')}</span>
                   <span className="font-bold text-emerald-700 inline-flex items-center gap-1.5">
                     <span className="w-2 h-2 rounded-full bg-emerald-500 status-dot-pulse" />
-                    ACTIVE & FALLBACK READY
+                    {t('admin.dashboard.statusAiReady', 'ACTIVE & FALLBACK READY')}
                   </span>
                 </div>
                 <div className="flex justify-between items-center p-3 bg-slate-50 hover:bg-slate-100/80 rounded-xl transition-colors">
-                  <span className="font-semibold text-slate-800">ReportLab Certified PDF Engine</span>
+                  <span className="font-semibold text-slate-800">{t('admin.dashboard.servicePdf', 'ReportLab Certified PDF Engine')}</span>
                   <span className="font-bold text-emerald-700 inline-flex items-center gap-1.5">
                     <span className="w-2 h-2 rounded-full bg-emerald-500 status-dot-pulse" />
-                    READY
+                    {t('admin.dashboard.statusReady', 'READY')}
                   </span>
                 </div>
               </div>
@@ -194,30 +195,30 @@ export const AdminDashboard: React.FC = () => {
         </MotionCard>
 
         <MotionCard hoverEffect={false}>
-          <Card className="p-6 space-y-4 dashboard-card-hover h-full flex flex-col justify-between">
+          <Card className="p-5 space-y-4 dashboard-card-hover h-full flex flex-col justify-between">
             <div>
               <CardHeader>
                 <div>
                   <CardTitle className="text-base flex items-center gap-2">
                     <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                    <span>Security & Authentication Audit</span>
+                    <span>{t('admin.dashboard.securityTitle', 'Security & Authentication Audit')}</span>
                   </CardTitle>
-                  <CardDescription>JWT session management & role verification</CardDescription>
+                  <CardDescription>{t('admin.dashboard.securityDesc', 'JWT session management & role verification')}</CardDescription>
                 </div>
               </CardHeader>
 
               <div className="space-y-3 text-xs">
                 <div className="p-3 bg-emerald-50 rounded-xl border border-emerald-200 text-emerald-900 transition-colors hover:bg-emerald-100/70 flex items-start gap-2.5">
                   <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                  <span><strong>Strict Role Isolation:</strong> FARMER, CUSTOMER, SHOPKEEPER, ADMIN routes enforced via backend dependencies.</span>
+                  <span>{t('admin.dashboard.sec1', 'Role-based access control enforces tenant boundaries across Farmer, Buyer, Dealer, and Admin APIs.')}</span>
                 </div>
                 <div className="p-3 bg-blue-50 rounded-xl border border-blue-200 text-blue-900 transition-colors hover:bg-blue-100/70 flex items-start gap-2.5">
                   <Lock className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
-                  <span><strong>Password Cryptography:</strong> Direct bcrypt hashing and HMAC-SHA256 tokens.</span>
+                  <span>{t('admin.dashboard.sec2', 'Email OTP verification & password hashing active on public account onboarding endpoints.')}</span>
                 </div>
                 <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-slate-800 transition-colors hover:bg-slate-100/80 flex items-start gap-2.5">
                   <Sprout className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                  <span><strong>Agronomic Disclaimers:</strong> Mandatory scientific compliance disclaimers active across all photo and lab endpoints.</span>
+                  <span>{t('admin.dashboard.sec3', 'Audit logging records moderation actions, offer state transitions, and scheme governance changes.')}</span>
                 </div>
               </div>
             </div>

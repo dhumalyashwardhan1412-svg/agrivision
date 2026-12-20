@@ -47,21 +47,59 @@ export const MainLayout: React.FC = () => {
 
   const effectiveRole = user?.role || role;
   const dashboardRoute = getDashboardRouteForRole(effectiveRole);
-  const dashboardLabel = getRoleDisplayLabel(effectiveRole);
+  const dashboardLabel = getRoleDisplayLabel(effectiveRole, t);
+  const isCompactRegisterShell = location.pathname === '/register';
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#07130F] text-slate-100 font-sans selection:bg-emerald-500/30 selection:text-emerald-200">
+    <div className={`min-h-screen flex flex-col ${isCompactRegisterShell ? 'bg-[#F6FAF8] xl:bg-[#07130F]' : 'bg-[#07130F]'} text-slate-100 font-sans selection:bg-emerald-500/30 selection:text-emerald-200`}>
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:px-4 focus:py-2 focus:rounded-xl focus:bg-emerald-600 focus:text-white focus:text-xs focus:font-bold focus:shadow-lg"
       >
-        Skip to main content
+        {t('layouts.skipToContent', 'Skip to main content')}
       </a>
       {/* Live Mandi Ticker at Top */}
-      <LiveMandiTicker prices={tickerPrices} />
+      {isCompactRegisterShell ? (
+        <div className="hidden xl:block">
+          <LiveMandiTicker prices={tickerPrices} />
+        </div>
+      ) : (
+        <LiveMandiTicker prices={tickerPrices} />
+      )}
+
+      {/* Compact Mobile & Tablet Header for Registration (< 1280px only) */}
+      {isCompactRegisterShell && (
+        <header className="xl:hidden sticky top-0 z-40 bg-[#063D2E]/95 backdrop-blur-md border-b border-white/10 shadow-[0_4px_20px_-6px_rgba(6,61,46,0.35)]">
+          <div className="max-w-3xl mx-auto px-4 sm:px-6 h-12 sm:h-14 flex items-center justify-between gap-3">
+            <Link to="/home" className="flex items-center gap-2.5 group min-w-0">
+              <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#079B70] to-[#057A58] flex items-center justify-center text-white shadow-sm border border-emerald-300/25 shrink-0">
+                <Sprout className="w-4 h-4 text-white" aria-hidden="true" />
+              </div>
+              <div className="min-w-0 leading-none">
+                <span className="text-[16px] font-extrabold tracking-tight text-white flex items-center truncate">
+                  Agri<span className="text-emerald-300">Vision</span>
+                </span>
+                <span className="hidden min-[380px]:block text-[9px] font-semibold uppercase tracking-widest text-emerald-200/75 mt-0.5 truncate">
+                  {t('auth.platformSubtitle', 'Smart Farming Platform')}
+                </span>
+              </div>
+            </Link>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <Link
+                to="/login"
+                className="px-3 py-1.5 text-xs font-semibold text-emerald-50/90 hover:text-white bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 rounded-xl transition whitespace-nowrap"
+              >
+                {t('common.signIn', 'Sign In')}
+              </Link>
+              <LanguageSelector variant="dark" />
+            </div>
+          </div>
+        </header>
+      )}
 
       {/* Main Navigation Header */}
-      <header className="sticky top-0 z-40 bg-[#07130F]/85 backdrop-blur-xl border-b border-emerald-900/40 shadow-xl shadow-black/20">
+      <header className={`${isCompactRegisterShell ? 'hidden xl:block' : ''} sticky top-0 z-40 bg-[#07130F]/85 backdrop-blur-xl border-b border-emerald-900/40 shadow-xl shadow-black/20`}>
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
           {/* Brand Logo */}
           <Link to="/home" className="flex items-center gap-2 sm:gap-2.5 group min-w-0">
@@ -167,7 +205,11 @@ export const MainLayout: React.FC = () => {
               type="button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               className="md:hidden min-w-[40px] min-h-[40px] p-2 inline-flex items-center justify-center text-slate-200 rounded-xl hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50"
-              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-label={
+                mobileMenuOpen
+                  ? t('layouts.closeMenuAria', 'Close navigation menu')
+                  : t('layouts.openMenuAria', 'Open navigation menu')
+              }
               aria-expanded={mobileMenuOpen}
               aria-controls="main-mobile-nav"
             >
@@ -182,7 +224,7 @@ export const MainLayout: React.FC = () => {
             id="main-mobile-nav"
             className="md:hidden p-4 bg-[#07130F]/95 backdrop-blur-2xl border-b border-emerald-900/50 space-y-3"
           >
-            <nav className="flex flex-col gap-2 font-semibold text-sm" aria-label="Mobile navigation">
+            <nav className="flex flex-col gap-2 font-semibold text-sm" aria-label={t('layouts.mobileNavigationAria', 'Mobile navigation')}>
               <Link
                 to="/home"
                 onClick={() => setMobileMenuOpen(false)}
@@ -264,13 +306,13 @@ export const MainLayout: React.FC = () => {
 
       {/* Main Page Content */}
       <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
-        <ErrorBoundary key={location.pathname} fallbackTitle="Unable to load page">
+        <ErrorBoundary key={location.pathname} fallbackTitle={t('layouts.pageFallbackTitle', 'Unable to load page')}>
           <Outlet />
         </ErrorBoundary>
       </main>
 
       {/* Footer */}
-      <footer className="bg-[#050D0A] text-slate-400 py-14 border-t border-emerald-950/60 text-xs sm:text-sm">
+      <footer className={`${isCompactRegisterShell ? 'hidden xl:block' : ''} bg-[#050D0A] text-slate-400 py-14 border-t border-emerald-950/60 text-xs sm:text-sm`}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 md:grid-cols-4 gap-8">
           <div className="space-y-3">
             <div className="flex items-center gap-2.5 text-white font-extrabold text-base">
@@ -288,7 +330,7 @@ export const MainLayout: React.FC = () => {
             <div className="pt-1">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[11px] font-semibold">
                 <Sparkles className="w-3 h-3 text-emerald-400" />
-                Grow Smarter. Sell Better. Earn More.
+                {t('layouts.taglinePill', 'Grow Smarter. Sell Better. Earn More.')}
               </span>
             </div>
           </div>

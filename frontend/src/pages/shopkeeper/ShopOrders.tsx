@@ -4,8 +4,11 @@ import { Card, CardHeader, CardTitle, CardDescription } from '../../components/u
 import { Badge } from '../../components/ui/Badge';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { formatINR } from '../../utils/formatters';
+import { useLanguage } from '../../context/LanguageContext';
+import { translateDomainValue } from '../../utils/i18nDomain';
 
 export const ShopOrders: React.FC = () => {
+  const { t } = useLanguage();
   const storeOrders = [
     {
       id: 'SO-901',
@@ -29,11 +32,11 @@ export const ShopOrders: React.FC = () => {
     <div className="space-y-6">
       <PageHeader
         variant="dealer"
-        badge="STORE COUNTER & PICKUPS"
+        badge={t('dealer.orders.badge', 'STORE COUNTER & PICKUPS')}
         badgeIcon={ShoppingBag}
-        meta={<Badge variant="amber" size="sm">Sample POS Preview</Badge>}
-        title="Store Pickup & Counter Orders"
-        subtitle="Preview of in-store pickup and counter orders (live dealer POS order sync will appear automatically when enabled)."
+        meta={<Badge variant="amber" size="sm">{t('dealer.orders.sampleBadge', 'Sample POS Preview')}</Badge>}
+        title={t('dealer.orders.title', 'Store Pickup & Counter Orders')}
+        subtitle={t('dealer.orders.subtitle', 'Preview of in-store pickup and counter orders placed by local farmers.')}
       />
 
       <div className="space-y-4">
@@ -41,18 +44,18 @@ export const ShopOrders: React.FC = () => {
           <Card key={o.id} className="p-6 border-slate-200/90 space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2">
-                <strong className="text-slate-900 text-sm">Order #{o.id}</strong>
+                <strong className="text-slate-900 text-sm">{t('buyer.dashboard.orderHash', 'Order #{num}', { num: o.id })}</strong>
                 <Badge variant={o.status === 'FULFILLED' ? 'green' : 'amber'} size="sm">
-                  {o.status}
+                  {translateDomainValue('status', o.status, t)}
                 </Badge>
               </div>
               <span className="font-extrabold text-emerald-700 text-base">{formatINR(o.total)}</span>
             </div>
 
             <div className="text-xs space-y-1 text-slate-600">
-              <p><strong className="text-slate-800">Customer:</strong> {o.customer}</p>
-              <p><strong className="text-slate-800">Items:</strong> {o.items}</p>
-              <p className="text-slate-400">Placed: {o.date}</p>
+              <p><strong className="text-slate-800">{t('dealer.orders.customerLabel', 'Customer:')}</strong> {o.customer}</p>
+              <p><strong className="text-slate-800">{t('dealer.orders.itemsLabel', 'Items:')}</strong> {o.items}</p>
+              <p className="text-slate-400">{t('dealer.orders.placedLabel', 'Placed:')} {o.date}</p>
             </div>
           </Card>
         ))}

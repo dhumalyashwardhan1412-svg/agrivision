@@ -1,9 +1,9 @@
-const CACHE_NAME = 'agrivision-v3-cache-v1';
+const CACHE_NAME = 'agrivision-v3-cache-v2';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
   '/manifest.webmanifest',
-  '/favicon.ico'
+  '/favicon.svg'
 ];
 
 self.addEventListener('install', (event) => {
@@ -30,6 +30,19 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
+const PRIVATE_API_PREFIXES = [
+  '/api/v1/auth',
+  '/api/v1/orders',
+  '/api/v1/offers',
+  '/api/v1/notifications',
+  '/api/v1/admin',
+  '/api/v1/dealer',
+  '/api/v1/users',
+  '/api/v1/farms',
+  '/api/v1/farmer-profile',
+  '/api/v1/requirements'
+];
+
 self.addEventListener('fetch', (event) => {
   // Only handle GET requests
   if (event.request.method !== 'GET') {
@@ -38,8 +51,16 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(event.request.url);
 
-  // For API calls, try Network first, fallback to Cache if network fails
+  // Never cache authenticated requests or user-specific API endpoints
   if (url.pathname.startsWith('/api/')) {
+    const hasAuthHeader = event.request.headers.has('Authorization');
+    const isPrivateEndpoint = PRIVATE_API_PREFIXES.some((prefix) =>
+      url.pathname.startsWith(prefix)
+    );
+    if (hasAuthHeader || isPrivateEndpoint) {
+      return;
+    }
+
     event.respondWith(
       fetch(event.request)
         .then((response) => {
@@ -58,20 +79,24 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // For UI and static assets, Stale-While-Revalidate
+  // Only cache same-origin static UI assets
+  if (url.origin !== self.location.origin) {
+    return;
+  }
+
   event.respondWith(
     caches.match(event.request).then((cachedResponse) => {
-      const fetchPromise = fetch(event.request).then((networkResponse) => {
-        if (networkResponse && networkResponse.status === 200) {
-          const responseToCache = networkResponse.clone();
-          caches.open(CACHE_NAME).then((cache) => {
-            cache.put(event.request, responseToCache);
-          });
-        }
-        return networkResponse;
-      }).catch(() => {
-        return cachedResponse;
-      });
+      const fetchPromise = fetch(event.request)
+        .then((networkResponse) => {
+          if (networkResponse && networkResponse.status === 200) {
+            const responseToCache = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => {
+              cache.put(event.request, responseToCache);
+            });
+          }
+          return networkResponse;
+        })
+        .catch(() => cachedResponse);
 
       return cachedResponse || fetchPromise;
     })

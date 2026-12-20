@@ -25,6 +25,8 @@ import {
   useChartAnimation,
 } from '../charts/chartUtils';
 import { EmptyState } from '../ui/EmptyState';
+import { useLanguage } from '../../context/LanguageContext';
+import { translateDomainValue } from '../../utils/i18nDomain';
 
 interface AdminAnalyticsSectionProps {
   users: AdminUserItem[];
@@ -44,15 +46,16 @@ export const AdminAnalyticsSection: React.FC<AdminAnalyticsSectionProps> = React
   users,
   orders,
 }) => {
+  const { t } = useLanguage();
   const [roleFilter, setRoleFilter] = useState<UserRole | 'ALL'>('ALL');
   const animate = useChartAnimation();
 
   const userDistribution = useMemo(() => {
     const roles: { key: UserRole; label: string }[] = [
-      { key: 'FARMER', label: 'Farmers' },
-      { key: 'CUSTOMER', label: 'Buyers' },
-      { key: 'SHOPKEEPER', label: 'Dealers' },
-      { key: 'ADMIN', label: 'Admins' },
+      { key: 'FARMER', label: translateDomainValue('role', 'FARMER', t) },
+      { key: 'CUSTOMER', label: translateDomainValue('role', 'CUSTOMER', t) },
+      { key: 'SHOPKEEPER', label: translateDomainValue('role', 'SHOPKEEPER', t) },
+      { key: 'ADMIN', label: translateDomainValue('role', 'ADMIN', t) },
     ];
     return roles
       .filter((r) => roleFilter === 'ALL' || r.key === roleFilter)
@@ -69,7 +72,7 @@ export const AdminAnalyticsSection: React.FC<AdminAnalyticsSectionProps> = React
           total: subset.length,
         };
       });
-  }, [users, roleFilter]);
+  }, [users, roleFilter, t]);
 
   const orderSummary = useMemo(() => {
     const map = new Map<string, { status: string; count: number; amount: number }>();
@@ -94,7 +97,7 @@ export const AdminAnalyticsSection: React.FC<AdminAnalyticsSectionProps> = React
   }, [orders]);
 
   const roleFilterControl = (
-    <div className="inline-flex items-center rounded-xl bg-slate-100 p-1 gap-1" role="group" aria-label="Role filter">
+    <div className="inline-flex items-center rounded-xl bg-slate-100 p-1 gap-1" role="group" aria-label={t('analytics.admin.roleFilterAria', 'Role filter')}>
       {(['ALL', 'FARMER', 'CUSTOMER', 'SHOPKEEPER'] as const).map((r) => (
         <button
           key={r}
@@ -104,27 +107,27 @@ export const AdminAnalyticsSection: React.FC<AdminAnalyticsSectionProps> = React
             roleFilter === r ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
           }`}
         >
-          {r === 'ALL' ? 'All Roles' : r === 'SHOPKEEPER' ? 'Dealers' : r === 'CUSTOMER' ? 'Buyers' : 'Farmers'}
+          {r === 'ALL' ? t('analytics.admin.allRoles', 'All Roles') : translateDomainValue('role', r, t)}
         </button>
       ))}
     </div>
   );
 
   return (
-    <section aria-label="Admin Platform Analytics" className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <section aria-label={t('analytics.admin.title', 'Admin Platform Analytics')} className="grid grid-cols-1 lg:grid-cols-2 gap-5">
       <ChartCard
-        badge="USER GOVERNANCE"
+        badge={t('analytics.admin.userGovBadge', 'USER GOVERNANCE')}
         badgeVariant="purple"
         icon={Users}
-        title="Registered Users & Verification Status"
-        subtitle="Live database accounts segmented by role and verification progress"
+        title={t('analytics.admin.userChartTitle', 'Registered Users & Verification Status')}
+        subtitle={t('analytics.admin.title', 'Admin Platform Analytics')}
         actions={roleFilterControl}
       >
         {users.length === 0 ? (
           <EmptyState
             icon={ShieldCheck}
-            title="No Registered Accounts Found"
-            description="Platform user statistics will appear once user records are loaded."
+            title={t('analytics.admin.emptyUsersTitle', 'No User Role Data')}
+            description={t('ui.adjustSearchFilter', 'Try adjusting your search or filter settings.')}
             className="border-0 shadow-none p-6"
           />
         ) : (
@@ -151,12 +154,12 @@ export const AdminAnalyticsSection: React.FC<AdminAnalyticsSectionProps> = React
                   contentStyle={CHART_TOOLTIP_STYLE}
                   labelStyle={CHART_TOOLTIP_LABEL_STYLE}
                   itemStyle={CHART_TOOLTIP_ITEM_STYLE}
-                  formatter={(val: any, name: any) => [`${val} accounts`, String(name)]}
+                  formatter={(val: any, name: any) => [`${val} ${t('analytics.admin.accountsUnit', 'accounts')}`, String(name)]}
                 />
                 <Legend verticalAlign="top" align="right" iconType="circle" iconSize={8} wrapperStyle={{ fontSize: '11px', paddingBottom: '8px' }} />
                 <Bar
                   dataKey="verified"
-                  name="Verified"
+                  name={t('analytics.admin.verifiedSeries', 'Verified')}
                   stackId="users"
                   fill="#16a34a"
                   radius={[0, 0, 0, 0]}
@@ -166,7 +169,7 @@ export const AdminAnalyticsSection: React.FC<AdminAnalyticsSectionProps> = React
                 />
                 <Bar
                   dataKey="pending"
-                  name="Pending Review"
+                  name={t('analytics.admin.pendingSeries', 'Pending Review')}
                   stackId="users"
                   fill="#f59e0b"
                   radius={[0, 0, 0, 0]}
@@ -176,7 +179,7 @@ export const AdminAnalyticsSection: React.FC<AdminAnalyticsSectionProps> = React
                 />
                 <Bar
                   dataKey="rejected"
-                  name="Rejected"
+                  name={t('analytics.admin.rejectedSeries', 'Rejected')}
                   stackId="users"
                   fill="#ef4444"
                   radius={[6, 6, 0, 0]}
@@ -191,17 +194,21 @@ export const AdminAnalyticsSection: React.FC<AdminAnalyticsSectionProps> = React
       </ChartCard>
 
       <ChartCard
-        badge="COMMERCE TELEMETRY"
+        badge={t('analytics.admin.commerceBadge', 'COMMERCE TELEMETRY')}
         badgeVariant="blue"
         icon={ShoppingBag}
-        title="Platform Order Status & GMV"
-        subtitle={`Total GMV: ${formatINR(orderSummary.totalGmv)} · Paid: ${formatINR(orderSummary.paidGmv)} (${orderSummary.totalOrders} orders)`}
+        title={t('analytics.admin.orderChartTitle', 'Platform Order Status & GMV')}
+        subtitle={t('analytics.admin.orderSub', 'Total GMV: {gmv} · Paid: {paid} ({count} orders)', {
+          gmv: formatINR(orderSummary.totalGmv),
+          paid: formatINR(orderSummary.paidGmv),
+          count: orderSummary.totalOrders,
+        })}
       >
         {orderSummary.rows.length === 0 ? (
           <EmptyState
             icon={ShoppingBag}
-            title="No Platform Orders Placed Yet"
-            description="Order status distribution and gross merchandise volume will appear once buyers place orders."
+            title={t('analytics.admin.emptyOrdersTitle', 'No Platform Order Data')}
+            description={t('ui.noRecordsFound', 'No Records Found')}
             className="border-0 shadow-none p-6"
           />
         ) : (
@@ -235,8 +242,8 @@ export const AdminAnalyticsSection: React.FC<AdminAnalyticsSectionProps> = React
                   formatter={(value: any, _name: any, props: any) => {
                     const row = props?.payload as { status?: string; amount?: number } | undefined;
                     return [
-                      `${value} orders (${formatINR(row?.amount || 0)})`,
-                      row?.status || 'Status',
+                      `${value} ${t('analytics.admin.ordersUnit', 'orders')} (${formatINR(row?.amount || 0)})`,
+                      row?.status ? translateDomainValue('status', row.status, t) : t('analytics.admin.statusLabel', 'Status'),
                     ];
                   }}
                 />
@@ -246,6 +253,7 @@ export const AdminAnalyticsSection: React.FC<AdminAnalyticsSectionProps> = React
                   align="center"
                   iconType="circle"
                   iconSize={8}
+                  formatter={(val) => translateDomainValue('status', String(val), t)}
                   wrapperStyle={{ fontSize: '11px', lineHeight: '16px', paddingTop: '6px' }}
                 />
               </PieChart>

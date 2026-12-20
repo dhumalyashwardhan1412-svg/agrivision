@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { getLanguageMetadata, getSpeechLocaleForLanguage } from '../utils/indianLanguages';
+import { useLanguage } from '../context/LanguageContext';
 
 // SpeechRecognition type declarations for browsers
 interface SpeechRecognitionErrorEvent extends Event {
@@ -29,6 +30,7 @@ export interface UseSpeechRecognitionReturn {
 export const useSpeechRecognition = (
   onFinalTranscript?: (text: string) => void
 ): UseSpeechRecognitionReturn => {
+  const { t } = useLanguage();
   const [isListening, setIsListening] = useState<boolean>(false);
   const [transcript, setTranscript] = useState<string>('');
   const [interimTranscript, setInterimTranscript] = useState<string>('');
@@ -36,6 +38,11 @@ export const useSpeechRecognition = (
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const recognitionRef = useRef<any>(null);
+  const onFinalTranscriptRef = useRef(onFinalTranscript);
+
+  useEffect(() => {
+    onFinalTranscriptRef.current = onFinalTranscript;
+  }, [onFinalTranscript]);
 
   // Check browser support
   const isSupported = typeof window !== 'undefined' && ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window);
@@ -53,7 +60,9 @@ export const useSpeechRecognition = (
 
       if (!isSupported) {
         setVoiceState('ERROR');
-        setErrorMessage('Voice input is not supported in this browser. You can still type your question.');
+        setErrorMessage(
+          t('voice.unsupportedBrowser', 'Voice input is not supported in this browser. You can still type your question.')
+        );
         return;
       }
 
@@ -62,7 +71,13 @@ export const useSpeechRecognition = (
           (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
 
         if (recognitionRef.current) {
-          recognitionRef.current.abort();
+          const prev = recognitionRef.current;
+          recognitionRef.current = null;
+          try {
+            prev.abort();
+          } catch {
+            // ignore
+          }
         }
 
         const recognition = new SpeechRecognitionConstructor();
@@ -74,11 +89,13 @@ export const useSpeechRecognition = (
         recognition.maxAlternatives = 1;
 
         recognition.onstart = () => {
+          if (recognitionRef.current !== recognition) return;
           setIsListening(true);
           setVoiceState('LISTENING');
         };
 
         recognition.onresult = (event: SpeechRecognitionEvent) => {
+          if (recognitionRef.current !== recognition) return;
           let currentInterim = '';
           let finalTrans = '';
 
@@ -98,44 +115,50 @@ export const useSpeechRecognition = (
           if (finalTrans) {
             setTranscript(finalTrans);
             setVoiceState('PROCESSING');
-            if (onFinalTranscript) {
-              onFinalTranscript(finalTrans);
+            if (onFinalTranscriptRef.current) {
+              onFinalTranscriptRef.current(finalTrans);
             }
           }
         };
 
         recognition.onerror = (event: SpeechRecognitionErrorEvent) => {
+          if (recognitionRef.current !== recognition) return;
           setIsListening(false);
           setVoiceState('ERROR');
 
           switch (event.error) {
             case 'not-allowed':
-              setErrorMessage('Microphone permission is required for voice input.');
+              setErrorMessage(t('voice.micPermissionRequired', 'Microphone permission is required for voice input.'));
               break;
             case 'no-speech':
-              setErrorMessage('No speech detected. Please try again.');
+              setErrorMessage(t('voice.noSpeechDetected', 'No speech detected. Please try again.'));
               break;
             case 'audio-capture':
-              setErrorMessage('No microphone was found on this device.');
+              setErrorMessage(t('voice.noMicrophoneFound', 'No microphone was found on this device.'));
               break;
             case 'network':
-              setErrorMessage('Network error occurred during speech recognition.');
+              setErrorMessage(t('voice.networkError', 'Network error occurred during speech recognition.'));
               break;
             case 'language-not-supported':
             case 'service-not-allowed': {
               const langMeta = getLanguageMetadata(langCode);
               setErrorMessage(
-                `Speech recognition for ${langMeta.name} (${langMeta.native}) is unavailable in this browser. You can still type your question or switch to Hindi/English.`
+                t(
+                  'voice.languageUnavailable',
+                  'Speech recognition for {name} ({native}) is unavailable in this browser. You can still type your question or switch to Hindi/English.',
+                  { name: langMeta.name, native: langMeta.native }
+                )
               );
               break;
             }
             default:
-              setErrorMessage('Could not understand speech. Please try again or type your question.');
+              setErrorMessage(t('voice.couldNotUnderstand', 'Could not understand speech. Please try again or type your question.'));
               break;
           }
         };
 
         recognition.onend = () => {
+          if (recognitionRef.current !== recognition) return;
           setIsListening(false);
           setVoiceState((prev) => (prev === 'ERROR' ? 'ERROR' : 'IDLE'));
         };
@@ -144,10 +167,10 @@ export const useSpeechRecognition = (
       } catch (err: any) {
         setIsListening(false);
         setVoiceState('ERROR');
-        setErrorMessage('Failed to start microphone. Please try again.');
+        setErrorMessage(t('voice.micStartFailed', 'Failed to start microphone. Please try again.'));
       }
     },
-    [isSupported, onFinalTranscript]
+    [isSupported, t]
   );
 
   const stopListening = useCallback(() => {

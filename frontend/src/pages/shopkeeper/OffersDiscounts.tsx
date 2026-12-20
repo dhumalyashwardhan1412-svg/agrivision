@@ -25,8 +25,11 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { useToast } from '../../components/ui/Toast';
 import { useConfirm } from '../../components/ui/ConfirmModal';
 import { useDialogAccessibility } from '../../hooks/useDialogAccessibility';
+import { useLanguage } from '../../context/LanguageContext';
+import { formatDate } from '../../utils/formatters';
 
 export const OffersDiscounts: React.FC = () => {
+  const { t, language } = useLanguage();
   const [discounts, setDiscounts] = useState<DealerDiscount[]>([]);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const toast = useToast();
@@ -70,7 +73,7 @@ export const OffersDiscounts: React.FC = () => {
       }
     } catch (err) {
       console.error('Failed to load dealer discount data:', err);
-      setFetchError('Unable to load promotional discounts right now. Please try again.');
+      setFetchError(t('dealer.discounts.loadError', 'Unable to load promotional discounts right now. Please try again.'));
     } finally {
       setLoading(false);
     }
@@ -86,43 +89,43 @@ export const OffersDiscounts: React.FC = () => {
       const updated = await dealerV3Api.toggleDiscount(id);
       setDiscounts((prev) => prev.map((d) => (d.id === id ? updated : d)));
     } catch (err) {
-      toast.error('Failed to toggle discount state');
+      toast.error(t('dealer.discounts.toggleErr', 'Failed to toggle discount state.'));
     }
   };
 
   const handleDelete = async (id: number) => {
     const confirmed = await confirmAction({
-      title: 'Delete Discount',
-      message: 'Delete this promotional discount?',
-      confirmLabel: 'Delete',
+      title: t('dealer.discounts.deleteModalTitle', 'Delete Discount'),
+      message: t('dealer.discounts.deleteModalMsg', 'Delete this promotional discount?'),
+      confirmLabel: t('common.delete', 'Delete'),
       variant: 'danger',
     });
     if (!confirmed) return;
     try {
       await dealerV3Api.deleteDiscount(id);
       setDiscounts((prev) => prev.filter((d) => d.id !== id));
-      toast.success('Promotional discount deleted.');
+      toast.success(t('dealer.discounts.deletedToast', 'Promotional discount deleted.'));
     } catch (err) {
-      toast.error('Failed to delete discount');
+      toast.error(t('dealer.discounts.deleteErr', 'Failed to delete discount.'));
     }
   };
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.product_id || formData.product_id === 0) {
-      setErrorMsg('Please select a product from your catalog');
+      setErrorMsg(t('dealer.discounts.selectProductErr', 'Please select a product from your catalog.'));
       return;
     }
     if (formData.discount_type === 'PERCENTAGE' && formData.discount_value > 90) {
-      setErrorMsg('Percentage discount cannot exceed 90%');
+      setErrorMsg(t('dealer.discounts.pctExceedsErr', 'Percentage discount cannot exceed 90%.'));
       return;
     }
     if (Number(formData.discount_value) <= 0) {
-      setErrorMsg('Discount value must be greater than 0');
+      setErrorMsg(t('dealer.discounts.positiveValErr', 'Discount value must be greater than 0.'));
       return;
     }
     if (new Date(formData.end_date) <= new Date(formData.start_date)) {
-      setErrorMsg('End date must be after start date');
+      setErrorMsg(t('dealer.discounts.endAfterStartErr', 'End date must be after start date.'));
       return;
     }
 
@@ -150,7 +153,7 @@ export const OffersDiscounts: React.FC = () => {
       setShowCreateModal(false);
 
       // Show success toast
-      setSuccessToast('Promotional offer activated successfully.');
+      setSuccessToast(t('dealer.discounts.activatedToast', 'Promotional offer activated successfully.'));
       setTimeout(() => setSuccessToast(null), 5000);
 
       // Refresh active discounts list immediately
@@ -189,10 +192,10 @@ export const OffersDiscounts: React.FC = () => {
     <div className="space-y-6 pb-12">
       <PageHeader
         variant="dealer"
-        badge="DEALER GROWTH SUITE"
+        badge={t('dealer.discounts.badge', 'DEALER GROWTH SUITE')}
         badgeIcon={Tag}
-        title="Promotional Offers & Discounts"
-        subtitle="Create seasonal discounts for seeds, fertilizers, and equipment. Products on sale display verified badges on the farmer marketplace with transparent pricing rules."
+        title={t('dealer.discounts.title', 'Promotional Offers & Discounts')}
+        subtitle={t('dealer.discounts.subtitle', 'Create seasonal discounts for seeds, fertilizers, and equipment to attract nearby farmers.')}
         actions={
           <Button
             onClick={openCreateModal}
@@ -200,7 +203,7 @@ export const OffersDiscounts: React.FC = () => {
             size="sm"
             icon={Plus}
           >
-            Create New Offer
+            {t('dealer.discounts.createOffer', 'Create New Offer')}
           </Button>
         }
       />
@@ -215,7 +218,7 @@ export const OffersDiscounts: React.FC = () => {
           <button
             type="button"
             onClick={() => setSuccessToast(null)}
-            aria-label="Dismiss notification"
+            aria-label={t('common.close', 'Close')}
             className="text-emerald-700 hover:text-emerald-900 p-1 rounded-lg hover:bg-emerald-100/80 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
           >
             <X className="w-4 h-4" />
@@ -229,16 +232,16 @@ export const OffersDiscounts: React.FC = () => {
       ) : fetchError ? (
         <ErrorAlert
           variant="card"
-          title="Could Not Load Discounts"
+          title={t('dealer.discounts.loadErrorTitle', 'Could Not Load Discounts')}
           message={fetchError}
           onRetry={fetchData}
         />
       ) : discounts.length === 0 ? (
         <EmptyState
           icon={Tag}
-          title="No Promotional Offers Active"
-          description="Create seasonal offers for high-demand agricultural inputs to attract local farmers during sowing season."
-          actionLabel="Create Promotional Discount"
+          title={t('dealer.discounts.emptyTitle', 'No Promotional Offers Active')}
+          description={t('dealer.discounts.subtitle', 'Create seasonal offers for high-demand agricultural inputs to attract local farmers during sowing season.')}
+          actionLabel={t('dealer.discounts.createFirstBtn', 'Create Promotional Discount')}
           onAction={openCreateModal}
         />
       ) : (
@@ -252,8 +255,8 @@ export const OffersDiscounts: React.FC = () => {
                 <div className="flex items-center justify-between">
                   <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
                     {disc.discount_type === 'PERCENTAGE'
-                      ? `${disc.discount_value}% OFF`
-                      : `₹${disc.discount_value} OFF`}
+                      ? t('dealer.discounts.pctOff', '{val}% OFF', { val: disc.discount_value })
+                      : t('dealer.discounts.flatOff', '₹{val} OFF', { val: disc.discount_value })}
                   </span>
 
                   <button
@@ -262,11 +265,11 @@ export const OffersDiscounts: React.FC = () => {
                   >
                     {disc.is_active ? (
                       <span className="flex items-center gap-1 text-emerald-600 font-bold">
-                        <ToggleRight className="w-5 h-5" /> Active
+                        <ToggleRight className="w-5 h-5" /> {t('domain.status.active', 'Active')}
                       </span>
                     ) : (
                       <span className="flex items-center gap-1 text-slate-400">
-                        <ToggleLeft className="w-5 h-5" /> Paused
+                        <ToggleLeft className="w-5 h-5" /> {t('dealer.discounts.paused', 'Paused')}
                       </span>
                     )}
                   </button>
@@ -275,20 +278,20 @@ export const OffersDiscounts: React.FC = () => {
                 <div>
                   <h3 className="font-bold text-base text-slate-800 line-clamp-1">{disc.title}</h3>
                   <span className="text-xs text-slate-500 font-medium block mt-0.5">
-                    Product: {disc.product_name || `Product #${disc.product_id}`}
+                    {t('dealer.discounts.productLabel', 'Product: {name}', { name: disc.product_name || `#${disc.product_id}` })}
                   </span>
                 </div>
 
                 {/* Price Display */}
                 <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 flex items-center justify-between">
                   <div>
-                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Original Price</span>
+                    <span className="text-[10px] uppercase font-bold text-slate-400 block">{t('dealer.discounts.originalPrice', 'Original Price')}</span>
                     <span className="text-xs line-through text-slate-400">
                       ₹{disc.original_price?.toLocaleString('en-IN') || 0}
                     </span>
                   </div>
                   <div className="text-right">
-                    <span className="text-[10px] uppercase font-bold text-emerald-600 block">Discounted Price</span>
+                    <span className="text-[10px] uppercase font-bold text-emerald-600 block">{t('dealer.discounts.discountedPrice', 'Discounted Price')}</span>
                     <span className="text-lg font-black text-emerald-700">
                       ₹{disc.discounted_price?.toLocaleString('en-IN') || 0}
                     </span>
@@ -303,13 +306,13 @@ export const OffersDiscounts: React.FC = () => {
 
                 <div className="text-[11px] text-slate-500 space-y-1 pt-2 border-t border-slate-100">
                   <div className="flex items-center justify-between">
-                    <span>Min Quantity:</span>
-                    <span className="font-semibold text-slate-700">{disc.min_quantity} Units</span>
+                    <span>{t('dealer.discounts.minQtyLabel', 'Min Quantity:')}</span>
+                    <span className="font-semibold text-slate-700">{disc.min_quantity} {t('domain.unit.units', 'Units')}</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span>Valid Until:</span>
+                    <span>{t('dealer.discounts.validUntil', 'Valid Until:')}</span>
                     <span className="font-semibold text-slate-700">
-                      {new Date(disc.end_date).toLocaleDateString()}
+                      {formatDate(disc.end_date, language)}
                     </span>
                   </div>
                 </div>
@@ -319,7 +322,7 @@ export const OffersDiscounts: React.FC = () => {
                 <button
                   onClick={() => handleDelete(disc.id)}
                   className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition"
-                  title="Delete offer"
+                  title={t('dealer.discounts.deleteOfferTitle', 'Delete offer')}
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
@@ -341,22 +344,22 @@ export const OffersDiscounts: React.FC = () => {
             ref={createModalRef}
             role="dialog"
             aria-modal="true"
-            aria-label="Create Promotional Offer"
+            aria-label={t('dealer.discounts.createModalTitle', 'Create Promotional Offer')}
             tabIndex={-1}
             className="bg-white rounded-2xl max-w-lg w-full p-4 sm:p-6 space-y-4 shadow-2xl border border-slate-100 max-h-[90vh] overflow-y-auto focus:outline-none"
           >
             <div className="flex items-start justify-between gap-2">
               <div>
                 <h3 className="font-bold text-lg text-slate-800">
-                  Create Promotional Offer
+                  {t('dealer.discounts.createModalTitle', 'Create Promotional Offer')}
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Configure discounted prices for products in your store catalog.
+                  {t('dealer.discounts.createModalDesc', 'Configure discounted prices and validity windows for catalog items.')}
                 </p>
               </div>
               <button
                 type="button"
-                aria-label="Close offer modal"
+                aria-label={t('common.close', 'Close')}
                 onClick={() => setShowCreateModal(false)}
                 className="min-w-[40px] min-h-[40px] p-2 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition shrink-0"
               >
@@ -374,12 +377,12 @@ export const OffersDiscounts: React.FC = () => {
             <form onSubmit={handleCreate} className="space-y-4 pt-1">
               {/* Product Selection */}
               <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-slate-700">Select Catalog Product</label>
+                <label className="block text-xs font-bold text-slate-700">{t('dealer.discounts.selectCatalogProduct', 'Select Catalog Product')}</label>
                 {catalogProducts.length === 0 ? (
                   <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl space-y-2.5">
                     <div className="flex items-center gap-2 text-xs font-semibold text-amber-900">
                       <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
-                      <span>No products found in your catalog. Add a product first.</span>
+                      <span>{t('dealer.discounts.noProductsWarn', 'No products found in your catalog. Add a product before creating an offer.')}</span>
                     </div>
                     <div>
                       <Link
@@ -387,7 +390,7 @@ export const OffersDiscounts: React.FC = () => {
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition shadow-sm"
                       >
                         <Plus className="w-3.5 h-3.5" />
-                        <span>Go to Product Catalog</span>
+                        <span>{t('dealer.discounts.goToCatalog', 'Go to Product Catalog')}</span>
                         <ExternalLink className="w-3 h-3 ml-0.5" />
                       </Link>
                     </div>
@@ -403,12 +406,12 @@ export const OffersDiscounts: React.FC = () => {
                         setFormData((prev) => ({
                           ...prev,
                           product_id: selId,
-                          title: prev.title || (selProd ? `Special Offer: ${selProd.name}` : '')
+                          title: prev.title || (selProd ? `${selProd.name}` : '')
                         }));
                       }}
                       className="w-full p-3 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-emerald-500 font-semibold text-slate-800"
                     >
-                      <option value="">Select a catalog product</option>
+                      <option value="">{t('dealer.discounts.selectProductPlaceholder', 'Select a catalog product')}</option>
                       {catalogProducts.map((p) => (
                         <option key={p.id} value={p.id}>
                           {p.name} - ₹{p.price}
@@ -429,9 +432,9 @@ export const OffersDiscounts: React.FC = () => {
                       }
                       return (
                         <div className="p-2.5 bg-emerald-50/70 border border-emerald-100 rounded-xl flex flex-wrap items-center justify-between text-xs gap-2">
-                          <span className="text-slate-600 font-medium">Original: <strong className="text-slate-800">₹{orig}</strong></span>
-                          <span className="text-emerald-700 font-bold">Offer Price: <strong>₹{calculated.toFixed(2)}</strong></span>
-                          <span className="text-slate-500 text-[11px]">Stock: {selected.stock_quantity} {selected.unit}</span>
+                          <span className="text-slate-600 font-medium">{t('dealer.discounts.originalPrice', 'Original Price')}: <strong className="text-slate-800">₹{orig}</strong></span>
+                          <span className="text-emerald-700 font-bold">{t('dealer.discounts.discountedPrice', 'Discounted Price')}: <strong>₹{calculated.toFixed(2)}</strong></span>
+                          <span className="text-slate-500 text-[11px]">{t('dealer.inventory.colStock', 'Stock')}: {selected.stock_quantity} {selected.unit}</span>
                         </div>
                       );
                     })()}
@@ -441,11 +444,11 @@ export const OffersDiscounts: React.FC = () => {
 
               {/* Offer Title */}
               <div className="space-y-1">
-                <label className="block text-xs font-bold text-slate-700">Offer Title</label>
+                <label className="block text-xs font-bold text-slate-700">{t('dealer.discounts.offerTitle', 'Offer Title')}</label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Sowing Special - 15% OFF Basmati Seeds"
+                  placeholder={t('dealer.discounts.offerTitlePlaceholder', 'e.g. Sowing Special NPK Combo')}
                   value={formData.title}
                   onChange={(e) => setFormData({ ...formData, title: e.target.value })}
                   className="w-full p-3 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-emerald-500"
@@ -455,20 +458,20 @@ export const OffersDiscounts: React.FC = () => {
               {/* Discount Type & Value */}
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="block text-xs font-bold text-slate-700">Discount Type</label>
+                  <label className="block text-xs font-bold text-slate-700">{t('dealer.discounts.discountType', 'Discount Type')}</label>
                   <select
                     value={formData.discount_type}
                     onChange={(e) => setFormData({ ...formData, discount_type: e.target.value as DiscountType })}
                     className="w-full p-3 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-emerald-500 font-semibold"
                   >
-                    <option value="PERCENTAGE">Percentage (%)</option>
-                    <option value="FLAT_AMOUNT">Flat Amount (₹)</option>
+                    <option value="PERCENTAGE">{t('dealer.discounts.pctType', 'Percentage (%)')}</option>
+                    <option value="FLAT_AMOUNT">{t('dealer.discounts.flatType', 'Flat Amount (₹)')}</option>
                   </select>
                 </div>
 
                 <div className="space-y-1">
                   <label className="block text-xs font-bold text-slate-700">
-                    Discount Value {formData.discount_type === 'PERCENTAGE' ? '(%)' : '(₹)'}
+                    {t('dealer.discounts.discountValue', 'Discount Value')} {formData.discount_type === 'PERCENTAGE' ? '(%)' : '(₹)'}
                   </label>
                   <input
                     type="number"
@@ -485,7 +488,7 @@ export const OffersDiscounts: React.FC = () => {
               {/* Min Quantity & Max Cap */}
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="block text-xs font-bold text-slate-700">Min Quantity</label>
+                  <label className="block text-xs font-bold text-slate-700">{t('dealer.discounts.minQuantity', 'Min Quantity')}</label>
                   <input
                     type="number"
                     min="1"
@@ -497,7 +500,7 @@ export const OffersDiscounts: React.FC = () => {
                 </div>
 
                 <div className="space-y-1">
-                  <label className="block text-xs font-bold text-slate-700">Max Discount Cap (₹)</label>
+                  <label className="block text-xs font-bold text-slate-700">{t('dealer.discounts.maxCap', 'Max Discount Cap (₹)')}</label>
                   <input
                     type="number"
                     min="1"
@@ -506,7 +509,7 @@ export const OffersDiscounts: React.FC = () => {
                       const val = e.target.value ? Number(e.target.value) : undefined;
                       setFormData({ ...formData, max_discount_inr: val, max_discount_cap: val });
                     }}
-                    placeholder="Optional max limit"
+                    placeholder={t('dealer.discounts.maxCapPlaceholder', 'Optional max limit')}
                     className="w-full p-3 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-emerald-500 font-semibold"
                   />
                 </div>
@@ -515,7 +518,7 @@ export const OffersDiscounts: React.FC = () => {
               {/* Start and End Date */}
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="block text-xs font-bold text-slate-700">Start Date</label>
+                  <label className="block text-xs font-bold text-slate-700">{t('dealer.discounts.startDate', 'Start Date')}</label>
                   <input
                     type="date"
                     required
@@ -526,7 +529,7 @@ export const OffersDiscounts: React.FC = () => {
                 </div>
 
                 <div className="space-y-1">
-                  <label className="block text-xs font-bold text-slate-700">End Date</label>
+                  <label className="block text-xs font-bold text-slate-700">{t('dealer.discounts.endDate', 'End Date')}</label>
                   <input
                     type="date"
                     required
@@ -539,10 +542,10 @@ export const OffersDiscounts: React.FC = () => {
 
               {/* Description */}
               <div className="space-y-1">
-                <label className="block text-xs font-bold text-slate-700">Description / Terms</label>
+                <label className="block text-xs font-bold text-slate-700">{t('dealer.discounts.termsLabel', 'Description / Terms')}</label>
                 <textarea
                   rows={2}
-                  placeholder="e.g. Valid on bulk purchase of certified hybrid seeds. Free local delivery on orders above ₹5,000."
+                  placeholder={t('dealer.discounts.termsLabel', 'Description / Terms')}
                   value={formData.description || ''}
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                   className="w-full p-3 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-emerald-500"
@@ -555,14 +558,14 @@ export const OffersDiscounts: React.FC = () => {
                   onClick={() => setShowCreateModal(false)}
                   className="px-4 py-2 text-xs font-bold text-slate-500 hover:text-slate-700 rounded-xl"
                 >
-                  Cancel
+                  {t('common.cancel', 'Cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={submitting || catalogProducts.length === 0}
                   className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-xs font-bold rounded-xl shadow-sm transition"
                 >
-                  {submitting ? 'Activating Offer...' : 'Activate Discount'}
+                  {submitting ? t('dealer.discounts.activating', 'Activating Offer...') : t('dealer.discounts.activateDiscount', 'Activate Discount')}
                 </button>
               </div>
             </form>

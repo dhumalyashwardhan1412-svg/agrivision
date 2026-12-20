@@ -22,7 +22,7 @@ const HEADER_VARIANT_BY_ROLE: Record<string, PageHeaderVariant> = {
 
 export const AccountProfileSettings: React.FC = () => {
   const { user, refreshUser } = useAuth();
-  const { setLanguage } = useLanguage();
+  const { setLanguage, t } = useLanguage();
   const toast = useToast();
 
   const [fullName, setFullName] = useState(user?.full_name || '');
@@ -51,7 +51,7 @@ export const AccountProfileSettings: React.FC = () => {
     setSuccessMsg(null);
 
     if (!fullName.trim() || fullName.trim().length < 2) {
-      setErrorMsg('Full name must be at least 2 characters.');
+      setErrorMsg(t('profile.errors.nameMin', 'Full name must be at least 2 characters.'));
       return;
     }
 
@@ -67,15 +67,16 @@ export const AccountProfileSettings: React.FC = () => {
       });
       setLanguage(updated.preferred_language || preferredLanguage, false);
       await refreshUser();
-      setSuccessMsg('Profile and language preference updated successfully.');
-      toast.success('Profile and language preference saved.');
+      const savedTxt = t('profile.accountSavedSuccess', 'Profile and language preference updated successfully.');
+      setSuccessMsg(savedTxt);
+      toast.success(savedTxt);
     } catch (err: any) {
       const detail = err?.response?.data?.detail;
       const msg = Array.isArray(detail)
-        ? detail[0]?.msg || 'Validation error.'
+        ? detail[0]?.msg || t('profile.validationError', 'Validation error.')
         : typeof detail === 'string'
         ? detail
-        : 'Unable to update profile settings.';
+        : t('profile.saveError', 'Unable to update profile settings.');
       setErrorMsg(msg);
       toast.error(msg);
     } finally {
@@ -90,10 +91,13 @@ export const AccountProfileSettings: React.FC = () => {
     <form onSubmit={handleSave} className="space-y-6">
       <PageHeader
         variant={variant}
-        badge="ACCOUNT & LANGUAGE PREFERENCES"
+        badge={t('profile.accountBadge', 'ACCOUNT & LANGUAGE PREFERENCES')}
         badgeIcon={ShieldCheck}
-        title="Profile & Regional Language Settings"
-        subtitle="Manage your location, contact details, and saved preferred language for AgriVision and AI AgriGuide."
+        title={t('profile.accountTitle', 'Profile & Regional Language Settings')}
+        subtitle={t(
+          'profile.accountSubtitle',
+          'Manage your personal details, regional address, and preferred AI AgriGuide language.'
+        )}
       />
 
       {errorMsg && (
@@ -116,54 +120,58 @@ export const AccountProfileSettings: React.FC = () => {
               <UserIcon className="w-5 h-5" aria-hidden="true" />
             </div>
             <div>
-              <h2 className="text-base font-extrabold text-slate-900">Account Details</h2>
-              <p className="text-xs text-slate-500">Your personal contact and regional address</p>
+              <h2 className="text-base font-extrabold text-slate-900">
+                {t('profile.accountDetails', 'Account Details')}
+              </h2>
+              <p className="text-xs text-slate-500">
+                {t('profile.accountDetailsDesc', 'Your personal contact and regional address')}
+              </p>
             </div>
           </div>
 
           <Input
-            label="Full Name"
+            label={t('auth.fullName', 'Full Name')}
             icon={UserIcon}
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
             required
           />
           <Input
-            label="Email Address"
+            label={t('auth.email', 'Email Address')}
             icon={Mail}
             value={user?.email || ''}
             disabled
-            helperText="Verified account email cannot be changed."
+            helperText={t('profile.emailReadOnly', 'Registered login email (cannot be changed here)')}
           />
           <Input
-            label="Phone Number"
+            label={t('auth.phone', 'Phone Number')}
             icon={Phone}
             value={phoneNumber}
             onChange={(e) => setPhoneNumber(e.target.value)}
-            placeholder="9876543210"
+            placeholder={t('auth.phonePlaceholder', '9876543210')}
           />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <StateSelector
-              label="State"
+              label={t('auth.state', 'State')}
               value={stateName}
               onChange={(next) => setStateName(next)}
-              placeholder="e.g. Maharashtra"
+              placeholder={t('ui.statePlaceholder', 'e.g. Maharashtra')}
             />
             <Input
-              label="District"
+              label={t('auth.district', 'District')}
               icon={MapPin}
               value={district}
               onChange={(e) => setDistrict(e.target.value)}
-              placeholder="e.g. Pune"
+              placeholder={t('auth.districtPlaceholder', 'e.g. Pune')}
             />
           </div>
 
           <Input
-            label="Address"
+            label={t('profile.completeAddress', 'Complete Address')}
             value={address}
             onChange={(e) => setAddress(e.target.value)}
-            placeholder="Street / Locality / Landmark"
+            placeholder={t('marketplace.addressPlaceholder', 'Flat / House / Street Name')}
           />
         </Card>
 
@@ -173,9 +181,14 @@ export const AccountProfileSettings: React.FC = () => {
               <Globe className="w-5 h-5" aria-hidden="true" />
             </div>
             <div>
-              <h2 className="text-base font-extrabold text-slate-900">Language &amp; AI AgriGuide Preference</h2>
+              <h2 className="text-base font-extrabold text-slate-900">
+                {t('profile.languageSection', 'Language & AI AgriGuide Preference')}
+              </h2>
               <p className="text-xs text-slate-500">
-                Customize your preferred language at any time
+                {t(
+                  'profile.languageHelper',
+                  'Changing language updates the AgriVision workspace, AI AgriGuide responses, and supported voice controls.'
+                )}
               </p>
             </div>
           </div>
@@ -184,15 +197,19 @@ export const AccountProfileSettings: React.FC = () => {
             stateValue={stateName}
             value={preferredLanguage}
             onChange={(code) => setPreferredLanguage(code)}
-            label="Preferred Language"
-            helperText={`Saved language: ${savedLangMeta.name} (${savedLangMeta.native}). Changing your state keeps this saved preference until you explicitly choose another language.`}
+            label={t('auth.preferredLanguage', 'Preferred Language')}
+            helperText={t(
+              'ui.pickerDefaultHelper',
+              'AI AgriGuide will respond in {name} ({native}). Hindi and English are always available and you can update this anytime in Profile Settings.',
+              { name: savedLangMeta.name, native: savedLangMeta.native }
+            )}
           />
         </Card>
       </div>
 
       <div className="flex justify-end bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
         <Button type="submit" variant="primary" size="lg" icon={Save} isLoading={saving}>
-          Save Profile &amp; Language Settings
+          {t('profile.saveAccountBtn', 'Save Profile & Language Settings')}
         </Button>
       </div>
     </form>

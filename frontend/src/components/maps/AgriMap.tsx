@@ -5,6 +5,7 @@ import { useReducedMotion } from 'framer-motion';
 import { Shop } from '../../types';
 import { Phone, Clock, Star, ShieldCheck, Wrench, Sprout, Crosshair } from 'lucide-react';
 import { shouldAnimate } from '../../utils/animationConfig';
+import { useLanguage } from '../../context/LanguageContext';
 
 // Custom Leaflet DivIcon factories
 const createCustomIcon = (color: string) => {
@@ -110,9 +111,11 @@ export const AgriMap: React.FC<AgriMapProps> = ({
   shops = [],
   farmLat = 30.9010,
   farmLng = 75.8573,
-  farmName = 'My Farm Location',
+  farmName,
   onSelectShop,
 }) => {
+  const { t } = useLanguage();
+  const displayFarmName = farmName || t('machinery.myFarmLocation', 'My Farm Location');
   const [filter, setFilter] = useState<string>('ALL');
   const [viewCenter, setViewCenter] = useState<[number, number]>([centerLat, centerLng]);
   const mapInstanceRef = useRef<L.Map | null>(null);
@@ -161,7 +164,7 @@ export const AgriMap: React.FC<AgriMapProps> = ({
               filter === 'ALL' ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 hover:bg-slate-200'
             }`}
           >
-            All Locations ({shops.length + 1})
+            {t('machinery.allLocations', 'All Locations ({count})', { count: shops.length + 1 })}
           </button>
           <button
             type="button"
@@ -170,7 +173,7 @@ export const AgriMap: React.FC<AgriMapProps> = ({
               filter === 'MACHINERY' ? 'bg-amber-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-200'
             }`}
           >
-            <Wrench className="w-3 h-3" /> Machinery & Rentals
+            <Wrench className="w-3 h-3" /> {t('machinery.machineryRentalsFilter', 'Machinery & Rentals')}
           </button>
           <button
             type="button"
@@ -179,7 +182,7 @@ export const AgriMap: React.FC<AgriMapProps> = ({
               filter === 'INPUTS' ? 'bg-sky-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-200'
             }`}
           >
-            <Sprout className="w-3 h-3" /> Seeds & Nutrients
+            <Sprout className="w-3 h-3" /> {t('machinery.seedsNutrientsFilter', 'Seeds & Nutrients')}
           </button>
           <button
             type="button"
@@ -188,24 +191,24 @@ export const AgriMap: React.FC<AgriMapProps> = ({
               filter === 'SOIL' ? 'bg-purple-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-200'
             }`}
           >
-            <ShieldCheck className="w-3 h-3" /> Soil Clinics
+            <ShieldCheck className="w-3 h-3" /> {t('machinery.soilClinicsFilter', 'Soil Clinics')}
           </button>
         </div>
 
         <div className="flex items-center gap-3">
           <div className="hidden lg:flex items-center gap-3 text-xs text-slate-500 font-medium">
-            <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-emerald-700" /> Your Farm</span>
-            <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-sky-600" /> Supply Store</span>
-            <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-amber-600" /> Machinery Hub</span>
+            <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-emerald-700" /> {t('machinery.yourFarm', 'Your Farm')}</span>
+            <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-sky-600" /> {t('machinery.supplyStore', 'Supply Store')}</span>
+            <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-amber-600" /> {t('machinery.machineryHub', 'Machinery Hub')}</span>
           </div>
           <button
             type="button"
             onClick={handleRecenter}
-            aria-label="Recenter map on farm"
+            aria-label={t('machinery.centerMapAria', 'Center map on farm')}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
           >
             <Crosshair className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Recenter</span>
+            <span>{t('machinery.recenter', 'Recenter')}</span>
           </button>
         </div>
       </div>
@@ -236,10 +239,10 @@ export const AgriMap: React.FC<AgriMapProps> = ({
               <Popup>
                 <div className="p-1 max-w-[200px]">
                   <span className="text-[10px] font-bold text-emerald-700 uppercase bg-emerald-50 px-1.5 py-0.5 rounded">
-                    My Farm
+                    {t('machinery.myFarmFallback', 'My Farm')}
                   </span>
-                  <h4 className="font-bold text-slate-900 text-sm mt-1">{farmName}</h4>
-                  <p className="text-xs text-slate-500 mt-0.5">Primary Farm Coordinates</p>
+                  <h4 className="font-bold text-slate-900 text-sm mt-1">{displayFarmName}</h4>
+                  <p className="text-xs text-slate-500 mt-0.5">{t('machinery.primaryCoords', 'Primary Farm Coordinates')}</p>
                 </div>
               </Popup>
             </Marker>
@@ -277,7 +280,7 @@ export const AgriMap: React.FC<AgriMapProps> = ({
                       </span>
                       {shop.distance_km && (
                         <span className="font-bold text-slate-800">
-                          {shop.distance_km} km away
+                          {t('common.kmAway', '{km} km away', { km: shop.distance_km })}
                         </span>
                       )}
                     </div>
@@ -292,7 +295,7 @@ export const AgriMap: React.FC<AgriMapProps> = ({
                         href={`tel:${shop.contact_phone}`}
                         className="flex-1 inline-flex items-center justify-center gap-1 bg-slate-900 text-white text-xs font-semibold py-1.5 rounded-lg hover:bg-slate-800"
                       >
-                        <Phone className="w-3 h-3" /> Call
+                        <Phone className="w-3 h-3" /> {t('machinery.call', 'Call')}
                       </a>
                       {onSelectShop && (
                         <button
@@ -300,7 +303,7 @@ export const AgriMap: React.FC<AgriMapProps> = ({
                           onClick={() => onSelectShop(shop)}
                           className="flex-1 inline-flex items-center justify-center text-xs font-semibold py-1.5 rounded-lg bg-agri-100 text-agri-800 hover:bg-agri-200"
                         >
-                          View Items
+                          {t('machinery.viewItems', 'View Items')}
                         </button>
                       )}
                     </div>

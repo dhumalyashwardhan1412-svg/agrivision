@@ -3,13 +3,30 @@ import clsx from 'clsx';
 import { LucideIcon } from 'lucide-react';
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger' | 'amber';
+  variant?: 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger' | 'amber' | 'white' | 'glass';
   size?: 'sm' | 'md' | 'lg';
   icon?: LucideIcon;
   iconPosition?: 'left' | 'right';
   isLoading?: boolean;
   fullWidth?: boolean;
 }
+
+const stripOverriddenVariantColors = (variantStr: string, customClassName?: string): string => {
+  if (!customClassName) return variantStr;
+  const customTokens = customClassName.split(/\s+/);
+  const overridesBg = customTokens.some((tok) => /^(?:hover:|focus:|active:)?bg-/.test(tok));
+  const overridesTextColor = customTokens.some((tok) =>
+    /^(?:hover:|focus:|active:)?text-(?!xs$|sm$|base$|lg$|xl$|2xl$|left$|center$|right$)/.test(tok)
+  );
+  return variantStr
+    .split(/\s+/)
+    .filter((tok) => {
+      if (overridesBg && /^(?:hover:|focus:|active:)?bg-/.test(tok)) return false;
+      if (overridesTextColor && /^(?:hover:|focus:|active:)?text-/.test(tok)) return false;
+      return true;
+    })
+    .join(' ');
+};
 
 export const Button: React.FC<ButtonProps> = ({
   children,
@@ -34,7 +51,11 @@ export const Button: React.FC<ButtonProps> = ({
     ghost: 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus-visible:ring-slate-400',
     danger: 'bg-red-600 hover:bg-red-700 text-white shadow-sm focus-visible:ring-red-500',
     amber: 'bg-amber-600 hover:bg-amber-700 text-white shadow-sm focus-visible:ring-amber-500',
+    white: 'bg-white text-agri-900 hover:bg-emerald-50 border border-white/80 shadow-sm hover:shadow focus-visible:ring-white',
+    glass: 'bg-white/10 text-white border border-white/25 hover:bg-white/20 backdrop-blur-sm focus-visible:ring-white/60',
   };
+
+  const resolvedVariant = stripOverriddenVariantColors(variants[variant], className);
 
   const sizes = {
     sm: 'text-xs px-3 py-1.5 min-h-[36px] gap-1.5',
@@ -48,7 +69,7 @@ export const Button: React.FC<ButtonProps> = ({
     <button
       type={type}
       aria-busy={isLoading || undefined}
-      className={clsx(baseStyles, variants[variant], sizes[size], fullWidth && 'w-full', className)}
+      className={clsx(baseStyles, resolvedVariant, sizes[size], fullWidth && 'w-full', className)}
       disabled={disabled || isLoading}
       {...props}
     >

@@ -15,9 +15,12 @@ import {
 import { requirementsApi, CreateRequirementInput } from '../../services/requirementsApi';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { useToast } from '../../components/ui/Toast';
+import { useLanguage } from '../../context/LanguageContext';
+import { translateCropName, translateDomainValue } from '../../utils/i18nDomain';
 
 export const PostRequirement: React.FC = () => {
   const navigate = useNavigate();
+  const { t } = useLanguage();
   const toast = useToast();
 
   const [formData, setFormData] = useState<CreateRequirementInput>({
@@ -56,12 +59,12 @@ export const PostRequirement: React.FC = () => {
     try {
       await requirementsApi.createRequirement(formData);
       toast.success(
-        'Farmers can now view your requirement and propose offers.',
-        'Sourcing Requirement Posted'
+        t('buyer.requirements.post.postedToastDesc', 'Farmers can now view your requirement and propose offers.'),
+        t('buyer.requirements.post.postedToastTitle', 'Sourcing Requirement Posted')
       );
       navigate('/customer/requirements');
     } catch (err: any) {
-      setErrorMsg(err.response?.data?.detail || 'Failed to publish requirement');
+      setErrorMsg(err.response?.data?.detail || t('buyer.requirements.post.publishFailed', 'Failed to publish requirement.'));
     } finally {
       setSubmitting(false);
     }
@@ -73,10 +76,10 @@ export const PostRequirement: React.FC = () => {
       {/* Banner */}
       <PageHeader
         variant="buyer"
-        badge="Buyer Direct Sourcing"
+        badge={t('buyer.requirements.post.badge', 'Buyer Direct Sourcing')}
         badgeIcon={FilePlus}
-        title="Post Crop Purchase Requirement"
-        subtitle="Specify your crop specs, quantity, and target price. AgriVision will instantly calculate match scores against registered farmers and dispatch alerts to local growers."
+        title={t('buyer.requirements.post.title', 'Post Crop Purchase Requirement')}
+        subtitle={t('buyer.requirements.post.subtitle', 'Specify your crop specs, quantity, and target price to receive direct bids from verified regional farmers.')}
       />
 
       {errorMsg && (
@@ -90,10 +93,10 @@ export const PostRequirement: React.FC = () => {
       <form onSubmit={handleSubmit} className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-6">
         {/* Requirement Title */}
         <div className="space-y-1">
-          <label className="block text-xs font-bold text-slate-700">Requirement Headline / Title</label>
+          <label className="block text-xs font-bold text-slate-700">{t('buyer.requirements.post.headlineLabel', 'Requirement Headline / Title')}</label>
           <input
             type="text"
-            placeholder="e.g. Need 50 Quintals Premium Milling Wheat for Processing"
+            placeholder={t('buyer.requirements.post.headlinePlaceholder', 'e.g. Need 50 Quintals Premium Milling Wheat')}
             value={formData.title}
             onChange={(e) => setFormData({ ...formData, title: e.target.value })}
             className="w-full p-3 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-emerald-500 transition"
@@ -102,7 +105,7 @@ export const PostRequirement: React.FC = () => {
 
         {/* Crop Selection & Popular Pills */}
         <div className="space-y-2">
-          <label className="block text-xs font-bold text-slate-700">Crop Commodity</label>
+          <label className="block text-xs font-bold text-slate-700">{t('buyer.requirements.post.commodityLabel', 'Crop Commodity')}</label>
           <div className="flex flex-wrap gap-1.5 pb-2">
             {popularCrops.map((c) => (
               <button
@@ -115,7 +118,7 @@ export const PostRequirement: React.FC = () => {
                     : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
                 }`}
               >
-                {c}
+                {translateCropName(c, t)}
               </button>
             ))}
           </div>
@@ -124,7 +127,7 @@ export const PostRequirement: React.FC = () => {
             <div>
               <input
                 type="text"
-                placeholder="Crop name (or custom crop)"
+                placeholder={t('buyer.requirements.post.customCropPlaceholder', 'Crop name (or custom crop)')}
                 value={formData.crop_name}
                 onChange={(e) => setFormData({ ...formData, crop_name: e.target.value })}
                 required
@@ -134,7 +137,7 @@ export const PostRequirement: React.FC = () => {
             <div>
               <input
                 type="text"
-                placeholder="Variety (e.g. Sharbati, Desi Organic, PBW-725)"
+                placeholder={t('buyer.requirements.post.varietyLabel', 'Variety (e.g. Sharbati, Hybrid)')}
                 value={formData.variety || ''}
                 onChange={(e) => setFormData({ ...formData, variety: e.target.value })}
                 className="w-full p-3 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-emerald-500"
@@ -146,7 +149,7 @@ export const PostRequirement: React.FC = () => {
         {/* Quantity and Price */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="space-y-1">
-            <label className="block text-xs font-bold text-slate-700">Required Quantity & Unit</label>
+            <label className="block text-xs font-bold text-slate-700">{t('buyer.requirements.post.qtyUnitLabel', 'Required Quantity & Unit')}</label>
             <div className="flex gap-2">
               <input
                 type="number"
@@ -162,17 +165,17 @@ export const PostRequirement: React.FC = () => {
                 onChange={(e) => setFormData({ ...formData, unit: e.target.value })}
                 className="w-1/3 p-3 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-emerald-500 font-bold"
               >
-                <option value="Quintal">Quintal</option>
-                <option value="kg">kg</option>
-                <option value="Ton">Ton</option>
-                <option value="Box">Box</option>
-                <option value="Crate">Crate</option>
+                <option value="Quintal">{translateDomainValue('unit', 'Quintal', t)}</option>
+                <option value="kg">{translateDomainValue('unit', 'kg', t)}</option>
+                <option value="Ton">{translateDomainValue('unit', 'Ton', t)}</option>
+                <option value="Box">{translateDomainValue('unit', 'Box', t)}</option>
+                <option value="Crate">{translateDomainValue('unit', 'Crate', t)}</option>
               </select>
             </div>
           </div>
 
           <div className="space-y-1">
-            <label className="block text-xs font-bold text-slate-700">Target Budget Price</label>
+            <label className="block text-xs font-bold text-slate-700">{t('buyer.requirements.post.budgetLabel', 'Target Budget Price (₹ / Unit)')}</label>
             <div className="relative">
               <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold">₹</span>
               <input
@@ -185,7 +188,7 @@ export const PostRequirement: React.FC = () => {
                 className="w-full pl-8 pr-4 py-3 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-emerald-500 font-bold text-emerald-700"
               />
               <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">
-                /{formData.unit}
+                /{translateDomainValue('unit', formData.unit, t)}
               </span>
             </div>
           </div>
@@ -194,21 +197,21 @@ export const PostRequirement: React.FC = () => {
         {/* Quality & Required Date */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="space-y-1">
-            <label className="block text-xs font-bold text-slate-700">Minimum Quality Grade</label>
+            <label className="block text-xs font-bold text-slate-700">{t('buyer.requirements.post.minGradeLabel', 'Minimum Quality Grade')}</label>
             <select
               value={formData.min_quality_grade}
               onChange={(e) => setFormData({ ...formData, min_quality_grade: e.target.value })}
               className="w-full p-3 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-emerald-500 font-semibold"
             >
-              <option value="Grade A (Export/Premium)">Grade A (Export/Premium)</option>
-              <option value="Grade A (Standard)">Grade A (Standard Commercial)</option>
-              <option value="Grade B (Processing/Secondary)">Grade B (Processing/Secondary)</option>
-              <option value="Certified Organic">Certified Organic Only</option>
+              <option value="Grade A (Export/Premium)">{t('buyer.requirements.post.grades.exportPremium', 'Grade A (Export/Premium)')}</option>
+              <option value="Grade A (Standard)">{t('buyer.requirements.post.grades.standardCommercial', 'Grade A (Standard Commercial)')}</option>
+              <option value="Grade B (Processing/Secondary)">{t('buyer.requirements.post.grades.processingSecondary', 'Grade B (Processing/Secondary)')}</option>
+              <option value="Certified Organic">{t('buyer.requirements.post.grades.organicOnly', 'Certified Organic Only')}</option>
             </select>
           </div>
 
           <div className="space-y-1">
-            <label className="block text-xs font-bold text-slate-700">Required Delivery / Harvest Date</label>
+            <label className="block text-xs font-bold text-slate-700">{t('buyer.requirements.post.deliveryDateLabel', 'Required Delivery / Harvest Date')}</label>
             <input
               type="date"
               value={formData.required_date || ''}
@@ -221,20 +224,20 @@ export const PostRequirement: React.FC = () => {
         {/* Delivery Mode & Location */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="space-y-1">
-            <label className="block text-xs font-bold text-slate-700">Delivery Mode</label>
+            <label className="block text-xs font-bold text-slate-700">{t('buyer.requirements.post.deliveryModeLabel', 'Delivery Mode')}</label>
             <select
               value={formData.delivery_preference}
               onChange={(e) => setFormData({ ...formData, delivery_preference: e.target.value })}
               className="w-full p-3 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-emerald-500 font-medium"
             >
-              <option value="Farmer Farmgate Pickup">Farmer Farmgate Pickup</option>
-              <option value="Buyer Warehouse Delivery">Buyer Warehouse Delivery</option>
-              <option value="APMC Mandi Yard Handover">APMC Mandi Yard Handover</option>
+              <option value="Farmer Farmgate Pickup">{t('buyer.requirements.post.deliveryModes.farmgatePickup', 'Farmer Farmgate Pickup')}</option>
+              <option value="Buyer Warehouse Delivery">{t('buyer.requirements.post.deliveryModes.warehouseDelivery', 'Buyer Warehouse Delivery')}</option>
+              <option value="APMC Mandi Yard Handover">{t('buyer.requirements.post.deliveryModes.apmcHandover', 'APMC Mandi Yard Handover')}</option>
             </select>
           </div>
 
           <div className="space-y-1">
-            <label className="block text-xs font-bold text-slate-700">Target District / City</label>
+            <label className="block text-xs font-bold text-slate-700">{t('buyer.requirements.post.cityLabel', 'Target District / City')}</label>
             <input
               type="text"
               required
@@ -245,7 +248,7 @@ export const PostRequirement: React.FC = () => {
           </div>
 
           <div className="space-y-1">
-            <label className="block text-xs font-bold text-slate-700">State</label>
+            <label className="block text-xs font-bold text-slate-700">{t('buyer.requirements.post.stateLabel', 'State')}</label>
             <input
               type="text"
               required
@@ -258,10 +261,10 @@ export const PostRequirement: React.FC = () => {
 
         {/* Description / Special Instructions */}
         <div className="space-y-1">
-          <label className="block text-xs font-bold text-slate-700">Packaging / Quality Notes</label>
+          <label className="block text-xs font-bold text-slate-700">{t('buyer.requirements.post.notesLabel', 'Packaging / Quality Notes')}</label>
           <textarea
             rows={3}
-            placeholder="e.g. Moisture content below 12%, packed in 50kg new jute bags, weighing scale calibration certificate needed."
+            placeholder={t('buyer.requirements.post.notesPlaceholder', 'e.g. Moisture content below 12%, packed in 50kg gunny bags...')}
             value={formData.description || ''}
             onChange={(e) => setFormData({ ...formData, description: e.target.value })}
             className="w-full p-3 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-emerald-500"
@@ -275,7 +278,7 @@ export const PostRequirement: React.FC = () => {
             onClick={() => navigate('/customer/requirements')}
             className="px-5 py-2.5 text-xs font-bold text-slate-500 hover:text-slate-800 transition"
           >
-            Cancel
+            {t('common.cancel', 'Cancel')}
           </button>
 
           <button
@@ -284,7 +287,7 @@ export const PostRequirement: React.FC = () => {
             className="flex items-center gap-2 px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-lg shadow-emerald-600/20 transition disabled:opacity-50"
           >
             <Send className="w-4 h-4" />
-            <span>{submitting ? 'Publishing Requirement...' : 'Publish Sourcing Requirement'}</span>
+            <span>{submitting ? t('buyer.requirements.post.publishingBtn', 'Publishing Requirement...') : t('buyer.requirements.post.publishBtn', 'Publish Sourcing Requirement')}</span>
           </button>
         </div>
       </form>

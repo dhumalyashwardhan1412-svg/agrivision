@@ -15,6 +15,7 @@ import { useAuth } from '../../context/AuthContext';
 import { CropListing } from '../../types';
 import { formatINR } from '../../utils/formatters';
 import { useLanguage } from '../../context/LanguageContext';
+import { translateDomainValue } from '../../utils/i18nDomain';
 
 export const MarketplaceBrowse: React.FC = () => {
   const { t } = useLanguage();
@@ -52,7 +53,7 @@ export const MarketplaceBrowse: React.FC = () => {
       setListings(data);
     } catch (err) {
       console.error('Failed to load listings', err);
-      setLoadError('Unable to load marketplace produce listings right now. Please try again.');
+      setLoadError(t('marketplace.unavailableDesc', 'Unable to load marketplace produce listings right now. Please try again.'));
     } finally {
       setIsLoadingListings(false);
     }
@@ -97,11 +98,11 @@ export const MarketplaceBrowse: React.FC = () => {
 
     const qty = parseFloat(orderQuantity);
     if (!Number.isFinite(qty) || qty <= 0) {
-      setOrderError('Please enter a valid positive quantity.');
+      setOrderError(t('marketplace.positiveQtyError', 'Please enter a valid positive quantity.'));
       return;
     }
     if (qty > selectedListing.quantity_available) {
-      setOrderError(`Requested quantity exceeds available stock (${selectedListing.quantity_available} ${selectedListing.unit}).`);
+      setOrderError(t('marketplace.exceedsStockError', 'Requested quantity exceeds available stock.'));
       return;
     }
 
@@ -129,7 +130,7 @@ export const MarketplaceBrowse: React.FC = () => {
     } catch (err: any) {
       console.error('Order placement failure', err);
       const detail = err?.response?.data?.detail;
-      setOrderError(typeof detail === 'string' ? detail : 'Failed to create order. Please sign in as a buyer and try again.');
+      setOrderError(typeof detail === 'string' ? detail : t('marketplace.orderCreateFailed', 'Failed to create order. Please sign in as a buyer and try again.'));
     } finally {
       setIsPlacingOrder(false);
     }
@@ -146,10 +147,10 @@ export const MarketplaceBrowse: React.FC = () => {
       {/* Header */}
       <PageHeader
         variant="buyer"
-        badge="0% MIDDLEMAN COMMISSION"
+        badge={t('marketplace.badge', '0% MIDDLEMAN COMMISSION')}
         badgeIcon={ShoppingBag}
         title={t('marketplace.title', 'Direct Farm Produce Marketplace')}
-        subtitle={t('marketplace.subtitle', 'Buy grade-A farm-fresh vegetables, grains, pulses, and fruits directly from verified farmers.')}
+        subtitle={t('marketplace.subtitle', 'Buy fresh produce directly from verified farmers.')}
       />
 
       {/* Filter & Search Bar */}
@@ -205,20 +206,20 @@ export const MarketplaceBrowse: React.FC = () => {
       ) : loadError ? (
         <ErrorAlert
           variant="card"
-          title="Marketplace Unavailable"
+          title={t('marketplace.unavailableTitle', 'Marketplace Unavailable')}
           message={loadError}
           onRetry={loadListings}
         />
       ) : filteredListings.length === 0 ? (
         <EmptyState
           icon={ShoppingBag}
-          title={listings.length === 0 ? 'No Produce Listings Live Yet' : 'No Matching Produce Found'}
+          title={listings.length === 0 ? t('marketplace.noListingsTitle', 'No Produce Listings Live Yet') : t('marketplace.noMatchTitle', 'No Matching Produce Found')}
           description={
             listings.length === 0
-              ? 'Check back shortly as farmers publish fresh harvest lots across India.'
-              : 'Try clearing your search or switching category filters.'
+              ? t('marketplace.noListingsDesc', 'Check back shortly as verified farmers publish new harvests.')
+              : t('marketplace.noMatchDesc', 'Try clearing your search terms or category filters.')
           }
-          actionLabel={search || category !== 'ALL' || organicOnly ? 'Clear Filters' : 'Refresh Listings'}
+          actionLabel={search || category !== 'ALL' || organicOnly ? t('marketplace.clearFilters', 'Clear Filters') : t('marketplace.refreshListings', 'Refresh Listings')}
           onAction={() => {
             if (search || category !== 'ALL' || organicOnly) {
               setSearch('');
@@ -242,19 +243,19 @@ export const MarketplaceBrowse: React.FC = () => {
         <Modal
           isOpen={isBuyModalOpen}
           onClose={() => !isPlacingOrder && setIsBuyModalOpen(false)}
-          title={`Order Fresh ${selectedListing.title}`}
-          description={`Direct harvest fulfillment by ${selectedListing.farmer_name || 'verified farmer'} in ${selectedListing.location_city}.`}
+          title={t('marketplace.orderFreshTitle', 'Order Fresh {title}', { title: selectedListing.title })}
+          description={t('marketplace.directFulfillmentBy', 'Direct harvest fulfillment by {farmer}', { farmer: selectedListing.farmer_name || t('buyer.dashboard.verifiedFarmer', 'Verified Farmer') })}
           maxWidth="lg"
         >
           <form onSubmit={handlePlaceOrder} className="space-y-4 text-xs sm:text-sm">
             <div className="p-3.5 sm:p-4 bg-emerald-50/70 rounded-2xl border border-emerald-200 flex flex-wrap items-center justify-between gap-2">
               <div>
-                <span className="text-[10px] uppercase font-bold text-emerald-800 block">Unit Price</span>
-                <span className="font-extrabold text-base sm:text-lg text-emerald-950">{formatINR(selectedListing.price_per_unit)} / {selectedListing.unit}</span>
-                <span className="text-xs text-emerald-800 block">Available: {selectedListing.quantity_available} {selectedListing.unit}</span>
+                <span className="text-[10px] uppercase font-bold text-emerald-800 block">{t('marketplace.unitPrice', 'Unit Price')}</span>
+                <span className="font-extrabold text-base sm:text-lg text-emerald-950">{formatINR(selectedListing.price_per_unit)} / {translateDomainValue('unit', selectedListing.unit, t)}</span>
+                <span className="text-xs text-emerald-800 block">{t('marketplace.availableLabel', 'Available: {qty} {unit}', { qty: selectedListing.quantity_available, unit: translateDomainValue('unit', selectedListing.unit, t) })}</span>
               </div>
               <div className="sm:text-right">
-                <span className="text-[10px] uppercase font-bold text-emerald-800 block">Total Order Payable</span>
+                <span className="text-[10px] uppercase font-bold text-emerald-800 block">{t('marketplace.totalOrderPayable', 'Total Order Payable')}</span>
                 <span className="font-extrabold text-xl sm:text-2xl text-emerald-900">{formatINR(calcTotalAmount())}</span>
               </div>
             </div>
@@ -271,40 +272,40 @@ export const MarketplaceBrowse: React.FC = () => {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Input
-                label={`Quantity (${selectedListing.unit})`}
+                label={t('marketplace.quantityLabel', 'Quantity ({unit})', { unit: translateDomainValue('unit', selectedListing.unit, t) })}
                 type="number"
                 step="any"
                 min={selectedListing.min_order_quantity}
                 max={selectedListing.quantity_available}
                 value={orderQuantity}
                 onChange={(e) => setOrderQuantity(e.target.value)}
-                helperText={`Min order: ${selectedListing.min_order_quantity} ${selectedListing.unit}`}
+                helperText={t('marketplace.minOrderLabel', 'Min order: {qty}', { qty: `${selectedListing.min_order_quantity} ${translateDomainValue('unit', selectedListing.unit, t)}` })}
                 required
               />
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Payment Method</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">{t('marketplace.paymentMethod', 'Payment Method')}</label>
                 <select
                   value={paymentMethod}
                   onChange={(e) => setPaymentMethod(e.target.value)}
                   className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-agri-600/30"
                 >
-                  <option value="UPI">UPI / Instant QR Payment</option>
-                  <option value="CARD">Credit / Debit Card</option>
-                  <option value="NETBANKING">Net Banking</option>
-                  <option value="COD">Cash on Delivery (Farm Escrow)</option>
+                  <option value="UPI">{t('marketplace.paymentMethods.upi', 'UPI / Instant QR Payment')}</option>
+                  <option value="CARD">{t('marketplace.paymentMethods.card', 'Credit / Debit Card')}</option>
+                  <option value="NETBANKING">{t('marketplace.paymentMethods.netBanking', 'Net Banking')}</option>
+                  <option value="COD">{t('marketplace.paymentMethods.cod', 'Cash on Delivery (Farm Escrow)')}</option>
                 </select>
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Input
-                label="Full Name"
+                label={t('auth.fullName', 'Full Name')}
                 value={contactName}
                 onChange={(e) => setContactName(e.target.value)}
                 required
               />
               <Input
-                label="Phone Number"
+                label={t('auth.phone', 'Phone Number')}
                 value={contactPhone}
                 onChange={(e) => setContactPhone(e.target.value)}
                 required
@@ -312,24 +313,24 @@ export const MarketplaceBrowse: React.FC = () => {
             </div>
 
             <Input
-              label="Delivery Address"
+              label={t('marketplace.deliveryAddress', 'Delivery Address')}
               value={address}
               onChange={(e) => setAddress(e.target.value)}
-              placeholder="Flat / House / Street Name"
+              placeholder={t('marketplace.addressPlaceholder', 'Flat / House / Street Name')}
               required
             />
 
             <div className="grid grid-cols-2 gap-3">
-              <Input label="City" value={city} onChange={(e) => setCity(e.target.value)} required />
-              <Input label="Pincode" value={pincode} onChange={(e) => setPincode(e.target.value)} required />
+              <Input label={t('marketplace.city', 'City')} value={city} onChange={(e) => setCity(e.target.value)} required />
+              <Input label={t('marketplace.pincode', 'Pincode')} value={pincode} onChange={(e) => setPincode(e.target.value)} required />
             </div>
 
             <div className="pt-4 flex items-center justify-end gap-3 border-t border-slate-100">
               <Button variant="outline" type="button" onClick={() => setIsBuyModalOpen(false)}>
-                Cancel
+                {t('common.cancel', 'Cancel')}
               </Button>
               <Button variant="primary" type="submit" icon={ShoppingBag} isLoading={isPlacingOrder}>
-                Confirm Direct Farm Purchase
+                {t('marketplace.confirmPurchase', 'Confirm Direct Farm Purchase')}
               </Button>
             </div>
           </form>

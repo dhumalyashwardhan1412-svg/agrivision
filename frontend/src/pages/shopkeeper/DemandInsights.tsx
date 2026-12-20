@@ -45,8 +45,11 @@ import { StatCardSkeleton, SkeletonText } from '../../components/ui/Skeleton';
 import { ErrorAlert } from '../../components/ui/ErrorAlert';
 import { dealerV3Api } from '../../services/dealerV3Api';
 import { DemandInsightsResponse } from '../../types';
+import { useLanguage } from '../../context/LanguageContext';
+import { translateDomainValue } from '../../utils/i18nDomain';
 
 export const DemandInsights: React.FC = () => {
+  const { t, language } = useLanguage();
   const gradId = useId().replace(/:/g, '');
   const animateCharts = useChartAnimation();
   const [data, setData] = useState<DemandInsightsResponse | null>(null);
@@ -60,7 +63,7 @@ export const DemandInsights: React.FC = () => {
       const res = await dealerV3Api.getDemandInsights();
       setData(res);
     } catch (err: any) {
-      setError(err.response?.data?.detail || 'Failed to load predictive demand insights.');
+      setError(err.response?.data?.detail || t('dealer.demand.loadError', 'Failed to load predictive demand insights.'));
     } finally {
       setLoading(false);
     }
@@ -77,34 +80,34 @@ export const DemandInsights: React.FC = () => {
   };
 
   const getTrendBadge = (trend: 'RISING' | 'STABLE' | 'FALLING') => {
-    if (trend === 'RISING') return <Badge variant="green" size="sm">Rising (+Demand)</Badge>;
-    if (trend === 'FALLING') return <Badge variant="red" size="sm">Falling Demand</Badge>;
-    return <Badge variant="slate" size="sm">Stable</Badge>;
+    if (trend === 'RISING') return <Badge variant="green" size="sm">{t('dealer.demand.risingBadge', 'Rising (+Demand)')}</Badge>;
+    if (trend === 'FALLING') return <Badge variant="red" size="sm">{t('dealer.demand.fallingBadge', 'Falling Demand')}</Badge>;
+    return <Badge variant="slate" size="sm">{t('dealer.demand.stableBadge', 'Stable')}</Badge>;
   };
 
   const getConfidenceBadge = (confidence: 'HIGH' | 'MODERATE' | 'LOW') => {
-    if (confidence === 'HIGH') return <Badge variant="blue" size="sm">High Confidence</Badge>;
-    if (confidence === 'MODERATE') return <Badge variant="amber" size="sm">Moderate</Badge>;
-    return <Badge variant="slate" size="sm">Preliminary</Badge>;
+    if (confidence === 'HIGH') return <Badge variant="blue" size="sm">{t('dealer.demand.highConf', 'High Confidence')}</Badge>;
+    if (confidence === 'MODERATE') return <Badge variant="amber" size="sm">{t('dealer.demand.moderateConf', 'Moderate')}</Badge>;
+    return <Badge variant="slate" size="sm">{t('dealer.demand.preliminaryConf', 'Preliminary')}</Badge>;
   };
 
   // Determine current Indian agricultural season based on month
   const currentMonth = new Date().getMonth() + 1;
   const currentSeason =
     currentMonth >= 6 && currentMonth <= 10
-      ? { name: 'Kharif Sowing Season', desc: 'Paddy, Maize, Cotton, Soybean peak input demand' }
+      ? { name: t('dealer.demand.seasons.kharifTitle', 'Kharif Sowing Season'), desc: t('dealer.demand.seasons.kharifDesc', 'Paddy, Maize, Cotton, Soybean peak input demand') }
       : currentMonth >= 11 || currentMonth <= 3
-      ? { name: 'Rabi Sowing Season', desc: 'Wheat, Mustard, Gram, Barley, Fertilizer demand' }
-      : { name: 'Zaid / Pre-Kharif Season', desc: 'Vegetables, Pulses, Fodder, Micro-nutrients' };
+      ? { name: t('dealer.demand.seasons.rabiTitle', 'Rabi Sowing Season'), desc: t('dealer.demand.seasons.rabiDesc', 'Wheat, Mustard, Gram, Barley, Fertilizer demand') }
+      : { name: t('dealer.demand.seasons.zaidTitle', 'Zaid / Pre-Kharif Season'), desc: t('dealer.demand.seasons.zaidDesc', 'Vegetables, Pulses, Fodder, Micro-nutrients') };
 
   return (
     <div className="space-y-6">
       <PageHeader
         variant="dealer"
-        badge="V3 FORECASTING"
+        badge={t('dealer.demand.badge', 'V3 FORECASTING')}
         badgeIcon={Sparkles}
-        title="Predictive Demand & Sowing Insights"
-        subtitle="Historical store velocity combined with regional agro-climatic sowing cycles for accurate inventory replenishment."
+        title={t('dealer.demand.title', 'Predictive Demand & Sowing Insights')}
+        subtitle={t('dealer.demand.subtitle', 'Historical store velocity combined with regional agro-climatic sowing cycles.')}
         actions={
           <Button
             onClick={fetchInsights}
@@ -114,7 +117,7 @@ export const DemandInsights: React.FC = () => {
             className="gap-2 bg-white/10 text-white border-white/20 hover:bg-white/20"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-            <span>Refresh Analysis</span>
+            <span>{t('dealer.demand.refreshAnalysis', 'Refresh Analysis')}</span>
           </Button>
         }
       />
@@ -122,7 +125,7 @@ export const DemandInsights: React.FC = () => {
       {error && (
         <ErrorAlert
           variant="card"
-          title="Could Not Load Demand Insights"
+          title={t('dealer.demand.loadErrorTitle', 'Could Not Load Demand Insights')}
           message={error}
           onRetry={fetchInsights}
         />
@@ -145,8 +148,8 @@ export const DemandInsights: React.FC = () => {
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-xs font-bold text-sky-400 uppercase tracking-wider">Current Agro Cycle</span>
-              <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full font-bold border border-emerald-400/30">Active</span>
+              <span className="text-xs font-bold text-sky-400 uppercase tracking-wider">{t('dealer.demand.currentAgroCycle', 'Current Agro Cycle')}</span>
+              <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full font-bold border border-emerald-400/30">{t('domain.status.active', 'Active')}</span>
             </div>
             <h3 className="text-base font-bold text-white mt-0.5">{currentSeason.name}</h3>
             <p className="text-xs text-slate-300 mt-0.5">{currentSeason.desc}</p>
@@ -155,10 +158,10 @@ export const DemandInsights: React.FC = () => {
 
         {data && (
           <div className="bg-white/10 backdrop-blur-sm rounded-xl px-4 py-2.5 border border-white/10 text-right self-stretch md:self-auto">
-            <div className="text-[11px] text-slate-300">Projected Store Momentum</div>
+            <div className="text-[11px] text-slate-300">{t('dealer.demand.projectedMomentum', 'Projected Store Momentum')}</div>
             <div className="text-lg font-black text-emerald-400 flex items-center justify-end gap-1.5">
               {getTrendIcon(data.overall_trend)}
-              <span>{data.overall_trend} DEMAND</span>
+              <span>{t('dealer.demand.demandLabel', '{trend} DEMAND', { trend: translateDomainValue('status', data.overall_trend, t) })}</span>
             </div>
           </div>
         )}
@@ -169,8 +172,8 @@ export const DemandInsights: React.FC = () => {
         <div className="p-4 bg-amber-50 border border-amber-200 rounded-2xl flex items-start gap-3 text-amber-900 text-xs">
           <Info className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
           <div>
-            <span className="font-bold">Transparent Data Note: </span>
-            {data.data_notice || 'Predictive model is augmenting baseline sales with regional agro-climatic seasonal indices due to new store history.'}
+            <span className="font-bold">{t('dealer.demand.dataNotePrefix', 'Transparent Data Note: ')}</span>
+            {data.data_notice || t('dealer.demand.hybridModelDesc', 'Predictive model is augmenting baseline sales with regional agro-climatic seasonal indices.')}
           </div>
         </div>
       )}
@@ -180,46 +183,46 @@ export const DemandInsights: React.FC = () => {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <Card className="p-4">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-500">Tracked Categories</span>
+              <span className="text-xs font-semibold text-slate-500">{t('dealer.demand.trackedCategories', 'Tracked Categories')}</span>
               <Layers className="w-4 h-4 text-slate-400" />
             </div>
             <div className="text-2xl font-black text-slate-900 mt-2">
               {data.forecasts.length}
             </div>
-            <div className="text-[11px] text-slate-400 mt-1">Seeds, Fertilisers, Spray & Tools</div>
+            <div className="text-[11px] text-slate-400 mt-1">{t('dealer.demand.categoriesSummary', 'Seeds, Fertilisers, Spray & Tools')}</div>
           </Card>
 
           <Card className="p-4">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-500">Highest Demand Category</span>
+              <span className="text-xs font-semibold text-slate-500">{t('dealer.demand.highestCategory', 'Highest Demand Category')}</span>
               <TrendingUp className="w-4 h-4 text-emerald-600" />
             </div>
             <div className="text-2xl font-black text-emerald-600 mt-2">
-              {data.forecasts.find(f => f.trend === 'RISING')?.category || 'Fertilizers'}
+              {translateDomainValue('category', data.forecasts.find(f => f.trend === 'RISING')?.category || 'Fertilizer', t)}
             </div>
-            <div className="text-[11px] text-slate-400 mt-1">Sowing surge anticipated</div>
+            <div className="text-[11px] text-slate-400 mt-1">{t('dealer.demand.sowingSurgeNote', 'Sowing surge anticipated')}</div>
           </Card>
 
           <Card className="p-4">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-500">Restock Urgency</span>
+              <span className="text-xs font-semibold text-slate-500">{t('dealer.demand.restockUrgency', 'Restock Urgency')}</span>
               <Package className="w-4 h-4 text-amber-600" />
             </div>
             <div className="text-2xl font-black text-amber-600 mt-2">
-              {data.forecasts.filter(f => f.recommended_stock > f.current_stock).length} Categories
+              {t('dealer.demand.categoriesUnit', '{count} Categories', { count: data.forecasts.filter(f => f.recommended_stock > f.current_stock).length })}
             </div>
-            <div className="text-[11px] text-slate-400 mt-1">Current units below projected target</div>
+            <div className="text-[11px] text-slate-400 mt-1">{t('dealer.demand.belowTargetNote', 'Current units below projected target')}</div>
           </Card>
 
           <Card className="p-4">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-500">Forecasting Model</span>
+              <span className="text-xs font-semibold text-slate-500">{t('dealer.demand.forecastingModel', 'Forecasting Model')}</span>
               <Sparkles className="w-4 h-4 text-purple-600" />
             </div>
             <div className="text-2xl font-black text-purple-700 mt-2">
-              Hybrid Sowing
+              {t('dealer.demand.hybridSowing', 'Hybrid Sowing')}
             </div>
-            <div className="text-[11px] text-slate-400 mt-1">Velocity + Agro Seasons (Kharif/Rabi)</div>
+            <div className="text-[11px] text-slate-400 mt-1">{t('dealer.demand.hybridModelDesc', 'Velocity + Agro Seasons (Kharif/Rabi)')}</div>
           </Card>
         </div>
       )}
@@ -228,11 +231,11 @@ export const DemandInsights: React.FC = () => {
       {data && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <ChartCard
-            badge={data.has_sufficient_data ? 'SEASONAL MODEL' : 'BASELINE MODEL'}
+            badge={data.has_sufficient_data ? t('dealer.demand.seasonalModel', 'SEASONAL MODEL') : t('dealer.demand.baselineModel', 'BASELINE MODEL')}
             badgeVariant="amber"
             icon={TrendingUp}
-            title="Store Velocity & 3-Month Demand Projection"
-            subtitle="Modeled store turnover vs seasonal demand curve (INR)"
+            title={t('dealer.demand.projectionChartTitle', 'Store Velocity & 3-Month Demand Projection')}
+            subtitle={t('dealer.demand.projectionChartSub', 'Modeled store turnover vs seasonal demand curve (INR)')}
           >
             {data.monthly_sales_chart && data.monthly_sales_chart.length > 0 ? (
               <div className="h-72 w-full min-w-0">
@@ -260,7 +263,7 @@ export const DemandInsights: React.FC = () => {
                       tick={{ fontSize: 11, fill: CHART_AXIS_COLOR }}
                       tickLine={false}
                       axisLine={false}
-                      tickFormatter={(v) => formatCompactINR(Number(v))}
+                      tickFormatter={(v) => formatCompactINR(Number(v), language)}
                     />
                     <Tooltip
                       formatter={(val: any, name: any) => [`₹${Number(val).toLocaleString('en-IN')}`, String(name)]}
@@ -272,7 +275,7 @@ export const DemandInsights: React.FC = () => {
                     <Area
                       type="monotone"
                       dataKey="actual_sales_inr"
-                      name="Baseline Turnover"
+                      name={t('dealer.demand.baselineTurnover', 'Baseline Turnover')}
                       stroke="#0284c7"
                       strokeWidth={2.5}
                       fillOpacity={1}
@@ -283,7 +286,7 @@ export const DemandInsights: React.FC = () => {
                     <Area
                       type="monotone"
                       dataKey="projected_sales_inr"
-                      name="Projected Demand"
+                      name={t('dealer.demand.projectedDemand', 'Projected Demand')}
                       stroke="#10b981"
                       strokeWidth={2.5}
                       strokeDasharray="4 4"
@@ -298,19 +301,19 @@ export const DemandInsights: React.FC = () => {
             ) : (
               <EmptyState
                 icon={TrendingUp}
-                title="No Projection Series Available"
-                description="Add catalog products to generate seasonal demand curves."
+                title={t('dealer.demand.noProjTitle', 'No Projection Series Available')}
+                description={t('dealer.demand.noCategoryDesc', 'Add catalog products to generate seasonal demand curves.')}
                 className="border-0 shadow-none p-6"
               />
             )}
           </ChartCard>
 
           <ChartCard
-            badge="INVENTORY REPLENISHMENT"
+            badge={t('dealer.demand.replenishBadge', 'INVENTORY REPLENISHMENT')}
             badgeVariant="blue"
             icon={Layers}
-            title="Current Stock vs Target Restock by Category"
-            subtitle="Live catalog stock units compared against recommended seasonal buffer"
+            title={t('dealer.demand.stockChartTitle', 'Current Stock vs Target Restock by Category')}
+            subtitle={t('dealer.demand.stockChartSub', 'Live catalog stock units compared against recommended seasonal buffer')}
           >
             {data.forecasts && data.forecasts.length > 0 ? (
               <div className="h-72 w-full min-w-0">
@@ -318,7 +321,8 @@ export const DemandInsights: React.FC = () => {
                   <BarChart
                     data={data.forecasts.map((f) => ({
                       ...f,
-                      shortCat: truncateLabel(f.category, 12),
+                      displayCat: translateDomainValue('category', f.category, t),
+                      shortCat: truncateLabel(translateDomainValue('category', f.category, t), 12),
                     }))}
                     margin={{ top: 8, right: 12, left: 4, bottom: 4 }}
                   >
@@ -340,13 +344,13 @@ export const DemandInsights: React.FC = () => {
                       contentStyle={CHART_TOOLTIP_STYLE}
                       labelStyle={CHART_TOOLTIP_LABEL_STYLE}
                       itemStyle={CHART_TOOLTIP_ITEM_STYLE}
-                      labelFormatter={(_, payload) => payload?.[0]?.payload?.category || ''}
-                      formatter={(val: any, name: any) => [`${Number(val).toLocaleString('en-IN')} units`, String(name)]}
+                      labelFormatter={(_, payload) => payload?.[0]?.payload?.displayCat || ''}
+                      formatter={(val: any, name: any) => [`${Number(val).toLocaleString('en-IN')} ${t('domain.unit.units', 'Units')}`, String(name)]}
                     />
                     <Legend verticalAlign="top" align="right" iconType="circle" iconSize={8} wrapperStyle={{ fontSize: '11px', paddingBottom: '8px' }} />
                     <Bar
                       dataKey="current_stock"
-                      name="Current Stock"
+                      name={t('dealer.demand.currentStock', 'Current Stock')}
                       fill="#0284c7"
                       radius={[6, 6, 0, 0]}
                       maxBarSize={28}
@@ -355,7 +359,7 @@ export const DemandInsights: React.FC = () => {
                     />
                     <Bar
                       dataKey="recommended_stock"
-                      name="Target Restock"
+                      name={t('dealer.demand.targetRestock', 'Target Restock')}
                       fill="#10b981"
                       radius={[6, 6, 0, 0]}
                       maxBarSize={28}
@@ -368,8 +372,8 @@ export const DemandInsights: React.FC = () => {
             ) : (
               <EmptyState
                 icon={Package}
-                title="No Category Data Yet"
-                description="Add products to your store catalog to compare current stock against restock targets."
+                title={t('dealer.demand.noCategoryTitle', 'No Category Data Yet')}
+                description={t('dealer.demand.noCategoryDesc', 'Add products to your store catalog to compare current stock against restock targets.')}
                 className="border-0 shadow-none p-6"
               />
             )}
@@ -381,21 +385,21 @@ export const DemandInsights: React.FC = () => {
       <Card className="p-6">
         <CardHeader className="px-0 pt-0 mb-4">
           <CardTitle className="text-base font-bold text-slate-900">
-            Category-Wise Restock Recommendations
+            {t('dealer.demand.tableTitle', 'Category-Wise Restock Recommendations')}
           </CardTitle>
           <CardDescription className="text-xs text-slate-500">
-            Based on stock depletion rates, 30-day run rates, and upcoming farmer field preparation schedules.
+            {t('dealer.demand.subtitle', 'Historical store velocity combined with regional agro-climatic sowing cycles.')}
           </CardDescription>
         </CardHeader>
 
         {loading ? (
           <div className="py-12 text-center text-slate-400 text-xs">
             <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-slate-400" />
-            Analyzing store transactions and seasonal calendars...
+            {t('dealer.demand.analyzing', 'Analyzing store transactions and seasonal calendars...')}
           </div>
         ) : !data || data.forecasts.length === 0 ? (
           <div className="py-12 text-center text-slate-400 text-xs">
-            No category forecasts available yet. Add products to your inventory to start forecasting.
+            {t('dealer.demand.noCategoryDesc', 'No category forecasts available yet.')}
           </div>
         ) : (
           <DataTable
@@ -404,22 +408,22 @@ export const DemandInsights: React.FC = () => {
             columns={[
               {
                 key: 'category',
-                header: 'Category',
-                render: (f) => <span className="font-bold text-slate-900">{f.category}</span>,
+                header: t('dealer.inventory.colCategory', 'Category'),
+                render: (f) => <span className="font-bold text-slate-900">{translateDomainValue('category', f.category, t)}</span>,
               },
               {
                 key: 'stock',
-                header: 'Current Stock',
-                render: (f) => <span className="font-mono font-semibold">{f.current_stock} units</span>,
+                header: t('dealer.lowStock.colCurrentStock', 'Current Stock'),
+                render: (f) => <span className="font-mono font-semibold">{f.current_stock} {t('domain.unit.units', 'Units')}</span>,
               },
               {
                 key: 'velocity',
-                header: '30-Day Velocity',
-                render: (f) => <span className="font-mono text-slate-600">{f.sales_last_30_days} sold</span>,
+                header: t('dealer.demand.col30dVelocity', '30-Day Velocity'),
+                render: (f) => <span className="font-mono text-slate-600">{t('dealer.demand.soldSuffix', '{qty} sold', { qty: f.sales_last_30_days })}</span>,
               },
               {
                 key: 'shift',
-                header: 'Demand Shift',
+                header: t('dealer.demand.colDemandShift', 'Demand Shift'),
                 render: (f) => (
                   <div className="flex items-center gap-2">
                     {getTrendBadge(f.trend)}
@@ -431,25 +435,25 @@ export const DemandInsights: React.FC = () => {
               },
               {
                 key: 'target',
-                header: 'Target Restock Level',
-                render: (f) => <span className="font-mono font-bold text-slate-900">{f.recommended_stock} units</span>,
+                header: t('dealer.demand.colTargetRestock', 'Target Restock Level'),
+                render: (f) => <span className="font-mono font-bold text-slate-900">{f.recommended_stock} {t('domain.unit.units', 'Units')}</span>,
               },
               {
                 key: 'confidence',
-                header: 'Confidence',
+                header: t('dealer.demand.colConfidence', 'Confidence'),
                 render: (f) => getConfidenceBadge(f.confidence),
               },
               {
                 key: 'advice',
-                header: 'Action Advice',
+                header: t('dealer.demand.colActionAdvice', 'Action Advice'),
                 render: (f) =>
                   f.recommended_stock > f.current_stock ? (
                     <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-1 rounded-lg">
-                      <ArrowUpRight className="w-3 h-3" /> Reorder +{f.recommended_stock - f.current_stock}
+                      <ArrowUpRight className="w-3 h-3" /> {t('dealer.lowStock.reorderPlus', 'Reorder +{qty}', { qty: f.recommended_stock - f.current_stock })}
                     </span>
                   ) : (
                     <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-1 rounded-lg">
-                      Stock Adequate
+                      {t('dealer.lowStock.stockAdequate', 'Stock Adequate')}
                     </span>
                   ),
               },
@@ -459,20 +463,20 @@ export const DemandInsights: React.FC = () => {
               return (
                 <div className="space-y-2 text-xs">
                   <div className="flex items-start justify-between gap-2">
-                    <span className="font-bold text-slate-900 text-sm">{f.category}</span>
+                    <span className="font-bold text-slate-900 text-sm">{translateDomainValue('category', f.category, t)}</span>
                     {getTrendBadge(f.trend)}
                   </div>
                   <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100">
                     <div>
-                      <span className="text-[10px] text-slate-400 block">Current</span>
+                      <span className="text-[10px] text-slate-400 block">{t('dealer.demand.currentStock', 'Current Stock')}</span>
                       <span className="font-mono font-semibold text-slate-800">{f.current_stock}</span>
                     </div>
                     <div>
-                      <span className="text-[10px] text-slate-400 block">Target</span>
+                      <span className="text-[10px] text-slate-400 block">{t('dealer.demand.targetRestock', 'Target Restock')}</span>
                       <span className="font-mono font-bold text-slate-900">{f.recommended_stock}</span>
                     </div>
                     <div className="text-right">
-                      <span className="text-[10px] text-slate-400 block">30D Vel.</span>
+                      <span className="text-[10px] text-slate-400 block">{t('dealer.demand.col30dVelocity', '30-Day Velocity')}</span>
                       <span className="font-mono text-slate-700">{f.sales_last_30_days}</span>
                     </div>
                   </div>
@@ -480,11 +484,11 @@ export const DemandInsights: React.FC = () => {
                     {getConfidenceBadge(f.confidence)}
                     {needsRestock ? (
                       <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-1 rounded-lg">
-                        <ArrowUpRight className="w-3 h-3" /> Reorder +{f.recommended_stock - f.current_stock}
+                        <ArrowUpRight className="w-3 h-3" /> {t('dealer.lowStock.reorderPlus', 'Reorder +{qty}', { qty: f.recommended_stock - f.current_stock })}
                       </span>
                     ) : (
                       <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-1 rounded-lg">
-                        Stock Adequate
+                        {t('dealer.lowStock.stockAdequate', 'Stock Adequate')}
                       </span>
                     )}
                   </div>

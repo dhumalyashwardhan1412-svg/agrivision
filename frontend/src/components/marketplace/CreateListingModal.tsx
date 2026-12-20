@@ -6,6 +6,8 @@ import { useToast } from '../ui/Toast';
 import { marketplaceApi } from '../../services/marketplaceApi';
 import { CropListing } from '../../types';
 import { PlusCircle, Upload, Check } from 'lucide-react';
+import { useLanguage } from '../../context/LanguageContext';
+import { translateDomainValue } from '../../utils/i18nDomain';
 
 interface CreateListingModalProps {
   isOpen: boolean;
@@ -18,6 +20,7 @@ export const CreateListingModal: React.FC<CreateListingModalProps> = ({
   onClose,
   onListingCreated,
 }) => {
+  const { t } = useLanguage();
   const [title, setTitle] = useState('');
   const [cropName, setCropName] = useState('Tomato');
   const [category, setCategory] = useState('Vegetables');
@@ -52,11 +55,11 @@ export const CreateListingModal: React.FC<CreateListingModalProps> = ({
         image_url: imageUrl,
       });
       onListingCreated(created);
-      toast.success('Your fresh produce listing is now live on the marketplace.');
+      toast.success(t('sales.listingLiveToast', 'Your fresh produce listing is now live on the direct marketplace!'));
       onClose();
     } catch (err) {
       console.error('Failed to create listing', err);
-      toast.error('Failed to post crop listing. Please try again.');
+      toast.error(t('sales.listingPostFailed', 'Failed to post crop listing. Verify farmer privileges.'));
     } finally {
       setIsLoading(false);
     }
@@ -66,67 +69,67 @@ export const CreateListingModal: React.FC<CreateListingModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="List Fresh Farm Produce for Direct Sale"
-      description="Connect directly with wholesale buyers and customers across India."
+      title={t('sales.createModalTitle', 'Publish Fresh Farm Produce Listing')}
+      description={t('sales.createModalDesc', 'List harvested or ready-to-harvest crops directly for verified buyers with 0% middleman commission.')}
       maxWidth="xl"
     >
       <form onSubmit={handleSubmit} className="space-y-4 text-xs sm:text-sm">
         <Input
-          label="Listing Title"
+          label={t('sales.listingTitle', 'Listing Title')}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          placeholder="e.g. Farm Fresh Organic Hybrid Tomatoes"
+          placeholder={t('sales.listingTitlePlaceholder', 'e.g. Fresh Organic Vine-Ripened Tomatoes')}
           required
         />
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <Input
-            label="Crop / Commodity Name"
+            label={t('sales.cropCommodityName', 'Crop / Commodity Name')}
             value={cropName}
             onChange={(e) => setCropName(e.target.value)}
-            placeholder="e.g. Tomato"
+            placeholder="Tomato"
             required
           />
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">Category</label>
+            <label className="block text-xs font-semibold text-slate-700 mb-1.5">{t('sales.category', 'Category')}</label>
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value)}
               className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-agri-600/30"
             >
-              <option value="Vegetables">Vegetables</option>
-              <option value="Fruits">Fruits</option>
-              <option value="Grains">Grains</option>
-              <option value="Pulses">Pulses</option>
-              <option value="Spices">Spices</option>
-              <option value="Oilseeds">Oilseeds</option>
+              <option value="Vegetables">{translateDomainValue('category', 'Vegetables', t)}</option>
+              <option value="Fruits">{translateDomainValue('category', 'Fruits', t)}</option>
+              <option value="Grains">{translateDomainValue('category', 'Grains', t)}</option>
+              <option value="Pulses">{translateDomainValue('category', 'Pulses', t)}</option>
+              <option value="Spices">{translateDomainValue('category', 'Spices', t)}</option>
+              <option value="Oilseeds">{translateDomainValue('category', 'Oilseeds', t)}</option>
             </select>
           </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <Input
-            label="Available Quantity"
+            label={t('sales.availableQuantity', 'Available Quantity')}
             type="number"
             value={quantity}
             onChange={(e) => setQuantity(e.target.value)}
             required
           />
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">Unit</label>
+            <label className="block text-xs font-semibold text-slate-700 mb-1.5">{t('sales.unitLabel', 'Unit')}</label>
             <select
               value={unit}
               onChange={(e) => setUnit(e.target.value)}
               className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-agri-600/30"
             >
-              <option value="kg">kg</option>
-              <option value="Quintal">Quintal (100 kg)</option>
-              <option value="Ton">Ton (1000 kg)</option>
-              <option value="Box">Crate / Box (25 kg)</option>
+              <option value="kg">{translateDomainValue('unit', 'kg', t)}</option>
+              <option value="Quintal">{translateDomainValue('unit', 'Quintal', t)} (100 kg)</option>
+              <option value="Ton">{translateDomainValue('unit', 'Ton', t)} (1000 kg)</option>
+              <option value="Box">{translateDomainValue('unit', 'Box', t)} (25 kg)</option>
             </select>
           </div>
           <Input
-            label="Price (₹ / Unit)"
+            label={t('sales.pricePerUnit', 'Price (₹ / Unit)')}
             type="number"
             value={price}
             onChange={(e) => setPrice(e.target.value)}
@@ -136,13 +139,13 @@ export const CreateListingModal: React.FC<CreateListingModalProps> = ({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <Input
-            label="Mandi / Dispatch City"
+            label={t('sales.dispatchCity', 'Mandi / Dispatch City')}
             value={city}
             onChange={(e) => setCity(e.target.value)}
             required
           />
           <Input
-            label="State"
+            label={t('auth.state', 'State')}
             value={state}
             onChange={(e) => setState(e.target.value)}
             required
@@ -150,7 +153,7 @@ export const CreateListingModal: React.FC<CreateListingModalProps> = ({
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-slate-700 mb-1.5">Product Photo URL</label>
+          <label className="block text-xs font-semibold text-slate-700 mb-1.5">{t('sales.photoUrl', 'Product Photo URL')}</label>
           <input
             type="text"
             value={imageUrl}
@@ -160,7 +163,7 @@ export const CreateListingModal: React.FC<CreateListingModalProps> = ({
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-slate-700 mb-1.5">Harvest Description & Quality Notes</label>
+          <label className="block text-xs font-semibold text-slate-700 mb-1.5">{t('sales.harvestNotes', 'Harvest Description & Quality Notes')}</label>
           <textarea
             value={description}
             onChange={(e) => setDescription(e.target.value)}
@@ -178,16 +181,16 @@ export const CreateListingModal: React.FC<CreateListingModalProps> = ({
             className="w-4 h-4 text-agri-600 rounded border-slate-300 focus:ring-agri-500"
           />
           <label htmlFor="is_organic_toggle" className="text-xs font-semibold text-slate-800">
-            Certified Organic / Zero Chemical Residue Produce
+            {t('sales.certifiedOrganicCheck', 'Certified Organic / Zero Chemical Residue Produce')}
           </label>
         </div>
 
         <div className="pt-4 flex items-center justify-end gap-3 border-t border-slate-100">
           <Button variant="outline" type="button" onClick={onClose}>
-            Cancel
+            {t('common.cancel', 'Cancel')}
           </Button>
           <Button variant="primary" type="submit" icon={PlusCircle} isLoading={isLoading}>
-            Publish Produce Listing
+            {t('sales.publishBtn', 'Publish Produce Listing')}
           </Button>
         </div>
       </form>

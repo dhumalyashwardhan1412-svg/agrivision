@@ -30,7 +30,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
   return (
     <div
       className={clsx(
-        'bg-white border border-slate-200/90 rounded-2xl p-8 sm:p-12 text-center flex flex-col items-center justify-center space-y-3 shadow-sm',
+        'bg-white border border-slate-200/90 rounded-2xl p-6 sm:p-8 text-center flex flex-col items-center justify-center space-y-2.5 shadow-sm',
         className
       )}
     >

@@ -31,9 +31,13 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { useToast } from '../../components/ui/Toast';
 import { useConfirm } from '../../components/ui/ConfirmModal';
 import { cacheDataItems, getCachedDataItems } from '../../utils/offlineStorage';
+import { useLanguage } from '../../context/LanguageContext';
+import { formatDateTime, formatTimeOnly } from '../../utils/formatters';
+import { localizeNotificationItem } from '../../utils/i18nDomain';
 
 export const NotificationsPage: React.FC = () => {
   const { user } = useAuth();
+  const { t, language } = useLanguage();
   const navigate = useNavigate();
   const toast = useToast();
   const confirmAction = useConfirm();
@@ -69,7 +73,7 @@ export const NotificationsPage: React.FC = () => {
       if (navigator.onLine) {
         const data = await notificationsApi.getNotifications({ limit: 100 });
         setNotifications(data);
-        setLastUpdated(new Date().toLocaleTimeString());
+        setLastUpdated(formatTimeOnly(new Date(), language));
         // Cache for offline
         try {
           await cacheDataItems('notifications', data);
@@ -80,7 +84,7 @@ export const NotificationsPage: React.FC = () => {
         // Load from cache
         const cached = await getCachedDataItems<NotificationItem>('notifications');
         setNotifications(cached.items || []);
-        setLastUpdated(cached.lastUpdated ? new Date(cached.lastUpdated).toLocaleTimeString() : null);
+        setLastUpdated(cached.lastUpdated ? formatTimeOnly(cached.lastUpdated, language) : null);
       }
     } catch (err) {
       console.warn('Network fetch failed, falling back to cache:', err);
@@ -89,10 +93,10 @@ export const NotificationsPage: React.FC = () => {
         const items = cached.items || [];
         setNotifications(items);
         if (items.length === 0) {
-          setFetchError('Unable to load notifications right now. Please try again.');
+          setFetchError(t('notifications.loadError', 'Unable to load notifications right now.'));
         }
       } catch {
-        setFetchError('Unable to load notifications right now. Please try again.');
+        setFetchError(t('notifications.loadError', 'Unable to load notifications right now.'));
       }
     } finally {
       setLoading(false);
@@ -121,6 +125,7 @@ export const NotificationsPage: React.FC = () => {
       setNotifications((prev) =>
         prev.map((n) => ({ ...n, is_read: true, read_at: new Date().toISOString() }))
       );
+      toast.success(t('notifications.markAllDoneToast', 'All notifications marked as read.'));
     } catch (err) {
       console.error('Failed to mark all notifications read:', err);
     }
@@ -128,19 +133,19 @@ export const NotificationsPage: React.FC = () => {
 
   const handleDelete = async (id: number) => {
     const confirmed = await confirmAction({
-      title: 'Delete Notification',
-      message: 'Delete this notification?',
-      confirmLabel: 'Delete',
+      title: t('notifications.deleteConfirmTitle', 'Delete Notification'),
+      message: t('notifications.deleteConfirmMsg', 'Are you sure you want to remove this notification?'),
+      confirmLabel: t('common.delete', 'Delete'),
       variant: 'danger',
     });
     if (!confirmed) return;
     try {
       await notificationsApi.deleteNotification(id);
       setNotifications((prev) => prev.filter((n) => n.id !== id));
-      toast.success('Notification deleted.');
+      toast.success(t('notifications.deletedToast', 'Notification deleted.'));
     } catch (err) {
       console.error('Failed to delete notification:', err);
-      toast.error('Failed to delete notification.');
+      toast.error(t('common.error', 'An error occurred. Please try again.'));
     }
   };
 
@@ -161,53 +166,40 @@ export const NotificationsPage: React.FC = () => {
       case 'URGENT':
         return (
           <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-100 text-rose-700 border border-rose-200 uppercase">
-            Urgent
+            {t('notifications.priorities.URGENT', 'Urgent')}
           </span>
         );
       case 'WARNING':
         return (
           <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200 uppercase">
-            Warning
+            {t('notifications.priorities.WARNING', 'Warning')}
           </span>
         );
       case 'SUCCESS':
         return (
           <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-200 uppercase">
-            Success
+            {t('notifications.priorities.SUCCESS', 'Success')}
           </span>
         );
       default:
         return (
           <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200 uppercase">
-            Info
+            {t('notifications.priorities.INFO', 'Info')}
           </span>
         );
     }
   };
 
-  const formatDate = (dateStr: string) => {
-    try {
-      const d = new Date(dateStr);
-      return d.toLocaleDateString(undefined, {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit'
-      });
-    } catch {
-      return dateStr;
-    }
-  };
+  const formatDate = (dateStr: string) => formatDateTime(dateStr, language);
 
   // Filter categories
   const categories = [
-    { id: 'ALL', label: 'All Notifications' },
-    { id: 'OFFER', label: 'Offers & Trade' },
-    { id: 'ORDER', label: 'Orders & Shipments' },
-    { id: 'STOCK', label: 'Inventory & Stock' },
-    { id: 'REVIEW', label: 'Ratings & Reviews' },
-    { id: 'SYSTEM', label: 'System & Alerts' }
+    { id: 'ALL', label: t('notifications.tabs.ALL', 'All Notifications') },
+    { id: 'OFFER', label: t('notifications.tabs.OFFER', 'Offers & Trade') },
+    { id: 'ORDER', label: t('notifications.tabs.ORDER', 'Orders & Shipments') },
+    { id: 'STOCK', label: t('notifications.tabs.STOCK', 'Inventory & Stock') },
+    { id: 'REVIEW', label: t('notifications.tabs.REVIEW', 'Ratings & Reviews') },
+    { id: 'SYSTEM', label: t('notifications.tabs.SYSTEM', 'System & Alerts') }
   ];
 
   const filteredNotifications = notifications.filter((n) => {
@@ -241,10 +233,10 @@ export const NotificationsPage: React.FC = () => {
       {/* Header Banner */}
       <PageHeader
         variant={headerVariant}
-        badge="Communications Center"
+        badge={t('notifications.badge', 'Communications Center')}
         badgeIcon={Bell}
-        title="Notification Center"
-        subtitle="Real-time trade updates, purchase offers, inventory warnings, verified ratings, and system alerts."
+        title={t('notifications.title', 'Notification Center')}
+        subtitle={t('notifications.subtitle', 'Real-time trade offers, order dispatch updates, stock warnings, and platform alerts.')}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {unreadCount > 0 && (
@@ -254,7 +246,7 @@ export const NotificationsPage: React.FC = () => {
                 icon={CheckCheck}
                 onClick={handleMarkAllAsRead}
               >
-                Mark All as Read ({unreadCount})
+                {t('notifications.markAllRead', 'Mark All as Read')} ({unreadCount})
               </Button>
             )}
             <Button
@@ -266,7 +258,7 @@ export const NotificationsPage: React.FC = () => {
               isLoading={refreshing}
               className="bg-white/10 text-white border-white/20 hover:bg-white/20 hover:border-white/30"
             >
-              Refresh
+              {t('common.refresh', 'Refresh')}
             </Button>
           </div>
         }
@@ -278,11 +270,11 @@ export const NotificationsPage: React.FC = () => {
           <div className="flex items-center gap-2">
             <WifiOff className="w-4 h-4 text-amber-600 flex-shrink-0" />
             <span>
-              <strong>Offline Mode Active:</strong> Showing cached notifications from local storage. Actions will sync once reconnected.
+              {t('notifications.offlineBanner', 'Offline Mode Active — Showing last cached notifications. Actions will sync when reconnected.')}
             </span>
           </div>
           {lastUpdated && (
-            <span className="text-[11px] text-amber-700 font-medium">Last synced: {lastUpdated}</span>
+            <span className="text-[11px] text-amber-700 font-medium">{t('notifications.lastSynced', 'Last synced: {time}', { time: lastUpdated })}</span>
           )}
         </div>
       )}
@@ -297,7 +289,7 @@ export const NotificationsPage: React.FC = () => {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search notifications..."
+              placeholder={t('notifications.searchPlaceholder', 'Search notifications...')}
               className="w-full pl-9 pr-4 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-emerald-500 font-medium"
             />
           </div>
@@ -313,7 +305,7 @@ export const NotificationsPage: React.FC = () => {
               }`}
             >
               <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>Unread Only ({unreadCount})</span>
+              <span>{t('notifications.unreadOnly', 'Unread Only')} ({unreadCount})</span>
             </button>
           </div>
         </div>
@@ -342,20 +334,16 @@ export const NotificationsPage: React.FC = () => {
       ) : fetchError ? (
         <ErrorAlert
           variant="card"
-          title="Could Not Load Notifications"
+          title={t('notifications.loadError', 'Unable to load notifications right now.')}
           message={fetchError}
           onRetry={() => fetchNotifications(true)}
         />
       ) : filteredNotifications.length === 0 ? (
         <EmptyState
           icon={Inbox}
-          title="No Notifications Found"
-          description={
-            unreadOnly
-              ? 'You are completely caught up on unread notifications.'
-              : 'There are no notifications matching your active filters.'
-          }
-          actionLabel={unreadOnly || selectedCategory !== 'ALL' || searchQuery ? 'Show All Notifications' : 'Refresh'}
+          title={t('notifications.emptyTitle', 'No Notifications Found')}
+          description={t('notifications.emptyDesc', 'You are all caught up! Alerts for offers, orders, and system events will appear here.')}
+          actionLabel={unreadOnly || selectedCategory !== 'ALL' || searchQuery ? t('notifications.tabs.ALL', 'All Notifications') : t('common.refresh', 'Refresh')}
           onAction={() => {
             if (unreadOnly || selectedCategory !== 'ALL' || searchQuery) {
               setUnreadOnly(false);
@@ -368,7 +356,9 @@ export const NotificationsPage: React.FC = () => {
         />
       ) : (
         <div className="space-y-3">
-          {filteredNotifications.map((notif) => (
+          {filteredNotifications.map((notif) => {
+            const localized = localizeNotificationItem(notif, t, language);
+            return (
             <div
               key={notif.id}
               className={`p-4 sm:p-5 rounded-2xl border transition-all duration-150 ${
@@ -398,12 +388,12 @@ export const NotificationsPage: React.FC = () => {
                           notif.is_read ? 'text-slate-800' : 'text-slate-900'
                         }`}
                       >
-                        {notif.title}
+                        {localized.title}
                       </h3>
                       {getPriorityBadge(notif.priority)}
                       {!notif.is_read && (
                         <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-600 text-white">
-                          New
+                          {t('notifications.newBadge', 'New')}
                         </span>
                       )}
                     </div>
@@ -415,7 +405,7 @@ export const NotificationsPage: React.FC = () => {
                   </div>
 
                   <p className="text-xs text-slate-600 leading-relaxed">
-                    {notif.message}
+                    {localized.message}
                   </p>
 
                   {/* Metadata / Related Entity Tag */}
@@ -425,7 +415,7 @@ export const NotificationsPage: React.FC = () => {
                         {notif.related_entity_type}:
                       </span>
                       <span className="text-[11px] font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md">
-                        {notif.related_entity_id || 'Reference'}
+                        {notif.related_entity_id || '#'}
                       </span>
                     </div>
                   )}
@@ -445,7 +435,7 @@ export const NotificationsPage: React.FC = () => {
                           }}
                           className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-sm transition"
                         >
-                          <span>Open & Take Action</span>
+                          <span>{t('notifications.openTakeAction', 'Open & Take Action')}</span>
                           <ExternalLink className="w-3.5 h-3.5" />
                         </button>
                       )}
@@ -456,7 +446,7 @@ export const NotificationsPage: React.FC = () => {
                           className="flex items-center gap-1 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition"
                         >
                           <Check className="w-3.5 h-3.5 text-emerald-600" />
-                          <span>Mark as Read</span>
+                          <span>{t('notifications.markAsRead', 'Mark as Read')}</span>
                         </button>
                       )}
                     </div>
@@ -464,7 +454,7 @@ export const NotificationsPage: React.FC = () => {
                     <button
                       onClick={() => handleDelete(notif.id)}
                       className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition"
-                      title="Delete notification"
+                      title={t('notifications.deleteTitle', 'Delete notification')}
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -472,7 +462,8 @@ export const NotificationsPage: React.FC = () => {
                 </div>
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

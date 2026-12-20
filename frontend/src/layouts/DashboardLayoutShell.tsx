@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Outlet, Link, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { LogOut, Menu, X, ChevronRight, ChevronDown, ShieldCheck, LucideIcon } from 'lucide-react';
@@ -154,6 +154,7 @@ export const DashboardLayoutShell: React.FC<DashboardLayoutShellProps> = ({
   const { logout } = useAuth();
   const { t } = useLanguage();
   const location = useLocation();
+  const mainRef = useRef<HTMLElement | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const prefersReduced = useReducedMotion();
   const animate = !prefersReduced && shouldAnimate();
@@ -191,9 +192,12 @@ export const DashboardLayoutShell: React.FC<DashboardLayoutShellProps> = ({
     });
   }, [location.pathname]);
 
-  // Close mobile drawer on route change
+  // Close mobile drawer and reset main dashboard scroll position on route change
   useEffect(() => {
     setSidebarOpen(false);
+    if (mainRef.current) {
+      mainRef.current.scrollTop = 0;
+    }
   }, [location.pathname]);
 
   // Close mobile drawer on Escape
@@ -259,12 +263,15 @@ export const DashboardLayoutShell: React.FC<DashboardLayoutShellProps> = ({
   );
 
   return (
-    <div className="min-h-screen bg-slate-50 flex">
+    <div
+      className="h-screen overflow-hidden bg-slate-50 flex"
+      style={{ height: '100dvh' }}
+    >
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:px-4 focus:py-2 focus:rounded-xl focus:bg-emerald-700 focus:text-white focus:text-xs focus:font-bold focus:shadow-lg"
       >
-        Skip to main content
+        {t('layouts.skipToContent', 'Skip to main content')}
       </a>
       {/* Mobile Sidebar Backdrop */}
       {sidebarOpen && (
@@ -279,15 +286,15 @@ export const DashboardLayoutShell: React.FC<DashboardLayoutShellProps> = ({
       {/* Left Sidebar / Mobile Navigation Drawer */}
       <aside
         id="dashboard-sidebar"
-        aria-label={`${portalSubtitle} navigation`}
+        aria-label={t('layouts.navigationAria', '{portal} navigation', { portal: portalSubtitle })}
         className={clsx(
-          'fixed inset-y-0 left-0 z-50 w-72 flex flex-col transition-transform duration-300 ease-out motion-reduce:transition-none lg:static lg:translate-x-0',
+          'fixed inset-y-0 left-0 z-50 h-full w-72 lg:w-64 xl:w-72 shrink-0 flex flex-col overflow-hidden transition-transform duration-300 ease-out motion-reduce:transition-none lg:static lg:translate-x-0',
           theme.sidebar,
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         )}
       >
         {/* Brand Header (always routes to role's dashboard home, never restarts public intro) */}
-        <div className={clsx('p-5 border-b flex items-center justify-between gap-2', theme.sidebarBorder)}>
+        <div className={clsx('p-5 border-b flex items-center justify-between gap-2 shrink-0', theme.sidebarBorder)}>
           <Link
             to={homePath}
             onClick={() => setSidebarOpen(false)}
@@ -314,7 +321,7 @@ export const DashboardLayoutShell: React.FC<DashboardLayoutShellProps> = ({
           <button
             type="button"
             onClick={() => setSidebarOpen(false)}
-            aria-label="Close navigation menu"
+            aria-label={t('layouts.closeMenuAria', 'Close navigation menu')}
             className={clsx(
               'lg:hidden min-w-[40px] min-h-[40px] p-2 inline-flex items-center justify-center rounded-lg transition focus:outline-none focus-visible:ring-2 focus-visible:ring-agri-500',
               theme.closeBtn
@@ -330,20 +337,24 @@ export const DashboardLayoutShell: React.FC<DashboardLayoutShellProps> = ({
             to={profile.linkTo}
             onClick={() => setSidebarOpen(false)}
             className={clsx(
-              'block p-4 mx-4 mt-4 rounded-2xl border shadow-sm hover:brightness-110 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 active:scale-[0.99] motion-reduce:transition-none motion-reduce:active:scale-100',
+              'block shrink-0 p-4 mx-4 mt-4 rounded-2xl border shadow-sm hover:brightness-110 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 active:scale-[0.99] motion-reduce:transition-none motion-reduce:active:scale-100',
               theme.profileCard
             )}
           >
             {profileCardContent}
           </Link>
         ) : (
-          <div className={clsx('p-4 mx-4 mt-4 rounded-2xl border shadow-sm', theme.profileCard)}>
+          <div className={clsx('shrink-0 p-4 mx-4 mt-4 rounded-2xl border shadow-sm', theme.profileCard)}>
             {profileCardContent}
           </div>
         )}
 
-        {/* Navigation Links (Supports expandable sections or flat list) */}
-        <nav className="flex-1 px-3 py-4 space-y-3 overflow-y-auto" aria-label="Dashboard sections">
+        {/* Navigation Links (Supports expandable sections or flat list with independent scroll) */}
+        <nav
+          id="dashboard-sidebar-nav"
+          className="flex-1 min-h-0 px-3 py-4 space-y-3 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y"
+          aria-label={t('layouts.dashboardSectionsAria', 'Dashboard sections')}
+        >
           {navSections ? (
             navSections.map((section) => {
               const isExpanded = openSections[section.id] ?? true;
@@ -401,7 +412,7 @@ export const DashboardLayoutShell: React.FC<DashboardLayoutShellProps> = ({
         </nav>
 
         {/* Bottom Account Action */}
-        <div className={clsx('p-4 border-t', theme.sidebarBorder)}>
+        <div className={clsx('p-4 border-t shrink-0', theme.sidebarBorder)}>
           <button
             type="button"
             onClick={logout}
@@ -417,14 +428,14 @@ export const DashboardLayoutShell: React.FC<DashboardLayoutShellProps> = ({
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+      <div className="flex-1 flex flex-col min-w-0 min-h-0 h-full overflow-hidden">
         {/* Top Sticky Header */}
-        <header className="h-16 bg-white border-b border-slate-200 px-2.5 sm:px-6 lg:px-8 flex items-center justify-between gap-1.5 sm:gap-3 sticky top-0 z-20">
+        <header className="h-16 shrink-0 bg-white border-b border-slate-200 px-3 sm:px-6 lg:px-7 flex items-center justify-between gap-1.5 sm:gap-3 sticky top-0 z-30">
           <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
-              aria-label="Open navigation menu"
+              aria-label={t('layouts.openMenuAria', 'Open navigation menu')}
               aria-expanded={sidebarOpen}
               aria-controls="dashboard-sidebar"
               className="lg:hidden min-w-[40px] min-h-[40px] p-2 inline-flex items-center justify-center text-slate-600 rounded-xl hover:bg-slate-100 shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-agri-500"
@@ -442,7 +453,7 @@ export const DashboardLayoutShell: React.FC<DashboardLayoutShellProps> = ({
                     theme.versionBadge
                   )}
                 >
-                  Version 3
+                  {t('layouts.versionBadge', 'Version 3')}
                 </span>
               </div>
               <p className="hidden sm:block text-[11px] text-slate-400 font-medium truncate">
@@ -469,21 +480,26 @@ export const DashboardLayoutShell: React.FC<DashboardLayoutShellProps> = ({
         </header>
 
         {/* Dynamic Page Router Outlet with Smooth Enter Transition */}
-        <main id="main-content" tabIndex={-1} className="flex-1 p-3.5 sm:p-6 lg:p-8 overflow-y-auto overflow-x-hidden focus:outline-none">
-          <div className="max-w-6xl mx-auto">
-            <ErrorBoundary key={location.pathname} fallbackTitle="Unable to render this view">
+        <main
+          ref={mainRef}
+          id="main-content"
+          tabIndex={-1}
+          className="flex-1 min-h-0 relative z-0 px-4 pt-4 pb-20 sm:px-6 sm:pt-5 lg:px-7 lg:pt-6 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y focus:outline-none"
+        >
+          <div className="max-w-7xl mx-auto w-full">
+            <ErrorBoundary key={location.pathname} fallbackTitle={t('layouts.fallbackTitle', 'Unable to render this view')}>
               {animate ? (
                 <motion.div
                   key={location.pathname}
                   initial={{ opacity: 0, y: 6 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-                  className="space-y-6"
+                  className="space-y-5"
                 >
                   <Outlet />
                 </motion.div>
               ) : (
-                <div key={location.pathname} className="space-y-6">
+                <div key={location.pathname} className="space-y-5">
                   <Outlet />
                 </div>
               )}

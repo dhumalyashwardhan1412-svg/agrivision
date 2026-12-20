@@ -27,6 +27,8 @@ import {
   useChartAnimation,
 } from '../charts/chartUtils';
 import { EmptyState } from '../ui/EmptyState';
+import { useLanguage } from '../../context/LanguageContext';
+import { translateDomainValue } from '../../utils/i18nDomain';
 
 interface DealerAnalyticsSectionProps {
   products: DealerProduct[];
@@ -39,6 +41,7 @@ export const DealerAnalyticsSection: React.FC<DealerAnalyticsSectionProps> = Rea
   lowStock,
   demandInsights,
 }) => {
+  const { t, language } = useLanguage();
   const animate = useChartAnimation();
 
   const inventoryStats = useMemo(() => {
@@ -49,7 +52,7 @@ export const DealerAnalyticsSection: React.FC<DealerAnalyticsSectionProps> = Rea
 
     products.forEach((p) => {
       const cat = p.category || 'Other';
-      const entry = byCategory.get(cat) || { category: cat, units: 0, valueInr: 0, lowCount: 0 };
+      const entry = byCategory.get(cat) || { category: translateDomainValue('category', cat, t), units: 0, valueInr: 0, lowCount: 0 };
       const qty = Number(p.stock_quantity ?? p.stock) || 0;
       const price = Number(p.price) || 0;
       entry.units += qty;
@@ -80,65 +83,65 @@ export const DealerAnalyticsSection: React.FC<DealerAnalyticsSectionProps> = Rea
     const totalUnits = products.reduce((s, p) => s + (Number(p.stock_quantity ?? p.stock) || 0), 0);
 
     return { chartRows, healthCounts, totalValue, totalUnits };
-  }, [products, lowStock]);
+  }, [products, lowStock, t]);
 
   return (
-    <section aria-label="Dealer Inventory and Demand Analytics" className="space-y-6">
+    <section aria-label={t('analytics.dealer.title', 'Dealer Inventory & Demand Analytics')} className="space-y-5">
       {/* Live Catalog & Stock Health Summary */}
       <div className="bg-white rounded-3xl border border-slate-200/80 p-5 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div className="flex items-center gap-2">
             <Package className="w-4 h-4 text-sky-600" aria-hidden="true" />
             <h3 className="text-sm font-extrabold text-slate-900">
-              Live Store Inventory & Replenishment Health
+              {t('analytics.dealer.subtitle', 'Live Store Inventory & Replenishment Health')}
             </h3>
           </div>
           <span className="text-xs font-bold text-emerald-700">
-            Catalog Value: {formatINR(inventoryStats.totalValue)}
+            {t('analytics.dealer.catalogValue', 'Catalog Value: {amount}', { amount: formatINR(inventoryStats.totalValue) })}
           </span>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
           <div className="p-3 rounded-2xl bg-sky-50/70 border border-sky-100">
-            <span className="text-[10px] font-bold uppercase text-sky-700 block">Catalog SKUs</span>
+            <span className="text-[10px] font-bold uppercase text-sky-700 block">{t('analytics.dealer.catalogSkus', 'Catalog SKUs')}</span>
             <strong className="text-lg font-extrabold text-slate-900">{products.length}</strong>
-            <span className="text-[11px] text-slate-500 block">{inventoryStats.totalUnits.toLocaleString('en-IN')} total units</span>
+            <span className="text-[11px] text-slate-500 block">{t('analytics.dealer.totalUnitsSub', '{count} total units', { count: inventoryStats.totalUnits.toLocaleString('en-IN') })}</span>
           </div>
           <div className="p-3 rounded-2xl bg-emerald-50/70 border border-emerald-100">
-            <span className="text-[10px] font-bold uppercase text-emerald-700 block">Healthy Stock</span>
+            <span className="text-[10px] font-bold uppercase text-emerald-700 block">{t('analytics.dealer.healthyStock', 'Healthy Stock')}</span>
             <strong className="text-lg font-extrabold text-slate-900">{inventoryStats.healthCounts.HEALTHY}</strong>
-            <span className="text-[11px] text-slate-500 block">Above threshold</span>
+            <span className="text-[11px] text-slate-500 block">{t('analytics.dealer.aboveThresholdSub', 'Above threshold')}</span>
           </div>
           <div className="p-3 rounded-2xl bg-amber-50/70 border border-amber-100">
-            <span className="text-[10px] font-bold uppercase text-amber-700 block">Low Stock</span>
+            <span className="text-[10px] font-bold uppercase text-amber-700 block">{t('analytics.dealer.lowStock', 'Low Stock')}</span>
             <strong className="text-lg font-extrabold text-slate-900">{inventoryStats.healthCounts.LOW}</strong>
-            <span className="text-[11px] text-slate-500 block">Needs reorder soon</span>
+            <span className="text-[11px] text-slate-500 block">{t('analytics.dealer.needsReorderSub', 'Needs reorder soon')}</span>
           </div>
           <div className="p-3 rounded-2xl bg-rose-50/70 border border-rose-100">
-            <span className="text-[10px] font-bold uppercase text-rose-700 block">Critical / Empty</span>
+            <span className="text-[10px] font-bold uppercase text-rose-700 block">{t('analytics.dealer.criticalEmpty', 'Critical / Empty')}</span>
             <strong className="text-lg font-extrabold text-slate-900">
               {inventoryStats.healthCounts.CRITICAL + inventoryStats.healthCounts.OUT_OF_STOCK}
             </strong>
-            <span className="text-[11px] text-slate-500 block">Urgent restock</span>
+            <span className="text-[11px] text-slate-500 block">{t('analytics.dealer.urgentRestockSub', 'Urgent restock')}</span>
           </div>
         </div>
       </div>
 
       {/* Two-Card Dealer Chart Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <ChartCard
-          badge="INVENTORY STATISTICS"
+          badge={t('analytics.dealer.inventoryBadge', 'INVENTORY STATISTICS')}
           badgeVariant="blue"
           icon={Package}
-          title="Stock Valuation & Units by Category"
-          subtitle="Live retail stock value (INR) across your registered agricultural input catalog"
+          title={t('analytics.dealer.stockChartTitle', 'Stock Valuation & Units by Category')}
+          subtitle={t('analytics.dealer.subtitle', 'Live Store Inventory & Replenishment Health')}
         >
           {inventoryStats.chartRows.length === 0 ? (
             <EmptyState
               icon={AlertTriangle}
-              title="No Store Products in Catalog"
-              description="Add certified seeds, fertilizers, or crop care items to inspect category stock valuation."
-              actionLabel="Add Catalog Products"
+              title={t('analytics.dealer.emptyTitle', 'No Dealer Analytics Yet')}
+              description={t('analytics.dealer.emptyDesc', 'Add catalog products to visualize inventory valuation and demand forecasts.')}
+              actionLabel={t('nav.shopInventory', 'Product Catalog')}
               actionTo="/shopkeeper/products"
               className="border-0 shadow-none p-6"
             />
@@ -153,7 +156,8 @@ export const DealerAnalyticsSection: React.FC<DealerAnalyticsSectionProps> = Rea
                     fontSize={11}
                     tickLine={false}
                     axisLine={{ stroke: '#cbd5e1' }}
-                    interval={0}
+                    interval="preserveStartEnd"
+                    minTickGap={16}
                   />
                   <YAxis
                     width={58}
@@ -161,7 +165,7 @@ export const DealerAnalyticsSection: React.FC<DealerAnalyticsSectionProps> = Rea
                     fontSize={11}
                     tickLine={false}
                     axisLine={false}
-                    tickFormatter={(v) => formatCompactINR(Number(v))}
+                    tickFormatter={(v) => formatCompactINR(Number(v), language)}
                   />
                   <Tooltip
                     contentStyle={CHART_TOOLTIP_STYLE}
@@ -169,13 +173,13 @@ export const DealerAnalyticsSection: React.FC<DealerAnalyticsSectionProps> = Rea
                     itemStyle={CHART_TOOLTIP_ITEM_STYLE}
                     labelFormatter={(_, payload) => {
                       const row = payload?.[0]?.payload as { category?: string; units?: number } | undefined;
-                      return row ? `${row.category} (${row.units} units in stock)` : '';
+                      return row ? `${row.category} (${t('analytics.dealer.unitsInStock', '{count} units in stock', { count: row.units ?? 0 })})` : '';
                     }}
-                    formatter={(val: any) => [formatINR(Number(val) || 0), 'Stock Value']}
+                    formatter={(val: any) => [formatINR(Number(val) || 0), t('analytics.dealer.stockValueSeries', 'Stock Value')]}
                   />
                   <Bar
                     dataKey="valueInr"
-                    name="Inventory Value"
+                    name={t('analytics.dealer.stockValueSeries', 'Stock Value')}
                     fill="#0284c7"
                     radius={[6, 6, 0, 0]}
                     maxBarSize={36}
@@ -189,13 +193,13 @@ export const DealerAnalyticsSection: React.FC<DealerAnalyticsSectionProps> = Rea
         </ChartCard>
 
         <ChartCard
-          badge="SEASONAL DEMAND MODEL"
+          badge={t('analytics.dealer.seasonalBadge', 'SEASONAL DEMAND MODEL')}
           badgeVariant="amber"
           icon={TrendingUp}
-          title="Revenue & Seasonal Demand Projection"
+          title={t('analytics.dealer.demandChartTitle', 'Revenue & Seasonal Demand Projection')}
           subtitle={
             demandInsights?.data_notice ||
-            'Modeled agro-seasonal turnover estimate; live store POS order history is tracked once checkouts sync.'
+            t('analytics.dealer.seasonalProjection', 'Seasonal Projection')
           }
         >
           {demandInsights && demandInsights.monthly_sales_chart.length > 0 ? (
@@ -226,7 +230,7 @@ export const DealerAnalyticsSection: React.FC<DealerAnalyticsSectionProps> = Rea
                     fontSize={11}
                     tickLine={false}
                     axisLine={false}
-                    tickFormatter={(v) => formatCompactINR(Number(v))}
+                    tickFormatter={(v) => formatCompactINR(Number(v), language)}
                   />
                   <Tooltip
                     contentStyle={CHART_TOOLTIP_STYLE}
@@ -238,7 +242,7 @@ export const DealerAnalyticsSection: React.FC<DealerAnalyticsSectionProps> = Rea
                   <Area
                     type="monotone"
                     dataKey="actual_sales_inr"
-                    name="Baseline Turnover"
+                    name={t('analytics.dealer.baselineTurnover', 'Baseline Turnover')}
                     stroke="#0284c7"
                     strokeWidth={2.5}
                     fill="url(#dealerOverviewActual)"
@@ -248,7 +252,7 @@ export const DealerAnalyticsSection: React.FC<DealerAnalyticsSectionProps> = Rea
                   <Area
                     type="monotone"
                     dataKey="projected_sales_inr"
-                    name="Seasonal Projection"
+                    name={t('analytics.dealer.seasonalProjection', 'Seasonal Projection')}
                     stroke="#16a34a"
                     strokeWidth={2.5}
                     strokeDasharray="4 4"
@@ -262,9 +266,9 @@ export const DealerAnalyticsSection: React.FC<DealerAnalyticsSectionProps> = Rea
           ) : (
             <EmptyState
               icon={TrendingUp}
-              title="Order Trends Unavailable"
-              description="Store POS counter order telemetry is not connected yet. Add products to generate seasonal demand curves."
-              actionLabel="Open Demand Insights"
+              title={t('analytics.dealer.emptyTitle', 'No Dealer Analytics Yet')}
+              description={t('analytics.dealer.emptyDesc', 'Add catalog products to visualize inventory valuation and demand forecasts.')}
+              actionLabel={t('nav.demandForecast', 'Demand Insights')}
               actionTo="/shopkeeper/demand"
               className="border-0 shadow-none p-6"
             />

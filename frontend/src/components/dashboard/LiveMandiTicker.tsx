@@ -1,12 +1,15 @@
 import React from 'react';
 import { TrendingUp, TrendingDown, Radio } from 'lucide-react';
 import { MarketPrice } from '../../types';
+import { useLanguage } from '../../context/LanguageContext';
+import { translateCropName, translateDomainValue } from '../../utils/i18nDomain';
 
 interface LiveMandiTickerProps {
   prices: MarketPrice[];
 }
 
 export const LiveMandiTicker: React.FC<LiveMandiTickerProps> = ({ prices }) => {
+  const { t } = useLanguage();
   if (!prices || prices.length === 0) return null;
 
   return (
@@ -17,7 +20,7 @@ export const LiveMandiTicker: React.FC<LiveMandiTickerProps> = ({ prices }) => {
           <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
         </span>
         <span className="text-xs font-bold tracking-wider text-emerald-400 flex items-center gap-1 uppercase">
-          <Radio className="w-3 h-3" /> APMC Mandi Ticker
+          <Radio className="w-3 h-3" /> {t('farmer.mandiIntelligence', 'APMC Mandi Intelligence')}
         </span>
       </div>
 
@@ -26,9 +29,9 @@ export const LiveMandiTicker: React.FC<LiveMandiTickerProps> = ({ prices }) => {
           const isUp = p.price_change_7d_percent >= 0;
           return (
             <div key={p.id} className="inline-flex items-center gap-2 font-medium">
-              <span className="font-bold text-slate-100">{p.commodity}</span>
+              <span className="font-bold text-slate-100">{translateCropName(p.commodity, t)}</span>
               <span className="text-slate-400">({p.market_name})</span>
-              <span className="font-mono text-emerald-300">₹{p.price_per_kg}/kg</span>
+              <span className="font-mono text-emerald-300">₹{p.price_per_kg}{t('common.perKg', '/kg')}</span>
               <span
                 className={`inline-flex items-center text-[10px] font-bold ${
                   isUp ? 'text-emerald-400' : 'text-rose-400'
@@ -38,7 +41,7 @@ export const LiveMandiTicker: React.FC<LiveMandiTickerProps> = ({ prices }) => {
                 {isUp ? '+' : ''}{p.price_change_7d_percent}%
               </span>
               <span className="text-[9px] px-1.5 py-0.5 bg-slate-800 text-slate-400 rounded">
-                {p.data_type}
+                {translateDomainValue('dataType', p.data_type, t)}
               </span>
             </div>
           );

@@ -12,7 +12,9 @@ import { marketplaceApi } from '../../services/marketplaceApi';
 import { reviewsApi } from '../../services/reviewsApi';
 import { useAuth } from '../../context/AuthContext';
 import { Order, CropListing, UserRatingSummary, TransactionReview } from '../../types';
-import { formatINR } from '../../utils/formatters';
+import { formatINR, formatDate } from '../../utils/formatters';
+import { useLanguage } from '../../context/LanguageContext';
+import { translateCropName, translateDomainValue } from '../../utils/i18nDomain';
 import { StarRating } from '../../components/common/StarRating';
 import { StatCardSkeleton, SkeletonText, CardSkeleton } from '../../components/ui/Skeleton';
 import { ErrorAlert } from '../../components/ui/ErrorAlert';
@@ -26,6 +28,7 @@ const CustomerAnalyticsSection = lazy(() =>
 
 export const CustomerDashboard: React.FC = () => {
   const { user } = useAuth();
+  const { t, language } = useLanguage();
   const [orders, setOrders] = useState<Order[]>([]);
   const [, setFeatured] = useState<CropListing[]>([]);
   const [loadingOrders, setLoadingOrders] = useState<boolean>(true);
@@ -47,7 +50,7 @@ export const CustomerDashboard: React.FC = () => {
       setFeatured(list.slice(0, 3));
     } catch (err) {
       console.error('Failed to load buyer orders overview:', err);
-      setOrdersError('Unable to load your recent orders. Please try again.');
+      setOrdersError(t('buyer.dashboard.ordersLoadError', 'Unable to load your recent orders. Please try again.'));
     } finally {
       setLoadingOrders(false);
     }
@@ -73,7 +76,7 @@ export const CustomerDashboard: React.FC = () => {
       setReviews(revs);
     } catch (err) {
       console.error('Failed to load ratings:', err);
-      setReviewsError('Unable to load buyer reputation metrics right now.');
+      setReviewsError(t('buyer.dashboard.reputationLoadError', 'Unable to load buyer reputation metrics right now.'));
     } finally {
       setLoadingReviews(false);
     }
@@ -86,18 +89,18 @@ export const CustomerDashboard: React.FC = () => {
   const totalSpent = orders.reduce((sum, o) => sum + o.total_amount_inr, 0);
 
   return (
-    <MotionPage className="space-y-6">
+    <MotionPage className="space-y-5">
       {/* Banner */}
       <PageHeader
         variant="buyer"
-        badge="BUYER OVERVIEW"
+        badge={t('buyer.dashboard.badge', 'BUYER OVERVIEW')}
         badgeIcon={ShoppingBag}
-        title="Welcome to Direct Farm Commerce"
-        subtitle="Access 100% verified farm harvests, zero middleman markup, and farm-to-table deliveries."
+        title={t('buyer.dashboard.title', 'Welcome to Direct Farm Commerce')}
+        subtitle={t('buyer.dashboard.subtitle', 'Access 100% verified farm harvests, zero middleman markup, and farm-to-table deliveries.')}
         actions={
           <Link to="/marketplace">
             <Button variant="secondary" icon={ShoppingBag}>
-              Explore Produce Marketplace
+              {t('buyer.dashboard.exploreBtn', 'Explore Produce Marketplace')}
             </Button>
           </Link>
         }
@@ -110,27 +113,27 @@ export const CustomerDashboard: React.FC = () => {
       <MotionGrid className="grid grid-cols-1 sm:grid-cols-3 gap-4" staggerDelay={0.08}>
         <MotionCard hoverEffect={false}>
           <StatCard
-            title="Total Orders Placed"
+            title={t('buyer.dashboard.totalOrders', 'Total Orders Placed')}
             value={orders.length.toString()}
-            subtitle="Direct from farms"
+            subtitle={t('buyer.dashboard.directFromFarms', 'Direct from farms')}
             icon={Package}
             color="green"
           />
         </MotionCard>
         <MotionCard hoverEffect={false}>
           <StatCard
-            title="Total Spend"
+            title={t('buyer.dashboard.totalSpend', 'Total Spend')}
             value={formatINR(totalSpent)}
-            subtitle="Saved ~18% vs retail prices"
+            subtitle={t('buyer.dashboard.savedVsRetail', 'Saved ~18% vs retail prices')}
             icon={ShoppingBag}
             color="blue"
           />
         </MotionCard>
         <MotionCard hoverEffect={false}>
           <StatCard
-            title="Active Deliveries"
+            title={t('buyer.dashboard.activeDeliveries', 'Active Deliveries')}
             value={orders.filter((o) => o.status === 'IN_TRANSIT' || o.status === 'CONFIRMED').length.toString()}
-            subtitle="On schedule"
+            subtitle={t('buyer.dashboard.onSchedule', 'On schedule')}
             icon={Truck}
             color="amber"
           />
@@ -149,15 +152,15 @@ export const CustomerDashboard: React.FC = () => {
 
       {/* Recent Orders Overview */}
       <MotionItem>
-        <Card className="p-6 dashboard-card-hover">
+        <Card className="p-5 dashboard-card-hover">
           <CardHeader>
             <div>
-              <CardTitle className="text-base">Recent Produce Orders</CardTitle>
-              <CardDescription>Status and tracking for your recent farm purchases</CardDescription>
+              <CardTitle className="text-base">{t('buyer.dashboard.recentOrders', 'Recent Produce Orders')}</CardTitle>
+              <CardDescription>{t('buyer.dashboard.recentOrdersDesc', 'Status and tracking for your recent farm purchases')}</CardDescription>
             </div>
-            <Link to="/customer/orders">
+            <Link to="/customer/orders" className="shrink-0">
               <Button variant="ghost" size="sm" icon={ArrowRight} iconPosition="right">
-                View All Orders
+                {t('buyer.dashboard.viewAllOrders', 'View All Orders')}
               </Button>
             </Link>
           </CardHeader>
@@ -169,11 +172,11 @@ export const CustomerDashboard: React.FC = () => {
           ) : orders.length === 0 ? (
             <EmptyState
               icon={ShoppingBag}
-              title="No Orders Placed Yet"
-              description="Browse verified farmers and purchase fresh harvests directly at transparent farmgate prices."
-              actionLabel="Browse Marketplace"
+              title={t('buyer.dashboard.noOrdersTitle', 'No Orders Placed Yet')}
+              description={t('buyer.dashboard.noOrdersDesc', 'Browse verified farmers and purchase fresh harvests directly.')}
+              actionLabel={t('nav.marketplace', 'Browse Marketplace')}
               actionTo="/marketplace"
-              className="border-0 shadow-none p-6"
+              className="border-0 shadow-none p-5 sm:p-6"
             />
           ) : (
             <div className="space-y-3">
@@ -181,10 +184,10 @@ export const CustomerDashboard: React.FC = () => {
                 <div key={o.id} className="p-4 bg-slate-50 hover:bg-slate-100/80 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs transition-colors dashboard-table-row">
                   <div>
                     <div className="flex items-center gap-2">
-                      <strong className="text-slate-900">Order #{o.order_number}</strong>
+                      <strong className="text-slate-900">{t('buyer.dashboard.orderHash', 'Order #{num}', { num: o.order_number })}</strong>
                       <OrderStatusBadge status={o.status} />
                     </div>
-                    <span className="text-slate-500 mt-0.5 block">{o.items.map((i) => `${i.crop_name} (${i.quantity} ${i.unit})`).join(', ')}</span>
+                    <span className="text-slate-500 mt-0.5 block">{o.items.map((i) => `${translateCropName(i.crop_name, t)} (${i.quantity} ${translateDomainValue('unit', i.unit, t)})`).join(', ')}</span>
                   </div>
                   <div className="text-left sm:text-right">
                     <span className="font-extrabold text-sm text-emerald-700">{formatINR(o.total_amount_inr)}</span>
@@ -198,28 +201,28 @@ export const CustomerDashboard: React.FC = () => {
 
       {/* Buyer Rating & Reputation Section */}
       <MotionItem>
-        <Card className="p-6 dashboard-card-hover">
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <div className="p-2 bg-amber-50 text-amber-600 rounded-xl">
+        <Card className="p-5 dashboard-card-hover">
+          <CardHeader className="flex-wrap gap-2.5">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="p-2 bg-amber-50 text-amber-600 rounded-xl shrink-0">
                 <Star className="w-5 h-5 fill-amber-400 text-amber-500 animate-pulse-subtle" />
               </div>
-              <div>
-                <CardTitle className="text-base flex items-center gap-2">
-                  <span>My Buyer Rating & Farm Reputation</span>
-                  <span className="text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
+              <div className="min-w-0">
+                <CardTitle className="text-base flex items-center gap-2 flex-wrap">
+                  <span>{t('buyer.dashboard.reputationTitle', 'My Buyer Rating & Farm Reputation')}</span>
+                  <span className="text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full inline-flex items-center gap-1 shrink-0">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 status-dot-pulse" />
-                    Verified Reviews
+                    {t('buyer.dashboard.verifiedReviewsBadge', 'Verified Reviews')}
                   </span>
                 </CardTitle>
                 <CardDescription>
-                  Ratings submitted by verified farmers upon completed transactions and deliveries
+                  {t('buyer.dashboard.reputationDesc', 'Ratings submitted by verified farmers on completed produce deals')}
                 </CardDescription>
               </div>
             </div>
-            <div className="flex items-center gap-1 text-[11px] text-slate-500 bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-100">
+            <div className="flex items-center gap-1 text-[11px] text-slate-500 bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-100 shrink-0">
               <Lock className="w-3 h-3 text-slate-400" />
-              <span>Permanent records</span>
+              <span>{t('buyer.dashboard.permanentRecords', 'Permanent records')}</span>
             </div>
           </CardHeader>
 
@@ -230,14 +233,14 @@ export const CustomerDashboard: React.FC = () => {
           ) : reviewsError ? (
             <ErrorAlert message={reviewsError} onRetry={fetchRatings} />
           ) : (
-            <div className="space-y-6">
+            <div className="space-y-5">
               {/* Top Stats Overview */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 {/* Average Score Box */}
                 <div className="p-5 bg-gradient-to-br from-amber-50/70 to-emerald-50/40 rounded-2xl border border-amber-100/80 flex flex-col justify-between dashboard-card-hover">
                   <div>
                     <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">
-                      Overall Buyer Score
+                      {t('buyer.dashboard.overallScore', 'Overall Buyer Score')}
                     </span>
                     <div className="flex items-baseline gap-2">
                       <span className="text-4xl font-black text-slate-900">
@@ -255,7 +258,7 @@ export const CustomerDashboard: React.FC = () => {
                   </div>
 
                   <div className="mt-4 pt-3 border-t border-amber-100 flex items-center justify-between text-xs text-slate-600 font-semibold">
-                    <span>Total Verified Reviews</span>
+                    <span>{t('buyer.dashboard.totalVerifiedReviews', 'Total Verified Reviews')}</span>
                     <span className="px-2 py-0.5 bg-white rounded-md shadow-sm font-bold text-slate-800">
                       {ratingSummary?.total_reviews || 0}
                     </span>
@@ -265,7 +268,7 @@ export const CustomerDashboard: React.FC = () => {
                 {/* Rating Distribution (5★ to 1★ %) */}
                 <div className="p-5 bg-slate-50 rounded-2xl border border-slate-100 flex flex-col justify-center space-y-2">
                   <span className="text-xs font-bold text-slate-600 block mb-1">
-                    Rating Distribution
+                    {t('buyer.dashboard.ratingDistribution', 'Rating Distribution')}
                   </span>
                   {[5, 4, 3, 2, 1].map((stars) => {
                     const count = ratingSummary?.rating_distribution?.[stars.toString()] || 0;
@@ -291,13 +294,13 @@ export const CustomerDashboard: React.FC = () => {
                 {/* Category Breakdown Scorecards */}
                 <div className="p-5 bg-slate-50 rounded-2xl border border-slate-100 space-y-2.5">
                   <span className="text-xs font-bold text-slate-600 block mb-1">
-                    Category Performance
+                    {t('buyer.dashboard.categoryPerformance', 'Category Performance')}
                   </span>
                   {[
-                    { key: 'Communication', label: 'Communication' },
-                    { key: 'Payment Reliability', label: 'Payment Reliability' },
-                    { key: 'Pickup / Delivery Experience', label: 'Pickup & Delivery' },
-                    { key: 'Professional Behaviour', label: 'Professional Behaviour' }
+                    { key: 'Communication', label: t('domain.reviewCategory.communication', 'Communication') },
+                    { key: 'Payment Reliability', label: t('domain.reviewCategory.payment_reliability', 'Payment Reliability') },
+                    { key: 'Pickup / Delivery Experience', label: t('domain.reviewCategory.pickup_delivery_experience', 'Pickup & Delivery') },
+                    { key: 'Professional Behaviour', label: t('domain.reviewCategory.professional_behaviour', 'Professional Behaviour') }
                   ].map((cat) => {
                     const val = ratingSummary?.category_averages?.[cat.key] || 5.0;
                     return (
@@ -315,21 +318,21 @@ export const CustomerDashboard: React.FC = () => {
 
               {/* Recent Verified Reviews List */}
               <div className="space-y-3 pt-2 border-t border-slate-100">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between flex-wrap gap-2">
                   <h4 className="text-xs font-extrabold text-slate-700 uppercase tracking-wider">
-                    Recent Verified Farmer Feedback ({reviews.length})
+                    {t('buyer.dashboard.recentFeedback', 'Recent Verified Farmer Feedback ({count})', { count: reviews.length })}
                   </h4>
                   <span className="text-[11px] text-slate-400 italic">
-                    Reviews are strictly verified and cannot be modified by buyers
+                    {t('buyer.dashboard.immutableNotice', 'Reviews are strictly verified and cannot be modified by buyers')}
                   </span>
                 </div>
 
                 {reviews.length === 0 ? (
                   <div className="p-6 bg-slate-50 rounded-2xl text-center text-slate-400 text-xs space-y-1">
                     <Award className="w-8 h-8 mx-auto text-slate-300" />
-                    <p className="font-semibold text-slate-600">No farmer reviews received yet</p>
+                    <p className="font-semibold text-slate-600">{t('buyer.dashboard.noReviewsTitle', 'No farmer reviews received yet')}</p>
                     <p className="text-[11px] text-slate-400">
-                      Once you finalize and complete purchase offers with farmers, their verified ratings will appear here.
+                      {t('buyer.dashboard.noReviewsDesc', 'Once you finalize and complete purchase offers, farmer ratings will appear here.')}
                     </p>
                   </div>
                 ) : (
@@ -346,10 +349,10 @@ export const CustomerDashboard: React.FC = () => {
                             </div>
                             <div>
                               <strong className="text-slate-900 block font-bold">
-                                {rev.reviewer_name || 'Verified Farmer'}
+                                {rev.reviewer_name || t('buyer.dashboard.verifiedFarmer', 'Verified Farmer')}
                               </strong>
                               <span className="text-[10px] text-emerald-700 font-semibold flex items-center gap-1">
-                                <ShieldCheck className="w-3 h-3" /> Verified Trade Participant
+                                <ShieldCheck className="w-3 h-3" /> {t('buyer.dashboard.verifiedParticipant', 'Verified Trade Participant')}
                               </span>
                             </div>
                           </div>
@@ -357,7 +360,7 @@ export const CustomerDashboard: React.FC = () => {
                           <div className="flex items-center gap-3">
                             <StarRating value={rev.rating} size="sm" readOnly />
                             <span className="text-[11px] text-slate-400">
-                              {new Date(rev.created_at).toLocaleDateString()}
+                              {formatDate(rev.created_at, language)}
                             </span>
                           </div>
                         </div>
@@ -375,7 +378,7 @@ export const CustomerDashboard: React.FC = () => {
                                 key={cat}
                                 className="text-[10px] font-semibold bg-white px-2 py-0.5 rounded-md border border-slate-200/60 text-slate-600"
                               >
-                                {cat}: <strong className="text-slate-800">{val}★</strong>
+                                {translateDomainValue('reviewCategory', cat, t)}: <strong className="text-slate-800">{val}★</strong>
                               </span>
                             ))}
                           </div>

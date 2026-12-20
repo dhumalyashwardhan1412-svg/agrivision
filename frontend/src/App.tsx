@@ -33,10 +33,10 @@ export function App() {
 
   return (
     <BrowserRouter>
-      <ToastProvider>
-        <ConfirmProvider>
-          <AuthProvider>
-            <LanguageProvider>
+      <AuthProvider>
+        <LanguageProvider>
+          <ToastProvider>
+            <ConfirmProvider>
               {/* Startup Intro Splash Animation */}
               {showStartup && (
                 <StartupAnimation onComplete={handleStartupComplete} durationMs={3200} />
@@ -46,10 +46,10 @@ export function App() {
               <ErrorBoundary fallbackTitle="Something went wrong loading AgriVision">
                 <AppRoutes />
               </ErrorBoundary>
-            </LanguageProvider>
-          </AuthProvider>
-        </ConfirmProvider>
-      </ToastProvider>
+            </ConfirmProvider>
+          </ToastProvider>
+        </LanguageProvider>
+      </AuthProvider>
     </BrowserRouter>
   );
 }

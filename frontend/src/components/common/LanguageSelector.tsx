@@ -11,7 +11,7 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
   variant = 'light',
   className = ''
 }) => {
-  const { language, setLanguage, stateLanguages } = useLanguage();
+  const { language, setLanguage, stateLanguages, aiOnlyStateLanguages, t } = useLanguage();
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -40,7 +40,7 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
   const currentLang = stateLanguages.find((l) => l.code === language) || stateLanguages[0];
 
   const handleSelect = (code: LanguageCode) => {
-    setLanguage(code);
+    void setLanguage(code);
     setIsOpen(false);
   };
 
@@ -58,7 +58,7 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
             ? 'bg-slate-800/90 text-white border-slate-700 hover:bg-slate-700'
             : 'bg-white text-slate-800 border-slate-200 hover:bg-slate-50 shadow-sm'
         }`}
-        aria-label={`Select language: ${currentLang.name}`}
+        aria-label={t('ui.selectLangAria', 'Select language: {name}', { name: currentLang.name })}
         aria-expanded={isOpen}
         aria-haspopup="true"
       >
@@ -76,15 +76,15 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
       {isOpen && (
         <div
           role="menu"
-          aria-label="Language options"
-          className={`absolute right-0 mt-1.5 w-44 rounded-2xl shadow-xl border p-1.5 z-50 animate-in fade-in zoom-in-95 duration-150 motion-reduce:animate-none ${
+          aria-label={t('ui.langOptionsAria', 'Language options')}
+          className={`absolute right-0 mt-1.5 w-52 max-h-[75vh] overflow-y-auto rounded-2xl shadow-xl border p-1.5 z-50 animate-in fade-in zoom-in-95 duration-150 motion-reduce:animate-none ${
             isDark
               ? 'bg-slate-900 border-slate-800 text-white shadow-black/40'
               : 'bg-white border-slate-200 text-slate-900 shadow-slate-300/50'
           }`}
         >
           <div className="px-2.5 py-1.5 text-[10px] font-extrabold uppercase tracking-wider opacity-60">
-            Select Language
+            {t('ui.selectLanguageTitle', 'Select Language')}
           </div>
           {stateLanguages.map((lang) => {
             const isSelected = lang.code === language;
@@ -112,7 +112,7 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
                       <span className="truncate">{lang.native}</span>
                       {lang.isRecommended && (
                         <span className="text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-extrabold shrink-0">
-                          Regional
+                          {t('ui.regionalBadge', 'Regional')}
                         </span>
                       )}
                     </div>
@@ -123,6 +123,21 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
               </button>
             );
           })}
+          {aiOnlyStateLanguages.length > 0 && (
+            <div
+              className={`mt-1.5 pt-1.5 border-t px-2.5 py-1.5 text-[10px] leading-snug ${
+                isDark ? 'border-slate-800 text-slate-400' : 'border-slate-100 text-slate-500'
+              }`}
+            >
+              {aiOnlyStateLanguages.map((aiLang) => (
+                <div key={aiLang.code} className="truncate">
+                  {t('ui.aiOnlyRegionalNote', '{name}: AI & Voice supported (full UI coming soon)', {
+                    name: `${aiLang.native} (${aiLang.name})`,
+                  })}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>

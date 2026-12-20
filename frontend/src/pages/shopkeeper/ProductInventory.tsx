@@ -11,8 +11,11 @@ import { DataTable } from '../../components/ui/DataTable';
 import { useDialogAccessibility } from '../../hooks/useDialogAccessibility';
 import { dealerV3Api, DealerProduct, CreateDealerProductInput } from '../../services/dealerV3Api';
 import { formatINR } from '../../utils/formatters';
+import { useLanguage } from '../../context/LanguageContext';
+import { translateDomainValue } from '../../utils/i18nDomain';
 
 export const ProductInventory: React.FC = () => {
+  const { t } = useLanguage();
   const [products, setProducts] = useState<DealerProduct[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
@@ -46,7 +49,7 @@ export const ProductInventory: React.FC = () => {
       setProducts(data);
     } catch (err) {
       console.error('Failed to load dealer catalog:', err);
-      setFetchError('Unable to load your product catalog right now. Please try again.');
+      setFetchError(t('dealer.inventory.loadError', 'Unable to load your product catalog right now. Please try again.'));
     } finally {
       setLoading(false);
     }
@@ -59,11 +62,11 @@ export const ProductInventory: React.FC = () => {
   const handleCreateProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newProduct.name.trim()) {
-      setModalError('Please provide a product name');
+      setModalError(t('dealer.inventory.nameError', 'Please provide a product name'));
       return;
     }
     if (newProduct.price <= 0) {
-      setModalError('Price must be greater than ₹0');
+      setModalError(t('dealer.inventory.priceError', 'Price must be greater than ₹0'));
       return;
     }
 
@@ -79,7 +82,7 @@ export const ProductInventory: React.FC = () => {
       });
 
       setShowAddModal(false);
-      setSuccessToast(`Product "${newProduct.name.trim()}" added to your catalog successfully.`);
+      setSuccessToast(t('dealer.inventory.addedToast', 'Product "{name}" added to your catalog successfully.', { name: newProduct.name.trim() }));
       setTimeout(() => setSuccessToast(null), 5000);
 
       // Reset
@@ -117,10 +120,10 @@ export const ProductInventory: React.FC = () => {
     <div className="space-y-6">
       <PageHeader
         variant="dealer"
-        badge="STORE INVENTORY"
+        badge={t('dealer.inventory.badge', 'STORE INVENTORY')}
         badgeIcon={PackageCheck}
-        title="Agricultural Store Product Catalog"
-        subtitle="Maintain stock levels, retail pricing, and supplier brands for local farmer lookup."
+        title={t('dealer.inventory.title', 'Agricultural Store Product Catalog')}
+        subtitle={t('dealer.inventory.subtitle', 'Maintain stock levels, retail pricing, and supplier brands for local farmer lookup.')}
         actions={
           <Button
             variant="primary"
@@ -131,7 +134,7 @@ export const ProductInventory: React.FC = () => {
               setShowAddModal(true);
             }}
           >
-            Add New Product
+            {t('dealer.inventory.addProduct', 'Add New Product')}
           </Button>
         }
       />
@@ -145,7 +148,7 @@ export const ProductInventory: React.FC = () => {
           <button
             type="button"
             onClick={() => setSuccessToast(null)}
-            aria-label="Dismiss notification"
+            aria-label={t('common.close', 'Dismiss notification')}
             className="text-emerald-700 hover:text-emerald-900 p-1 rounded-lg hover:bg-emerald-100/80 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
           >
             <X className="w-4 h-4" />
@@ -159,7 +162,7 @@ export const ProductInventory: React.FC = () => {
           <Search className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
           <input
             type="text"
-            placeholder="Search by product name or brand..."
+            placeholder={t('dealer.inventory.searchPlaceholder', 'Search by product name or brand...')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full pl-9 pr-4 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-500"
@@ -167,7 +170,7 @@ export const ProductInventory: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="text-xs font-bold text-slate-600">Category:</span>
+          <span className="text-xs font-bold text-slate-600">{t('dealer.inventory.categoryFilter', 'Category:')}</span>
           <select
             value={selectedCategory}
             onChange={(e) => setSelectedCategory(e.target.value)}
@@ -175,7 +178,7 @@ export const ProductInventory: React.FC = () => {
           >
             {categories.map((c) => (
               <option key={c} value={c}>
-                {c}
+                {c === 'ALL' ? t('common.all', 'All') : translateDomainValue('category', c, t)}
               </option>
             ))}
           </select>
@@ -188,16 +191,16 @@ export const ProductInventory: React.FC = () => {
         ) : fetchError ? (
           <ErrorAlert
             variant="card"
-            title="Could Not Load Catalog"
+            title={t('dealer.inventory.loadErrorTitle', 'Could Not Load Catalog')}
             message={fetchError}
             onRetry={fetchProducts}
           />
         ) : products.length === 0 ? (
           <EmptyState
             icon={PackageCheck}
-            title="Your Product Catalog is Empty"
-            description="Add seeds, fertilizers, pesticides, and farm tools so local farmers can discover your store."
-            actionLabel="Add Your First Product"
+            title={t('dealer.inventory.emptyTitle', 'Your Product Catalog is Empty')}
+            description={t('dealer.inventory.subtitle', 'Add seeds, fertilizers, pesticides, and farm tools so local farmers can discover your store.')}
+            actionLabel={t('dealer.inventory.addFirst', 'Add Your First Product')}
             onAction={() => {
               setModalError(null);
               setShowAddModal(true);
@@ -207,9 +210,9 @@ export const ProductInventory: React.FC = () => {
         ) : filtered.length === 0 ? (
           <EmptyState
             icon={Search}
-            title="No Matching Products"
-            description="No products match your search or selected category."
-            actionLabel="Clear Filters"
+            title={t('dealer.inventory.noMatchTitle', 'No Matching Products')}
+            description={t('dealer.inventory.searchPlaceholder', 'No products match your search or selected category.')}
+            actionLabel={t('marketplace.clearFilters', 'Clear Filters')}
             onAction={() => {
               setSearchQuery('');
               setSelectedCategory('ALL');
@@ -223,41 +226,41 @@ export const ProductInventory: React.FC = () => {
             columns={[
               {
                 key: 'name',
-                header: 'Item Name',
+                header: t('dealer.inventory.colItemName', 'Item Name'),
                 render: (p) => (
                   <span className="font-bold text-slate-900">
                     {p.name}
                     {p.is_organic && (
                       <span className="ml-2 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">
-                        Organic
+                        {t('dealer.inventory.organic', 'Organic')}
                       </span>
                     )}
                   </span>
                 ),
               },
-              { key: 'category', header: 'Category', render: (p) => p.category },
+              { key: 'category', header: t('dealer.inventory.colCategory', 'Category'), render: (p) => translateDomainValue('category', p.category, t) },
               {
                 key: 'brand',
-                header: 'Brand',
+                header: t('dealer.inventory.colBrand', 'Brand'),
                 render: (p) => <span className="font-semibold text-slate-600">{p.brand || '—'}</span>,
               },
               {
                 key: 'price',
-                header: 'Price',
+                header: t('dealer.inventory.colPrice', 'Price'),
                 render: (p) => <span className="font-mono font-bold text-slate-900">{formatINR(p.price)}</span>,
               },
-              { key: 'unit', header: 'Pack Unit', render: (p) => p.unit },
+              { key: 'unit', header: t('dealer.inventory.colPackUnit', 'Pack Unit'), render: (p) => p.unit },
               {
                 key: 'stock',
-                header: 'Stock on Hand',
-                render: (p) => <span className="font-bold text-slate-800">{p.stock_quantity} Units</span>,
+                header: t('dealer.inventory.colStock', 'Stock on Hand'),
+                render: (p) => <span className="font-bold text-slate-800">{p.stock_quantity} {t('domain.unit.units', 'Units')}</span>,
               },
               {
                 key: 'status',
-                header: 'Status',
+                header: t('dealer.inventory.colStatus', 'Status'),
                 render: (p) => (
                   <Badge variant={p.stock_quantity > 0 ? 'green' : 'red'} size="sm">
-                    {p.stock_quantity > 0 ? 'IN STOCK' : 'OUT OF STOCK'}
+                    {p.stock_quantity > 0 ? t('dealer.inventory.inStock', 'IN STOCK') : t('dealer.inventory.outOfStock', 'OUT OF STOCK')}
                   </Badge>
                 ),
               },
@@ -270,28 +273,28 @@ export const ProductInventory: React.FC = () => {
                       {p.name}
                       {p.is_organic && (
                         <span className="ml-1.5 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">
-                          Organic
+                          {t('dealer.inventory.organic', 'Organic')}
                         </span>
                       )}
                     </div>
-                    <div className="text-slate-500">{p.category} · {p.brand || 'Standard'}</div>
+                    <div className="text-slate-500">{translateDomainValue('category', p.category, t)} · {p.brand || t('dealer.inventory.standard', 'Standard')}</div>
                   </div>
                   <Badge variant={p.stock_quantity > 0 ? 'green' : 'red'} size="sm">
-                    {p.stock_quantity > 0 ? 'IN STOCK' : 'OUT OF STOCK'}
+                    {p.stock_quantity > 0 ? t('dealer.inventory.inStock', 'IN STOCK') : t('dealer.inventory.outOfStock', 'OUT OF STOCK')}
                   </Badge>
                 </div>
                 <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100">
                   <div>
-                    <span className="text-[10px] text-slate-400 block">Price</span>
+                    <span className="text-[10px] text-slate-400 block">{t('dealer.inventory.colPrice', 'Price')}</span>
                     <span className="font-mono font-bold text-slate-900">{formatINR(p.price)}</span>
                   </div>
                   <div>
-                    <span className="text-[10px] text-slate-400 block">Unit</span>
+                    <span className="text-[10px] text-slate-400 block">{t('dealer.inventory.colPackUnit', 'Unit')}</span>
                     <span className="font-medium text-slate-700">{p.unit}</span>
                   </div>
                   <div className="text-right">
-                    <span className="text-[10px] text-slate-400 block">Stock</span>
-                    <span className="font-bold text-slate-900">{p.stock_quantity} Units</span>
+                    <span className="text-[10px] text-slate-400 block">{t('dealer.inventory.colStock', 'Stock')}</span>
+                    <span className="font-bold text-slate-900">{p.stock_quantity} {t('domain.unit.units', 'Units')}</span>
                   </div>
                 </div>
               </div>
@@ -312,15 +315,15 @@ export const ProductInventory: React.FC = () => {
             ref={addModalRef}
             role="dialog"
             aria-modal="true"
-            aria-label="Add Product to Store Catalog"
+            aria-label={t('dealer.inventory.modalTitle', 'Add Product to Store Catalog')}
             tabIndex={-1}
             className="bg-white rounded-2xl max-w-md w-full p-4 sm:p-6 space-y-4 shadow-2xl border border-slate-100 max-h-[90vh] overflow-y-auto focus:outline-none"
           >
             <div className="flex items-center justify-between gap-2">
-              <h3 className="font-bold text-base text-slate-800">Add Product to Store Catalog</h3>
+              <h3 className="font-bold text-base text-slate-800">{t('dealer.inventory.modalTitle', 'Add Product to Store Catalog')}</h3>
               <button
                 type="button"
-                aria-label="Close add product modal"
+                aria-label={t('common.close', 'Close')}
                 onClick={() => setShowAddModal(false)}
                 className="min-w-[40px] min-h-[40px] p-2 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition"
               >
@@ -337,11 +340,11 @@ export const ProductInventory: React.FC = () => {
 
             <form onSubmit={handleCreateProduct} className="space-y-3.5">
               <div className="space-y-1">
-                <label className="block text-xs font-bold text-slate-700">Product Name</label>
+                <label className="block text-xs font-bold text-slate-700">{t('dealer.inventory.productName', 'Product Name')}</label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Zinc Sulphate 21% Monohydrate"
+                  placeholder={t('dealer.inventory.productName', 'Product Name')}
                   value={newProduct.name}
                   onChange={(e) => setNewProduct({ ...newProduct, name: e.target.value })}
                   className="w-full p-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-emerald-500 font-semibold"
@@ -350,25 +353,25 @@ export const ProductInventory: React.FC = () => {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="block text-xs font-bold text-slate-700">Category</label>
+                  <label className="block text-xs font-bold text-slate-700">{t('dealer.inventory.colCategory', 'Category')}</label>
                   <select
                     value={newProduct.category}
                     onChange={(e) => setNewProduct({ ...newProduct, category: e.target.value })}
                     className="w-full p-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-emerald-500 font-semibold"
                   >
-                    <option value="Fertilizer">Fertilizer</option>
-                    <option value="Seeds">Seeds</option>
-                    <option value="Bio-fertilizer">Bio-fertilizer</option>
-                    <option value="Pesticide">Pesticide</option>
-                    <option value="Herbicide">Herbicide</option>
-                    <option value="Irrigation">Irrigation</option>
-                    <option value="Tools">Tools</option>
-                    <option value="Bio-Organic">Bio-Organic</option>
+                    <option value="Fertilizer">{translateDomainValue('category', 'Fertilizer', t)}</option>
+                    <option value="Seeds">{translateDomainValue('category', 'Seeds', t)}</option>
+                    <option value="Bio-fertilizer">{translateDomainValue('category', 'Bio-fertilizer', t)}</option>
+                    <option value="Pesticide">{translateDomainValue('category', 'Pesticide', t)}</option>
+                    <option value="Herbicide">{translateDomainValue('category', 'Herbicide', t)}</option>
+                    <option value="Irrigation">{translateDomainValue('category', 'Irrigation', t)}</option>
+                    <option value="Tools">{translateDomainValue('category', 'Tools', t)}</option>
+                    <option value="Bio-Organic">{translateDomainValue('category', 'Bio-Organic', t)}</option>
                   </select>
                 </div>
 
                 <div className="space-y-1">
-                  <label className="block text-xs font-bold text-slate-700">Brand / Manufacturer</label>
+                  <label className="block text-xs font-bold text-slate-700">{t('dealer.inventory.brand', 'Brand / Manufacturer')}</label>
                   <input
                     type="text"
                     placeholder="e.g. IFFCO, Bayer, Syngenta"
@@ -381,7 +384,7 @@ export const ProductInventory: React.FC = () => {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="block text-xs font-bold text-slate-700">Retail Price (₹)</label>
+                  <label className="block text-xs font-bold text-slate-700">{t('dealer.inventory.retailPrice', 'Retail Price (₹)')}</label>
                   <input
                     type="number"
                     min="1"
@@ -394,10 +397,10 @@ export const ProductInventory: React.FC = () => {
                 </div>
 
                 <div className="space-y-1">
-                  <label className="block text-xs font-bold text-slate-700">Pack Unit</label>
+                  <label className="block text-xs font-bold text-slate-700">{t('dealer.inventory.packUnit', 'Pack Unit')}</label>
                   <input
                     type="text"
-                    placeholder="e.g. 50kg Bag, 1 Litre, 10g Pack"
+                    placeholder="e.g. 50kg Bag, 1 Litre"
                     value={newProduct.unit}
                     onChange={(e) => setNewProduct({ ...newProduct, unit: e.target.value })}
                     className="w-full p-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-emerald-500"
@@ -407,7 +410,7 @@ export const ProductInventory: React.FC = () => {
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="block text-xs font-bold text-slate-700">Stock on Hand</label>
+                  <label className="block text-xs font-bold text-slate-700">{t('dealer.inventory.stockOnHand', 'Stock on Hand')}</label>
                   <input
                     type="number"
                     min="0"
@@ -419,7 +422,7 @@ export const ProductInventory: React.FC = () => {
                 </div>
 
                 <div className="space-y-1">
-                  <label className="block text-xs font-bold text-slate-700">Low Stock Alert Threshold</label>
+                  <label className="block text-xs font-bold text-slate-700">{t('dealer.inventory.lowStockThreshold', 'Low Stock Alert Threshold')}</label>
                   <input
                     type="number"
                     min="1"
@@ -439,15 +442,15 @@ export const ProductInventory: React.FC = () => {
                   className="rounded text-emerald-600 focus:ring-emerald-500 h-4 w-4"
                 />
                 <label htmlFor="is_organic" className="text-xs text-slate-700 font-medium">
-                  Certified Organic / Bio-friendly product
+                  {t('dealer.inventory.certifiedOrganic', 'Certified Organic / Bio-friendly product')}
                 </label>
               </div>
 
               <div className="space-y-1">
-                <label className="block text-xs font-bold text-slate-700">Description (Optional)</label>
+                <label className="block text-xs font-bold text-slate-700">{t('dealer.inventory.descriptionOpt', 'Description (Optional)')}</label>
                 <textarea
                   rows={2}
-                  placeholder="Application rates, crop suitability, or instructions"
+                  placeholder={t('dealer.inventory.descriptionOpt', 'Description (Optional)')}
                   value={newProduct.description || ''}
                   onChange={(e) => setNewProduct({ ...newProduct, description: e.target.value })}
                   className="w-full p-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-emerald-500"
@@ -460,14 +463,14 @@ export const ProductInventory: React.FC = () => {
                   onClick={() => setShowAddModal(false)}
                   className="px-4 py-2 text-xs font-bold text-slate-500 hover:text-slate-700 rounded-xl"
                 >
-                  Cancel
+                  {t('common.cancel', 'Cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
                   className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-sm transition"
                 >
-                  {submitting ? 'Saving...' : 'Add to Catalog'}
+                  {submitting ? t('dealer.inventory.saving', 'Saving...') : t('dealer.inventory.addToCatalog', 'Add to Catalog')}
                 </button>
               </div>
             </form>

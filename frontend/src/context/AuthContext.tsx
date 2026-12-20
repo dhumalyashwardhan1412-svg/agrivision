@@ -13,6 +13,7 @@ interface AuthContextType {
   logout: () => void;
   quickDemoLogin: (role: UserRole) => Promise<void>;
   refreshUser: () => Promise<void>;
+  syncUserPreferredLanguage: (lang: string) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -144,6 +145,15 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     await fetchCurrentUser();
   };
 
+  const syncUserPreferredLanguage = (lang: string) => {
+    setUser((prev) => {
+      if (!prev || prev.preferred_language === lang) return prev;
+      const updated = { ...prev, preferred_language: lang };
+      localStorage.setItem('agrivision_user', JSON.stringify(updated));
+      return updated;
+    });
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -157,6 +167,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         logout,
         quickDemoLogin,
         refreshUser,
+        syncUserPreferredLanguage,
       }}
     >
       {children}

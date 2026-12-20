@@ -1,6 +1,7 @@
 import React from 'react';
 import { Play, Pause, ChevronLeft, ChevronRight, RotateCcw, FastForward } from 'lucide-react';
 import { STORY_STEPS, StoryStepInfo } from '../state/useFarm3DStore';
+import { useLanguage } from '../../../context/LanguageContext';
 
 interface StoryTimelineBarProps {
   currentStepIndex: number;
@@ -19,6 +20,7 @@ export const StoryTimelineBar: React.FC<StoryTimelineBarProps> = ({
   playSpeed,
   onChangeSpeed,
 }) => {
+  const { t } = useLanguage();
   const currentStep = STORY_STEPS[currentStepIndex];
 
   const handlePrev = () => {
@@ -55,7 +57,7 @@ export const StoryTimelineBar: React.FC<StoryTimelineBarProps> = ({
           <button
             onClick={handlePrev}
             className="p-2 text-slate-300 hover:text-white rounded-xl hover:bg-white/10 transition"
-            title="Previous Step"
+            title={t('farm3d.prevStep', 'Previous Step')}
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
@@ -63,7 +65,7 @@ export const StoryTimelineBar: React.FC<StoryTimelineBarProps> = ({
           <button
             onClick={onTogglePlay}
             className="p-2.5 bg-gradient-to-r from-emerald-600 to-teal-500 text-slate-950 rounded-2xl font-bold shadow-lg shadow-emerald-500/20 hover:scale-105 transition"
-            title={isPlaying ? 'Pause Story' : 'Play Story'}
+            title={isPlaying ? t('farm3d.pauseStory', 'Pause Story') : t('farm3d.playStory', 'Play Story')}
           >
             {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 fill-slate-950" />}
           </button>
@@ -71,7 +73,7 @@ export const StoryTimelineBar: React.FC<StoryTimelineBarProps> = ({
           <button
             onClick={handleNext}
             className="p-2 text-slate-300 hover:text-white rounded-xl hover:bg-white/10 transition"
-            title="Next Step"
+            title={t('farm3d.nextStep', 'Next Step')}
           >
             <ChevronRight className="w-4 h-4" />
           </button>
@@ -80,7 +82,7 @@ export const StoryTimelineBar: React.FC<StoryTimelineBarProps> = ({
           <button
             onClick={() => onChangeSpeed(playSpeed === 1.0 ? 2.0 : playSpeed === 2.0 ? 0.5 : 1.0)}
             className="px-2.5 py-1 text-[11px] font-bold text-slate-300 bg-white/10 hover:bg-white/20 rounded-xl transition"
-            title="Playback Speed"
+            title={t('farm3d.playbackSpeed', 'Playback Speed')}
           >
             {playSpeed}x
           </button>

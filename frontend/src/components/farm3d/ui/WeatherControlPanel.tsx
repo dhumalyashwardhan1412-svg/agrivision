@@ -1,6 +1,7 @@
 import React from 'react';
 import { Sun, CloudSun, Cloud, CloudRain, Zap } from 'lucide-react';
 import { WeatherType } from '../state/useFarm3DStore';
+import { useLanguage } from '../../../context/LanguageContext';
 
 interface WeatherControlPanelProps {
   weather: WeatherType;
@@ -11,12 +12,13 @@ export const WeatherControlPanel: React.FC<WeatherControlPanelProps> = ({
   weather,
   onChangeWeather,
 }) => {
+  const { t } = useLanguage();
   const options: { type: WeatherType; label: string; icon: any }[] = [
-    { type: 'SUNNY', label: 'Sunny', icon: Sun },
-    { type: 'PARTLY_CLOUDY', label: 'Cloudy', icon: CloudSun },
-    { type: 'OVERCAST', label: 'Overcast', icon: Cloud },
-    { type: 'RAIN', label: 'Rain', icon: CloudRain },
-    { type: 'STORM', label: 'Storm', icon: Zap },
+    { type: 'SUNNY', label: t('farm3d.weather.sunny', 'Sunny'), icon: Sun },
+    { type: 'PARTLY_CLOUDY', label: t('farm3d.weather.cloudy', 'Cloudy'), icon: CloudSun },
+    { type: 'OVERCAST', label: t('farm3d.weather.overcast', 'Overcast'), icon: Cloud },
+    { type: 'RAIN', label: t('farm3d.weather.rain', 'Rain'), icon: CloudRain },
+    { type: 'STORM', label: t('farm3d.weather.storm', 'Storm'), icon: Zap },
   ];
 
   return (

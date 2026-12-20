@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useRef, useState } from 
 import { AlertTriangle, CheckCircle2, HelpCircle } from 'lucide-react';
 import { Modal } from './Modal';
 import { Button } from './Button';
+import { useLanguage } from '../../context/LanguageContext';
 
 export type ConfirmVariant = 'primary' | 'danger' | 'amber';
 
@@ -26,11 +27,12 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
   onConfirm,
   title,
   message,
-  confirmLabel = 'Confirm',
-  cancelLabel = 'Cancel',
+  confirmLabel,
+  cancelLabel,
   variant = 'primary',
   isLoading = false,
 }) => {
+  const { t } = useLanguage();
   const iconConfig = {
     danger: { bg: 'bg-rose-50 border-rose-200 text-rose-600', Icon: AlertTriangle },
     amber: { bg: 'bg-amber-50 border-amber-200 text-amber-600', Icon: HelpCircle },
@@ -57,7 +59,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
 
         <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
           <Button type="button" variant="outline" size="sm" disabled={isLoading} onClick={onClose}>
-            {cancelLabel}
+            {cancelLabel || t('common.cancel', 'Cancel')}
           </Button>
           <Button
             type="button"
@@ -66,7 +68,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
             isLoading={isLoading}
             onClick={onConfirm}
           >
-            {confirmLabel}
+            {confirmLabel || t('common.confirm', 'Confirm')}
           </Button>
         </div>
       </div>

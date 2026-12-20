@@ -24,9 +24,13 @@ import { ErrorAlert } from '../../components/ui/ErrorAlert';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { useToast } from '../../components/ui/Toast';
 import { useConfirm } from '../../components/ui/ConfirmModal';
+import { useLanguage } from '../../context/LanguageContext';
+import { formatDate } from '../../utils/formatters';
+import { translateCropName, translateDomainValue } from '../../utils/i18nDomain';
 
 export const MyRequirements: React.FC = () => {
   const navigate = useNavigate();
+  const { t, language } = useLanguage();
   const toast = useToast();
   const confirmAction = useConfirm();
   const [requirements, setRequirements] = useState<BuyerRequirement[]>([]);
@@ -47,7 +51,7 @@ export const MyRequirements: React.FC = () => {
       setRequirements(data);
     } catch (err) {
       console.error('Failed to load buyer requirements:', err);
-      setError('Unable to load your purchase requirements right now. Please try again.');
+      setError(t('buyer.requirements.loadError', 'Unable to load your purchase requirements right now. Please try again.'));
     } finally {
       setLoading(false);
     }
@@ -73,18 +77,18 @@ export const MyRequirements: React.FC = () => {
 
   const handleCloseRequirement = async (id: number) => {
     const confirmed = await confirmAction({
-      title: 'Close Requirement',
-      message: 'Are you sure you want to close this purchase requirement?',
-      confirmLabel: 'Close Requirement',
+      title: t('buyer.requirements.closeTitle', 'Close Requirement'),
+      message: t('buyer.requirements.closeMsg', 'Are you sure you want to close this purchase requirement?'),
+      confirmLabel: t('buyer.requirements.closeOrder', 'Close Order'),
       variant: 'danger',
     });
     if (!confirmed) return;
     try {
       const updated = await requirementsApi.closeRequirement(id);
       setRequirements((prev) => prev.map((r) => (r.id === id ? updated : r)));
-      toast.info('Purchase requirement closed.');
+      toast.info(t('buyer.requirements.closedToast', 'Purchase requirement closed.'));
     } catch (err) {
-      toast.error('Failed to close requirement');
+      toast.error(t('buyer.requirements.closeFailed', 'Failed to close requirement.'));
     }
   };
 
@@ -100,13 +104,13 @@ export const MyRequirements: React.FC = () => {
         unit: activeReq.unit,
         offered_price: activeReq.target_price,
         delivery_preference: activeReq.delivery_preference,
-        message: `Direct proposal from requirement: ${activeReq.title}`
+        message: t('buyer.requirements.directProposalNote', 'Direct proposal from requirement: {title}', { title: activeReq.title })
       });
-      toast.success(`Offer sent to ${match.farmer_name}!`);
+      toast.success(t('buyer.requirements.offerSentToast', 'Offer sent to {name}!', { name: match.farmer_name }));
       setIsMatchModalOpen(false);
       navigate('/customer/offers');
     } catch (err: any) {
-      toast.error(err.response?.data?.detail || 'Failed to send offer');
+      toast.error(err.response?.data?.detail || t('buyer.requirements.offerFailed', 'Failed to send offer.'));
     }
   };
 
@@ -115,14 +119,14 @@ export const MyRequirements: React.FC = () => {
       {/* Top Banner */}
       <PageHeader
         variant="buyer"
-        badge="Buyer Dashboard"
+        badge={t('buyer.requirements.badge', 'Buyer Dashboard')}
         badgeIcon={FilePlus}
-        title="My Sourcing Requirements"
-        subtitle="Manage your open purchase orders, match verified regional farmer produce listings, and initiate direct negotiations."
+        title={t('buyer.requirements.title', 'My Sourcing Requirements')}
+        subtitle={t('buyer.requirements.subtitle', 'Manage your open purchase orders, match verified regional farmer produce listings, and initiate direct negotiations.')}
         actions={
           <Link to="/customer/post-requirement">
             <Button variant="secondary" size="sm" icon={FilePlus}>
-              Post New Requirement
+              {t('buyer.requirements.postNew', 'Post New Requirement')}
             </Button>
           </Link>
         }
@@ -134,16 +138,16 @@ export const MyRequirements: React.FC = () => {
       ) : error ? (
         <ErrorAlert
           variant="card"
-          title="Could Not Load Requirements"
+          title={t('buyer.requirements.loadErrorTitle', 'Could Not Load Requirements')}
           message={error}
           onRetry={fetchRequirements}
         />
       ) : requirements.length === 0 ? (
         <EmptyState
           icon={Package}
-          title="No Purchase Requirements Posted Yet"
-          description="Post your first commodity purchase requirement to discover matched farmers and receive direct offers."
-          actionLabel="Post Requirement Now"
+          title={t('buyer.requirements.emptyTitle', 'No Purchase Requirements Posted Yet')}
+          description={t('buyer.requirements.emptyDesc', 'Post your first commodity purchase requirement so regional farmers can respond directly.')}
+          actionLabel={t('buyer.requirements.postNow', 'Post Requirement Now')}
           actionTo="/customer/post-requirement"
         />
       ) : (
@@ -157,7 +161,7 @@ export const MyRequirements: React.FC = () => {
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">
-                      {req.crop_name}
+                      {translateCropName(req.crop_name, t)}
                     </span>
                     <span
                       className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${
@@ -166,46 +170,46 @@ export const MyRequirements: React.FC = () => {
                           : 'bg-slate-100 text-slate-600'
                       }`}
                     >
-                      {req.status}
+                      {translateDomainValue('status', req.status, t)}
                     </span>
                   </div>
                   <h3 className="text-lg font-bold text-slate-800">{req.title}</h3>
                   {req.variety && (
-                    <span className="text-xs text-slate-500 block">Variety: {req.variety}</span>
+                    <span className="text-xs text-slate-500 block">{t('buyer.requirements.varietyLabel', 'Variety:')} {req.variety}</span>
                   )}
                 </div>
 
                 <div className="text-right">
-                  <span className="text-xs text-slate-400 block font-medium">Target Price</span>
+                  <span className="text-xs text-slate-400 block font-medium">{t('buyer.requirements.targetPrice', 'Target Price')}</span>
                   <span className="text-xl font-black text-emerald-700">
                     ₹{req.target_price.toLocaleString('en-IN')}
                   </span>
-                  <span className="text-xs text-slate-500 font-medium"> /{req.unit}</span>
+                  <span className="text-xs text-slate-500 font-medium"> /{translateDomainValue('unit', req.unit, t)}</span>
                 </div>
               </div>
 
               {/* Requirement Details Grid */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3.5 bg-slate-50 rounded-xl border border-slate-100 text-xs">
                 <div>
-                  <span className="text-slate-400 block font-medium">Quantity Needed:</span>
+                  <span className="text-slate-400 block font-medium">{t('buyer.requirements.quantityNeeded', 'Quantity Needed:')}</span>
                   <span className="font-bold text-slate-800 text-sm mt-0.5 block">
-                    {req.quantity} {req.unit}
+                    {req.quantity} {translateDomainValue('unit', req.unit, t)}
                   </span>
                 </div>
                 <div>
-                  <span className="text-slate-400 block font-medium">Quality Grade:</span>
+                  <span className="text-slate-400 block font-medium">{t('buyer.requirements.qualityGrade', 'Quality Grade:')}</span>
                   <span className="font-bold text-slate-800 text-sm mt-0.5 block">
                     {req.min_quality_grade}
                   </span>
                 </div>
                 <div>
-                  <span className="text-slate-400 block font-medium">Location:</span>
+                  <span className="text-slate-400 block font-medium">{t('buyer.requirements.locationLabel', 'Location:')}</span>
                   <span className="font-bold text-slate-800 text-sm mt-0.5 block">
-                    {req.location_city}, {req.state}
+                    {req.location_city}, {translateDomainValue('states', req.state, t)}
                   </span>
                 </div>
                 <div>
-                  <span className="text-slate-400 block font-medium">Delivery Mode:</span>
+                  <span className="text-slate-400 block font-medium">{t('buyer.requirements.deliveryMode', 'Delivery Mode:')}</span>
                   <span className="font-bold text-slate-800 text-sm mt-0.5 block">
                     {req.delivery_preference}
                   </span>
@@ -222,7 +226,7 @@ export const MyRequirements: React.FC = () => {
               <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100">
                 <div className="text-xs text-slate-400 flex items-center gap-1">
                   <Calendar className="w-3.5 h-3.5" />
-                  <span>Posted {new Date(req.created_at).toLocaleDateString()}</span>
+                  <span>{t('buyer.requirements.postedOn', 'Posted {date}', { date: formatDate(req.created_at, language) })}</span>
                 </div>
 
                 <div className="flex items-center gap-2">
@@ -231,7 +235,7 @@ export const MyRequirements: React.FC = () => {
                       onClick={() => handleCloseRequirement(req.id)}
                       className="px-3.5 py-1.5 border border-slate-300 hover:bg-slate-50 text-slate-600 text-xs font-semibold rounded-xl transition"
                     >
-                      Close Order
+                      {t('buyer.requirements.closeOrder', 'Close Order')}
                     </button>
                   )}
 
@@ -240,7 +244,7 @@ export const MyRequirements: React.FC = () => {
                     className="flex items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-sm transition"
                   >
                     <Sparkles className="w-3.5 h-3.5" />
-                    <span>View Matching Farmers</span>
+                    <span>{t('buyer.requirements.viewMatchingFarmers', 'View Matching Farmers')}</span>
                   </button>
                 </div>
               </div>

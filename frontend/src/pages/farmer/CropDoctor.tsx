@@ -12,8 +12,11 @@ import { DiagnosisResultCard } from '../../components/ai/DiagnosisResultCard';
 import { useToast } from '../../components/ui/Toast';
 import { aiApi } from '../../services/aiApi';
 import { CropDiagnosis } from '../../types';
+import { useLanguage } from '../../context/LanguageContext';
+import { translateCropName } from '../../utils/i18nDomain';
 
 export const CropDoctor: React.FC = () => {
+  const { t, preferredLanguage } = useLanguage();
   const [cropHint, setCropHint] = useState<string>('Tomato');
   const [diagnosis, setDiagnosis] = useState<CropDiagnosis | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
@@ -24,11 +27,11 @@ export const CropDoctor: React.FC = () => {
     setIsLoading(true);
     setDiagnosisError(null);
     try {
-      const result = await aiApi.analyzeCropLeaf(file, cropHint);
+      const result = await aiApi.analyzeCropLeaf(file, cropHint, undefined, preferredLanguage);
       setDiagnosis(result);
     } catch (err) {
       console.error('Diagnosis failure', err);
-      const msg = 'Failed to analyze leaf photo. Please try a clearer image.';
+      const msg = t('cropDoctor.diagnosisFailedDesc', 'Failed to analyze leaf photo. Please try a clearer image.');
       setDiagnosisError(msg);
       toast.error(msg);
     } finally {
@@ -41,25 +44,25 @@ export const CropDoctor: React.FC = () => {
       {/* Header */}
       <PageHeader
         variant="farmer"
-        badge="AI COMPUTER VISION DIAGNOSTIC CLINIC"
+        badge={t('cropDoctor.badge', 'AI COMPUTER VISION DIAGNOSTIC CLINIC')}
         badgeIcon={Stethoscope}
-        title="Crop Doctor & Disease Identification"
-        subtitle="Capture or upload a photo of infected crop leaves to receive immediate pathogen identification, organic bio-treatments, and chemical spray dosages."
+        title={t('cropDoctor.title', 'Crop Doctor & Disease Identification')}
+        subtitle={t('cropDoctor.subtitle', 'Upload or photograph damaged crop leaves for instant AI visual disease identification and remedies.')}
         actions={
           <div className="flex items-center gap-2">
-            <label htmlFor="crop-focus-select" className="text-xs font-semibold text-slate-300">Crop Focus:</label>
+            <label htmlFor="crop-focus-select" className="text-xs font-semibold text-slate-300">{t('cropDoctor.cropFocus', 'Crop Focus:')}</label>
             <select
               id="crop-focus-select"
               value={cropHint}
               onChange={(e) => setCropHint(e.target.value)}
               className="rounded-xl border border-emerald-700/60 bg-slate-800/90 text-white px-3 py-2 text-xs font-bold focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
             >
-              <option value="Tomato">Tomato</option>
-              <option value="Wheat">Wheat</option>
-              <option value="Rice">Rice / Paddy</option>
-              <option value="Cotton">Cotton</option>
-              <option value="Potato">Potato</option>
-              <option value="Other">Other Field Crop</option>
+              <option value="Tomato">{translateCropName('Tomato', t)}</option>
+              <option value="Wheat">{translateCropName('Wheat', t)}</option>
+              <option value="Rice">{translateCropName('Rice / Paddy', t)}</option>
+              <option value="Cotton">{translateCropName('Cotton', t)}</option>
+              <option value="Potato">{translateCropName('Potato', t)}</option>
+              <option value="Other">{t('domain.category.other', 'Other Field Crop')}</option>
             </select>
           </div>
         }
@@ -72,24 +75,24 @@ export const CropDoctor: React.FC = () => {
           <Card className="p-6 space-y-4">
             <CardHeader>
               <div>
-                <CardTitle className="text-base">Scan Crop Leaf / Foliage</CardTitle>
-                <CardDescription>Position camera 10-15 cm from infected spot</CardDescription>
+                <CardTitle className="text-base">{t('cropDoctor.scanCardTitle', 'Scan Crop Leaf / Foliage')}</CardTitle>
+                <CardDescription>{t('cropDoctor.dropzoneSubtitle', 'Clear daylight photos help improve screening accuracy')}</CardDescription>
               </div>
             </CardHeader>
 
             <CameraDropzone
               onImageSelected={handleImageAnalysis}
               isLoading={isLoading}
-              title="Capture Leaf or Fruit Photo"
-              subtitle="Focus on spots, chlorosis, lesions, or wilting symptoms"
+              title={t('cropDoctor.dropzoneTitle', 'Drop leaf image or open camera')}
+              subtitle={t('cropDoctor.dropzoneSubtitle', 'Clear daylight photos help improve screening accuracy')}
             />
 
             <div className="p-3 bg-purple-50/70 border border-purple-200/80 rounded-2xl text-xs text-purple-900 space-y-1">
               <span className="font-bold flex items-center gap-1">
-                <Sparkles className="w-3.5 h-3.5 text-purple-700" /> Diagnosis Capabilities:
+                <Sparkles className="w-3.5 h-3.5 text-purple-700" /> {t('cropDoctor.capabilities', 'Diagnosis Capabilities:')}
               </span>
               <p className="text-purple-800 text-[11px] leading-relaxed">
-                Identifies Early/Late Blight, Powdery Mildew, Rust, Leaf Curl Virus, Bacterial Blight, and Nutrient Chlorosis with confidence percentages.
+                {t('cropDoctor.cap1', 'Early & late fungal blight screening')} • {t('cropDoctor.cap2', 'Pest damage & micronutrient chlorosis cues')} • {t('cropDoctor.cap3', 'Organic bio-remedy & approved IPM steps')}
               </p>
             </div>
           </Card>
@@ -101,10 +104,10 @@ export const CropDoctor: React.FC = () => {
             <Card className="p-6 sm:p-8 space-y-5 min-h-[360px]">
               <div className="space-y-1">
                 <span className="text-xs font-bold text-purple-700 uppercase tracking-wider">
-                  Analyzing Leaf Specimen...
+                  {t('cropDoctor.diagnosing', 'Analyzing Leaf Specimen...')}
                 </span>
                 <p className="text-xs text-slate-500">
-                  Inspecting pigmentation, lesions, and foliar pathology against Indian agronomic benchmarks.
+                  {t('cropDoctor.subtitle', 'Upload or photograph damaged crop leaves for instant AI visual disease identification and remedies.')}
                 </p>
               </div>
               <SkeletonText lines={6} />
@@ -112,7 +115,7 @@ export const CropDoctor: React.FC = () => {
           ) : diagnosisError ? (
             <ErrorAlert
               variant="card"
-              title="Diagnosis Failed"
+              title={t('cropDoctor.diagnosisFailed', 'Diagnosis Failed')}
               message={diagnosisError}
               onDismiss={() => setDiagnosisError(null)}
             />
@@ -121,8 +124,8 @@ export const CropDoctor: React.FC = () => {
           ) : (
             <EmptyState
               icon={Stethoscope}
-              title="Awaiting Crop Snapshot"
-              description="Take or upload a clear close-up photo on the left to initiate the Vision & Agronomy Diagnostic Engine."
+              title={t('cropDoctor.awaitingTitle', 'Awaiting Crop Snapshot')}
+              description={t('cropDoctor.awaitingDesc', 'Upload or capture a leaf photo on the left to inspect symptoms and treatment guidance.')}
               className="min-h-[360px]"
             />
           )}

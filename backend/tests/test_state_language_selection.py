@@ -265,3 +265,83 @@ def test_ai_agriguide_uses_regional_language():
     assert ai_service.normalize_language("pa") == "pa"
     assert ai_service.normalize_language("ta") == "ta"
     assert ai_service.normalize_language("unknown") == "en"
+
+
+def test_image_and_soil_ai_endpoints_support_language():
+    import io
+    from PIL import Image
+
+    buf = io.BytesIO()
+    Image.new("RGB", (64, 64), color=(34, 139, 34)).save(buf, format="JPEG")
+    img_bytes = buf.getvalue()
+
+    with patch("app.core.config.settings.GEMINI_API_KEY", ""):
+        leaf_mr = client.post(
+            "/api/v1/ai/analyze-crop-leaf",
+            files={"file": ("leaf.jpg", img_bytes, "image/jpeg")},
+            data={"crop_hint": "Tomato", "language": "mr"},
+        )
+        assert leaf_mr.status_code == 200
+        body_mr = leaf_mr.json()
+        assert body_mr["detected_crop"] == "टोमॅटो"
+        assert "करपा" in body_mr["condition_name"]
+
+        leaf_hi = client.post(
+            "/api/v1/ai/analyze-crop-leaf",
+            files={"file": ("leaf.jpg", img_bytes, "image/jpeg")},
+            data={"crop_hint": "Wheat", "language": "hi"},
+        )
+        assert leaf_hi.status_code == 200
+        body_hi = leaf_hi.json()
+        assert body_hi["detected_crop"] == "गेहूँ"
+
+        soil_mr = client.post(
+            "/api/v1/ai/analyze-soil-photo",
+            files={"file": ("soil.jpg", img_bytes, "image/jpeg")},
+            data={"language": "mr"},
+        )
+        assert soil_mr.status_code == 200
+        assert "माती" in soil_mr.json()["visual_color_tone"]
+
+        soil_hi = client.post(
+            "/api/v1/ai/analyze-soil-photo",
+            files={"file": ("soil.jpg", img_bytes, "image/jpeg")},
+            data={"language": "hi"},
+        )
+        assert soil_hi.status_code == 200
+        assert "मिट्टी" in soil_hi.json()["visual_color_tone"]
+
+
+def test_all_14_ui_languages_ai_and_soil_localization():
+    import io
+    from PIL import Image
+    from app.services.image_service import image_service
+
+    ui_langs = ["en", "hi", "mr", "pa", "gu", "bn", "ta", "te", "kn", "ml", "or", "as", "ur", "ne"]
+    buf = io.BytesIO()
+    Image.new("RGB", (32, 32), color=(90, 70, 50)).save(buf, format="JPEG")
+    img_bytes = buf.getvalue()
+
+    en_actions = ai_service.get_suggested_actions("en")
+    en_fallback = ai_service.get_agronomy_knowledge_response("How to improve soil?", language="en")
+    en_soil = image_service.analyze_soil_image("dummy.jpg", language="en")
+
+    for lc in ui_langs:
+        actions = ai_service.get_suggested_actions(lc)
+        assert len(actions) == 3
+        fallback = ai_service.get_agronomy_knowledge_response("How to improve soil?", language=lc)
+        assert fallback.response and fallback.suggested_actions == actions
+
+        soil_res = client.post(
+            "/api/v1/ai/analyze-soil-photo",
+            files={"file": ("soil.jpg", img_bytes, "image/jpeg")},
+            data={"language": lc},
+        )
+        assert soil_res.status_code == 200
+        soil_json = soil_res.json()
+        assert soil_json["visual_color_tone"]
+        if lc != "en":
+            assert actions != en_actions
+            assert fallback.response != en_fallback.response
+            assert soil_json["visual_color_tone"] != en_soil.visual_color_tone
+            assert soil_json["disclaimer"] != en_soil.disclaimer

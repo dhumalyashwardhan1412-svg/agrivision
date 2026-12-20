@@ -12,6 +12,8 @@ import {
 import { Sprout } from 'lucide-react';
 import { EmptyState } from '../ui/EmptyState';
 import { formatINR } from '../../utils/formatters';
+import { useLanguage } from '../../context/LanguageContext';
+import { translateCropName } from '../../utils/i18nDomain';
 import {
   CHART_AXIS_COLOR,
   CHART_GRID_STROKE,
@@ -35,23 +37,28 @@ interface YieldChartProps {
 }
 
 export const YieldChart: React.FC<YieldChartProps> = React.memo(({ data }) => {
+  const { t, language } = useLanguage();
   const animate = useChartAnimation();
 
   const chartData = useMemo(
     () =>
-      (data || []).map((item) => ({
-        ...item,
-        shortCrop: truncateLabel(item.crop, 13),
-      })),
-    [data]
+      (data || []).map((item) => {
+        const translatedCrop = translateCropName(item.crop, t);
+        return {
+          ...item,
+          crop: translatedCrop,
+          shortCrop: truncateLabel(translatedCrop, 13),
+        };
+      }),
+    [data, t]
   );
 
   if (chartData.length === 0) {
     return (
       <EmptyState
         icon={Sprout}
-        title="No Crop Performance Data"
-        description="Add a farm and generate crop recommendations to compare net profit against cultivation cost."
+        title={t('charts.noCropPerfTitle', 'No Crop Performance Data')}
+        description={t('charts.noCropPerfDesc', 'Suitability and profit comparison will appear once recommendations are loaded.')}
         className="border-0 shadow-none p-6"
       />
     );
@@ -68,8 +75,8 @@ export const YieldChart: React.FC<YieldChartProps> = React.memo(({ data }) => {
             fontSize={11}
             tickLine={false}
             axisLine={{ stroke: '#cbd5e1' }}
-            interval={0}
-            minTickGap={8}
+            interval="preserveStartEnd"
+            minTickGap={16}
           />
           <YAxis
             width={58}
@@ -77,7 +84,7 @@ export const YieldChart: React.FC<YieldChartProps> = React.memo(({ data }) => {
             fontSize={11}
             tickLine={false}
             axisLine={false}
-            tickFormatter={(v) => formatCompactINR(Number(v))}
+            tickFormatter={(v) => formatCompactINR(Number(v), language)}
           />
           <Tooltip
             contentStyle={CHART_TOOLTIP_STYLE}
@@ -86,12 +93,12 @@ export const YieldChart: React.FC<YieldChartProps> = React.memo(({ data }) => {
             labelFormatter={(_, payload) => {
               const row = payload?.[0]?.payload as YieldChartPoint | undefined;
               return row
-                ? `${row.crop} (Suitability: ${row.suitability}%)`
+                ? `${row.crop} (${t('charts.suitabilityTooltip', 'Suitability: {score}%', { score: row.suitability })})`
                 : '';
             }}
             formatter={(value: any, name: any) => [
               formatINR(Number(value) || 0),
-              name === 'estimated_profit' ? 'Est. Net Profit' : 'Est. Cultivation Cost',
+              name === 'estimated_profit' ? t('charts.estNetProfitSeries', 'Est. Net Profit (₹)') : t('charts.estInputCostSeries', 'Est. Input Cost (₹)'),
             ]}
           />
           <Legend
@@ -101,7 +108,7 @@ export const YieldChart: React.FC<YieldChartProps> = React.memo(({ data }) => {
             iconSize={8}
             wrapperStyle={{ paddingBottom: '8px', fontSize: '11px' }}
             formatter={(val) =>
-              val === 'estimated_profit' ? 'Est. Net Profit (₹)' : 'Est. Input Cost (₹)'
+              val === 'estimated_profit' ? t('charts.estNetProfitSeries', 'Est. Net Profit (₹)') : t('charts.estInputCostSeries', 'Est. Input Cost (₹)')
             }
           />
           <Bar

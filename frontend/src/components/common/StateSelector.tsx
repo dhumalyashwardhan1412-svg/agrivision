@@ -1,6 +1,8 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ChevronDown, MapPin } from 'lucide-react';
 import { LANGUAGE_METADATA, STATE_LANGUAGE_RULES } from '../../utils/indianLanguages';
+import { useLanguage } from '../../context/LanguageContext';
+import { translateStateName } from '../../utils/i18nDomain';
 
 interface StateSelectorProps {
   label?: string;
@@ -14,15 +16,18 @@ interface StateSelectorProps {
 }
 
 export const StateSelector: React.FC<StateSelectorProps> = ({
-  label = 'State / Union Territory',
+  label,
   value,
   onChange,
   onBlur,
   error,
-  placeholder = 'e.g. Maharashtra',
+  placeholder,
   required = false,
   helperText,
 }) => {
+  const { t } = useLanguage();
+  const resolvedLabel = label ?? t('ui.stateLabel', 'State / Union Territory');
+  const resolvedPlaceholder = placeholder ?? t('ui.statePlaceholder', 'e.g. Maharashtra');
   const inputId = useId();
   const listboxId = useId();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -57,9 +62,9 @@ export const StateSelector: React.FC<StateSelectorProps> = ({
 
   return (
     <div className="space-y-1.5 w-full relative" ref={containerRef}>
-      {label && (
+      {resolvedLabel && (
         <label htmlFor={inputId} className="block text-xs font-semibold text-slate-700 tracking-wide">
-          {label}
+          {resolvedLabel}
           {required && <span className="text-red-500 ml-1" aria-hidden="true">*</span>}
         </label>
       )}
@@ -96,7 +101,7 @@ export const StateSelector: React.FC<StateSelectorProps> = ({
               }
             }, 120);
           }}
-          placeholder={placeholder}
+          placeholder={resolvedPlaceholder}
           maxLength={100}
           required={required}
           className={`w-full rounded-xl border bg-white pl-10 pr-10 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 transition-all duration-200 ${
@@ -123,12 +128,12 @@ export const StateSelector: React.FC<StateSelectorProps> = ({
           <ul
             id={listboxId}
             role="listbox"
-            aria-label="Indian States and Union Territories"
+            aria-label={t('ui.stateLabel', 'State / Union Territory')}
             className="absolute left-0 right-0 mt-1.5 max-h-60 overflow-y-auto rounded-2xl bg-white border border-slate-200 shadow-xl z-40 py-1 text-xs sm:text-sm"
           >
             {filteredStates.length === 0 ? (
               <li className="px-3.5 py-2.5 text-slate-500 text-xs">
-                No matching Indian state or UT found. Check spelling or select from the full list.
+                {t('ui.noStateMatch', 'No matching Indian state or UT found.')}
               </li>
             ) : (
               filteredStates.map((rule) => {
@@ -149,7 +154,7 @@ export const StateSelector: React.FC<StateSelectorProps> = ({
                           : 'text-slate-700 hover:bg-slate-50'
                       }`}
                     >
-                      <span className="truncate">{rule.state}</span>
+                      <span className="truncate">{translateStateName(rule.state, t)}</span>
                       <span className="text-[11px] font-medium text-emerald-700 bg-emerald-50/90 border border-emerald-200/70 px-2 py-0.5 rounded-full shrink-0">
                         {primaryMeta.native}
                       </span>

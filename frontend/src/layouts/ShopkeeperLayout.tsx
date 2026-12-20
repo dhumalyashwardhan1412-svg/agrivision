@@ -18,14 +18,14 @@ export const ShopkeeperLayout: React.FC = () => {
   const { t } = useLanguage();
 
   const navItems: DashboardNavItem[] = [
-    { name: t('common.dealerPortal', 'Dealer Dashboard'), path: '/shopkeeper', icon: Store },
-    { name: t('nav.shopInventory', 'Products & Inventory'), path: '/shopkeeper/products', icon: PackageCheck },
-    { name: 'Promotional Discounts', path: '/shopkeeper/discounts', icon: Tag },
-    { name: 'Sowing & Demand Forecast', path: '/shopkeeper/demand', icon: TrendingUp },
-    { name: 'Low Stock Alerts', path: '/shopkeeper/low-stock', icon: AlertTriangle },
-    { name: 'Customer Reviews', path: '/shopkeeper/reviews', icon: Star },
-    { name: t('nav.machineryHub', 'Equipment & Machinery'), path: '/shopkeeper/equipment', icon: Wrench },
-    { name: t('nav.customerOrders', 'Customer Orders'), path: '/shopkeeper/orders', icon: ShoppingBag },
+    { name: t('roles.dealerDashboard', 'Dealer Dashboard'), path: '/shopkeeper', icon: Store },
+    { name: t('nav.shopInventory', 'Shop Inventory & Machinery'), path: '/shopkeeper/products', icon: PackageCheck },
+    { name: t('nav.promotionalDiscounts', 'Promotional Discounts'), path: '/shopkeeper/discounts', icon: Tag },
+    { name: t('nav.demandForecast', 'Sowing & Demand Forecast'), path: '/shopkeeper/demand', icon: TrendingUp },
+    { name: t('nav.lowStockAlerts', 'Low Stock Alerts'), path: '/shopkeeper/low-stock', icon: AlertTriangle },
+    { name: t('nav.customerReviews', 'Customer Reviews'), path: '/shopkeeper/reviews', icon: Star },
+    { name: t('nav.equipmentManager', 'Rental Equipment'), path: '/shopkeeper/equipment', icon: Wrench },
+    { name: t('nav.storeOrders', 'Store Orders'), path: '/shopkeeper/orders', icon: ShoppingBag },
   ];
 
   const dealerDetail =
@@ -38,13 +38,13 @@ export const ShopkeeperLayout: React.FC = () => {
       portalVariant="dealer"
       homePath="/shopkeeper"
       brandTitle={t('common.appName', 'AgriVision')}
-      portalSubtitle={t('common.dealerPortal', 'Dealer & Rental Hub')}
+      portalSubtitle={t('common.dealerPortal', 'Agri-Input & Equipment Hub')}
       brandIcon={Store}
-      headerTitle={t('common.dealerPortal', 'Agri Inputs & Machinery Management')}
-      headerSubtitle="Predictive Inventory, Discounts & Verified Farmer Relations"
+      headerTitle={t('layouts.dealerPortalTitle', 'Dealer Workspace')}
+      headerSubtitle={t('layouts.dealerSubtitle', 'Predictive Inventory, Discounts & Verified Farmer Relations')}
       profile={{
-        name: user?.full_name || 'Agri Store Manager',
-        roleBadge: t('common.verified', 'Certified Input Dealer'),
+        name: user?.full_name || t('roles.dealerAccount', 'Agri Store Manager'),
+        roleBadge: t('roles.dealer', 'Dealer'),
         detail: dealerDetail,
         fallbackInitial: user?.full_name?.charAt(0)?.toUpperCase() || 'S',
         avatarUrl: user?.avatar_url,

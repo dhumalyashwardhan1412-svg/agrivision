@@ -32,6 +32,7 @@ import { PreferredLanguagePicker } from '../../components/common/PreferredLangua
 import { FarmerProfileSettings } from '../../types';
 import { resolveMediaUrl } from '../../utils/formatters';
 import { getLanguageMetadata } from '../../utils/indianLanguages';
+import { translateDomainValue } from '../../utils/i18nDomain';
 
 const UPI_REGEX = /^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z][a-zA-Z0-9.\-]{1,64}$/;
 const PINCODE_REGEX = /^\d{6}$/;
@@ -40,7 +41,7 @@ const BANK_ACC_REGEX = /^\d{9,18}$/;
 
 export const FarmerProfileSettingsPage: React.FC = () => {
   const { refreshUser } = useAuth();
-  const { setLanguage } = useLanguage();
+  const { setLanguage, t } = useLanguage();
   const [loading, setLoading] = useState<boolean>(true);
   const [saving, setSaving] = useState<boolean>(false);
   const [uploadingPhoto, setUploadingPhoto] = useState<boolean>(false);
@@ -112,7 +113,7 @@ export const FarmerProfileSettingsPage: React.FC = () => {
         const data = await farmerProfileApi.getProfile();
         hydrateForm(data);
       } catch (err: any) {
-        setErrorMsg(err?.response?.data?.detail || 'Failed to load farmer profile settings.');
+        setErrorMsg(err?.response?.data?.detail || t('profile.loadError', 'Failed to load farmer profile settings.'));
       } finally {
         setLoading(false);
       }
@@ -122,32 +123,32 @@ export const FarmerProfileSettingsPage: React.FC = () => {
 
   const validateClientForm = (): string | null => {
     if (fullName.trim().length < 2) {
-      return 'Full name must be at least 2 characters long.';
+      return t('profile.errors.nameMin', 'Full name must be at least 2 characters.');
     }
     const phoneClean = phoneNumber.trim();
     if (phoneClean) {
       const digits = phoneClean.replace(/\D/g, '');
       if (digits.length < 10) {
-        return 'Please enter a valid 10-digit phone number.';
+        return t('profile.errors.phoneFormat', 'Phone number must be a valid 10-digit Indian mobile number.');
       }
     }
     const areaVal = parseFloat(totalLandArea);
     if (!Number.isFinite(areaVal) || areaVal < 0 || areaVal > 10000) {
-      return 'Farm size must be a valid number between 0 and 10,000 acres.';
+      return t('profile.errors.landRange', 'Farm size must be between 0 and 10,000 acres.');
     }
     if (pincode.trim() && !PINCODE_REGEX.test(pincode.trim())) {
-      return 'Pincode must be a valid 6-digit numeric code.';
+      return t('profile.errors.pincodeFormat', 'Pincode must be a 6-digit number.');
     }
     if (upiId.trim() && !UPI_REGEX.test(upiId.trim())) {
-      return 'Invalid UPI ID format. Example: ramesh.patil@oksbi';
+      return t('profile.errors.upiFormat', 'Enter a valid UPI ID (e.g. name@okaxis).');
     }
     const accCompact = bankAccountNumber.trim().replace(/\s+/g, '');
     if (accCompact && !BANK_ACC_REGEX.test(accCompact)) {
-      return 'Bank account number must contain 9 to 18 digits.';
+      return t('profile.errors.bankAccFormat', 'Bank account number must be 9 to 18 digits.');
     }
     const ifscNorm = bankIfsc.trim().replace(/\s+/g, '').toUpperCase();
     if (ifscNorm && !IFSC_REGEX.test(ifscNorm)) {
-      return 'Invalid IFSC code format. Example: SBIN0001234';
+      return t('profile.errors.ifscFormat', 'IFSC code must be 11 characters (e.g. SBIN0001234).');
     }
     return null;
   };
@@ -189,13 +190,13 @@ export const FarmerProfileSettingsPage: React.FC = () => {
       hydrateForm(updated);
       setLanguage(updated.preferred_language || preferredLanguage, false);
       await refreshUser();
-      setSuccessMsg('Profile, farm address, and payment settings saved successfully.');
+      setSuccessMsg(t('profile.savedSuccess', 'Profile, farm address, and payment settings saved successfully.'));
     } catch (err: any) {
       const detail = err?.response?.data?.detail;
       if (Array.isArray(detail) && detail.length > 0) {
-        setErrorMsg(detail[0]?.msg || 'Validation failed. Please review your entries.');
+        setErrorMsg(detail[0]?.msg || t('profile.validationError', 'Validation failed. Please review your entries.'));
       } else {
-        setErrorMsg(typeof detail === 'string' ? detail : 'Failed to save profile settings.');
+        setErrorMsg(typeof detail === 'string' ? detail : t('profile.saveError', 'Failed to save profile settings.'));
       }
     } finally {
       setSaving(false);
@@ -205,10 +206,10 @@ export const FarmerProfileSettingsPage: React.FC = () => {
   const validateImageFile = (file: File): string | null => {
     const allowed = ['image/png', 'image/jpeg', 'image/webp'];
     if (!allowed.includes(file.type)) {
-      return 'Please select a valid PNG, JPG, or WEBP image file.';
+      return t('profile.errors.imageType', 'Only PNG, JPG, or WEBP image files are supported.');
     }
     if (file.size > 5 * 1024 * 1024) {
-      return 'Image size must be 5 MB or smaller.';
+      return t('profile.errors.imageSize', 'Image file must be 5 MB or smaller.');
     }
     return null;
   };
@@ -233,7 +234,7 @@ export const FarmerProfileSettingsPage: React.FC = () => {
       await refreshUser();
       setSuccessMsg(res.message);
     } catch (uploadErr: any) {
-      setErrorMsg(uploadErr?.response?.data?.detail || 'Failed to upload profile photo.');
+      setErrorMsg(uploadErr?.response?.data?.detail || t('profile.photoError', 'Failed to upload profile photo.'));
     } finally {
       setUploadingPhoto(false);
     }
@@ -259,7 +260,7 @@ export const FarmerProfileSettingsPage: React.FC = () => {
       await refreshUser();
       setSuccessMsg(res.message);
     } catch (uploadErr: any) {
-      setErrorMsg(uploadErr?.response?.data?.detail || 'Failed to upload UPI QR code image.');
+      setErrorMsg(uploadErr?.response?.data?.detail || t('profile.qrError', 'Failed to upload UPI QR code image.'));
     } finally {
       setUploadingQr(false);
     }
@@ -275,7 +276,7 @@ export const FarmerProfileSettingsPage: React.FC = () => {
       await refreshUser();
       setSuccessMsg(res.message);
     } catch (err: any) {
-      setErrorMsg(err?.response?.data?.detail || 'Failed to remove UPI QR code.');
+      setErrorMsg(err?.response?.data?.detail || t('profile.qrRemoveError', 'Failed to remove UPI QR code.'));
     } finally {
       setRemovingQr(false);
     }
@@ -289,7 +290,7 @@ export const FarmerProfileSettingsPage: React.FC = () => {
     return (
       <div className="p-12 flex flex-col items-center justify-center gap-3 text-slate-600 text-sm">
         <Loader2 className="w-8 h-8 animate-spin text-agri-700" />
-        <span>Loading your profile &amp; payment settings...</span>
+        <span>{t('profile.loading', 'Loading your profile & payment settings...')}</span>
       </div>
     );
   }
@@ -299,14 +300,14 @@ export const FarmerProfileSettingsPage: React.FC = () => {
       {/* Header Banner */}
       <PageHeader
         variant="farmer"
-        badge="FARMER ACCOUNT & PAYMENT PREFERENCES"
+        badge={t('profile.badge', 'FARMER ACCOUNT & PAYMENT PREFERENCES')}
         badgeIcon={ShieldCheck}
-        title="My Profile & Settings"
-        subtitle="Manage your personal contact information, farm profile, address, and verified UPI QR payment details for direct buyer purchases."
+        title={t('profile.title', 'My Profile & Settings')}
+        subtitle={t('profile.subtitle', 'Update your farm profile, regional language, and UPI payout settings for direct buyer orders.')}
         actions={
           <div className="flex items-center gap-2 bg-white/10 border border-white/15 rounded-2xl px-4 py-2.5 text-xs font-bold shrink-0">
             <ShieldCheck className={`w-4 h-4 ${isUpiReady ? 'text-[#a3e635]' : 'text-amber-300'}`} aria-hidden="true" />
-            <span>{isUpiReady ? 'UPI Checkout Enabled' : 'UPI Setup Pending'}</span>
+            <span>{isUpiReady ? t('profile.upiEnabled', 'UPI Checkout Enabled') : t('profile.upiPending', 'UPI Setup Pending')}</span>
           </div>
         }
       />
@@ -348,8 +349,8 @@ export const FarmerProfileSettingsPage: React.FC = () => {
               <User className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-base font-extrabold text-slate-900">Personal Information</h2>
-              <p className="text-xs text-slate-500">Your verified identity shown to buyers</p>
+              <h2 className="text-base font-extrabold text-slate-900">{t('profile.personalSection', 'Personal Information')}</h2>
+              <p className="text-xs text-slate-500">{t('profile.accountDetailsDesc', 'Your personal contact and regional address')}</p>
             </div>
           </div>
 
@@ -364,8 +365,8 @@ export const FarmerProfileSettingsPage: React.FC = () => {
             </div>
             <div className="flex-1 space-y-2">
               <div>
-                <p className="text-xs font-bold text-slate-800">Profile Photo</p>
-                <p className="text-[11px] text-slate-500">PNG, JPG, or WEBP up to 5 MB</p>
+                <p className="text-xs font-bold text-slate-800">{t('profile.profilePhoto', 'Profile Photo')}</p>
+                <p className="text-[11px] text-slate-500">{t('profile.errors.imageSize', 'Image file must be 5 MB or smaller.')}</p>
               </div>
               <input
                 ref={photoInputRef}
@@ -382,35 +383,35 @@ export const FarmerProfileSettingsPage: React.FC = () => {
                 isLoading={uploadingPhoto}
                 onClick={() => photoInputRef.current?.click()}
               >
-                {resolvedAvatar ? 'Change Photo' : 'Upload Photo'}
+                {resolvedAvatar ? t('profile.changePhoto', 'Change Photo') : t('profile.uploadPhoto', 'Upload Photo')}
               </Button>
             </div>
           </div>
 
           <div className="space-y-3.5">
             <Input
-              label="Full Name"
+              label={t('auth.fullName', 'Full Name')}
               icon={User}
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
-              placeholder="e.g. Ramesh Patil"
+              placeholder={t('auth.namePlaceholder', 'e.g. Rajesh Kumar')}
               required
             />
             <div>
               <Input
-                label="Email Address"
+                label={t('auth.email', 'Email Address')}
                 icon={Mail}
                 value={email}
                 disabled
-                helperText="Verified account email cannot be changed directly."
+                helperText={t('profile.emailReadOnly', 'Registered login email (cannot be changed here)')}
               />
             </div>
             <Input
-              label="Phone Number"
+              label={t('auth.phone', 'Phone Number')}
               icon={Phone}
               value={phoneNumber}
               onChange={(e) => setPhoneNumber(e.target.value)}
-              placeholder="+91 9876543210"
+              placeholder={t('auth.phonePlaceholder', '9876543210')}
             />
           </div>
         </Card>
@@ -422,28 +423,28 @@ export const FarmerProfileSettingsPage: React.FC = () => {
               <Sprout className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-base font-extrabold text-slate-900">Farm Information</h2>
-              <p className="text-xs text-slate-500">Details displayed across listings &amp; advisories</p>
+              <h2 className="text-base font-extrabold text-slate-900">{t('profile.farmSection', 'Farm Information')}</h2>
+              <p className="text-xs text-slate-500">{t('profile.subtitle', 'Update your farm profile, regional language, and UPI payout settings for direct buyer orders.')}</p>
             </div>
           </div>
 
           <div className="space-y-3.5">
             <Input
-              label="Farm Name"
+              label={t('profile.farmName', 'Farm Name')}
               value={farmName}
               onChange={(e) => setFarmName(e.target.value)}
-              placeholder="e.g. Green Valley Organic Farm"
+              placeholder={t('profile.farmName', 'Farm Name')}
             />
             <Input
-              label="Farm Location"
+              label={t('profile.farmLocation', 'Farm Location')}
               icon={MapPin}
               value={farmLocation}
               onChange={(e) => setFarmLocation(e.target.value)}
-              placeholder="e.g. Baramati, Pune"
+              placeholder={t('auth.districtPlaceholder', 'e.g. Pune')}
             />
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Input
-                label="Farm Size (Acres)"
+                label={t('profile.farmSize', 'Farm Size (Acres)')}
                 type="number"
                 step="0.1"
                 min="0"
@@ -452,27 +453,26 @@ export const FarmerProfileSettingsPage: React.FC = () => {
               />
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Irrigation Source
+                  {t('auth.irrigation', 'Primary Irrigation Source')}
                 </label>
                 <select
                   value={irrigationSource}
                   onChange={(e) => setIrrigationSource(e.target.value)}
                   className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-agri-600/30"
                 >
-                  <option value="Drip">Drip Irrigation</option>
-                  <option value="Sprinkler">Sprinkler</option>
-                  <option value="Tubewell">Tubewell / Borewell</option>
-                  <option value="Canal">Canal</option>
-                  <option value="Rainfed">Rainfed</option>
+                  <option value="Drip">{translateDomainValue('irrigationSystem', 'Drip Irrigation', t)}</option>
+                  <option value="Sprinkler">{translateDomainValue('irrigationSystem', 'Sprinkler', t)}</option>
+                  <option value="Tubewell">{translateDomainValue('irrigationSystem', 'Tubewell / Borewell', t)}</option>
+                  <option value="Canal">{translateDomainValue('irrigationSystem', 'Canal', t)}</option>
+                  <option value="Rainfed">{translateDomainValue('irrigationSystem', 'Rainfed', t)}</option>
                 </select>
               </div>
             </div>
             <Input
-              label="Crops Grown"
+              label={t('profile.cropsGrown', 'Crops Grown')}
               value={primaryCrops}
               onChange={(e) => setPrimaryCrops(e.target.value)}
-              placeholder="e.g. Organic Tomatoes, Wheat, Onions"
-              helperText="Comma-separated primary crops cultivated on your farm."
+              placeholder={t('profile.cropsGrown', 'Crops Grown')}
             />
           </div>
         </Card>
@@ -485,32 +485,32 @@ export const FarmerProfileSettingsPage: React.FC = () => {
             <MapPin className="w-5 h-5" />
           </div>
           <div>
-            <h2 className="text-base font-extrabold text-slate-900">Address Information</h2>
-            <p className="text-xs text-slate-500">Harvest dispatch origin &amp; regional farm address</p>
+            <h2 className="text-base font-extrabold text-slate-900">{t('profile.addressSection', 'Address Information')}</h2>
+            <p className="text-xs text-slate-500">{t('profile.accountDetailsDesc', 'Your personal contact and regional address')}</p>
           </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <Input
-            label="Village"
+            label={t('profile.village', 'Village')}
             value={village}
             onChange={(e) => setVillage(e.target.value)}
-            placeholder="e.g. Malegaon"
+            placeholder={t('profile.village', 'Village')}
           />
           <Input
-            label="City / Taluka"
+            label={t('profile.cityTaluka', 'City / Taluka')}
             value={city}
             onChange={(e) => setCity(e.target.value)}
-            placeholder="e.g. Pune"
+            placeholder={t('auth.districtPlaceholder', 'e.g. Pune')}
           />
           <StateSelector
-            label="State"
+            label={t('auth.state', 'State')}
             value={stateName}
             onChange={(next) => setStateName(next)}
             placeholder="e.g. Maharashtra"
           />
           <Input
-            label="Pincode"
+            label={t('profile.pincode', 'Pincode')}
             value={pincode}
             onChange={(e) => setPincode(e.target.value)}
             placeholder="e.g. 411001"
@@ -519,10 +519,10 @@ export const FarmerProfileSettingsPage: React.FC = () => {
         </div>
 
         <Input
-          label="Complete Address"
+          label={t('profile.completeAddress', 'Complete Address')}
           value={address}
           onChange={(e) => setAddress(e.target.value)}
-          placeholder="Survey No. / Plot / Landmark / Road Name"
+          placeholder={t('profile.completeAddress', 'Complete Address')}
         />
       </Card>
 
@@ -533,9 +533,9 @@ export const FarmerProfileSettingsPage: React.FC = () => {
             <Globe className="w-5 h-5" aria-hidden="true" />
           </div>
           <div>
-            <h2 className="text-base font-extrabold text-slate-900">Language &amp; AI AgriGuide Preference</h2>
+            <h2 className="text-base font-extrabold text-slate-900">{t('profile.languageSection', 'Language & AI AgriGuide Preference')}</h2>
             <p className="text-xs text-slate-500">
-              Used across AgriVision interfaces, AI AgriGuide responses, and future Voice guidance
+              {t('profile.languageHelper', 'Changing language updates the AgriVision workspace, AI AgriGuide responses, and supported voice controls.')}
             </p>
           </div>
         </div>
@@ -544,8 +544,8 @@ export const FarmerProfileSettingsPage: React.FC = () => {
           stateValue={stateName}
           value={preferredLanguage}
           onChange={(code) => setPreferredLanguage(code)}
-          label="Preferred Language"
-          helperText={`Currently saved: ${getLanguageMetadata(preferredLanguage).name} (${getLanguageMetadata(preferredLanguage).native}). Editing your state or address will keep this saved preference unless you change it here.`}
+          label={t('auth.preferredLanguage', 'Preferred Language')}
+          helperText={`${getLanguageMetadata(preferredLanguage).name} (${getLanguageMetadata(preferredLanguage).native}) — ${t('profile.languageHelper', 'Changing language updates the AgriVision workspace, AI AgriGuide responses, and supported voice controls.')}`}
         />
       </Card>
 
@@ -559,15 +559,15 @@ export const FarmerProfileSettingsPage: React.FC = () => {
                 <QrCode className="w-5 h-5" />
               </div>
               <div>
-                <h2 className="text-base font-extrabold text-slate-900">UPI Payment Settings</h2>
+                <h2 className="text-base font-extrabold text-slate-900">{t('profile.upiSection', 'UPI Payment Settings')}</h2>
                 <p className="text-xs text-slate-600">
-                  Shown to buyers on checkout when purchasing your produce
+                  {t('profile.howUpiWorksDesc', 'Verified buyers paying via UPI will see your configured UPI ID and QR code to transfer produce payments directly to you.')}
                 </p>
               </div>
             </div>
 
             <Badge variant={isUpiReady ? 'green' : 'amber'} size="sm">
-              {isUpiReady ? 'READY FOR BUYER UPI' : 'NOT CONFIGURED'}
+              {isUpiReady ? t('profile.upiReadyBadge', 'READY FOR BUYER UPI') : t('profile.upiNotConfigured', 'NOT CONFIGURED')}
             </Badge>
           </div>
 
@@ -575,20 +575,19 @@ export const FarmerProfileSettingsPage: React.FC = () => {
             {/* UPI ID Input */}
             <div className="space-y-4">
               <Input
-                label="Farmer UPI ID (VPA)"
+                label={t('profile.farmerUpiId', 'Farmer UPI ID')}
                 value={upiId}
                 onChange={(e) => setUpiId(e.target.value)}
                 placeholder="e.g. ramesh.patil@oksbi"
-                helperText="Enter your active GPay, PhonePe, Paytm, or BHIM UPI ID."
               />
 
               <div className="rounded-2xl bg-white/90 border border-emerald-200/80 p-3.5 text-xs text-slate-600 space-y-1.5">
                 <p className="font-bold text-emerald-900 flex items-center gap-1.5">
                   <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                  How Buyer UPI Checkout Works
+                  {t('profile.howUpiWorksTitle', 'How Buyer UPI Checkout Works')}
                 </p>
                 <p>
-                  When buyers select UPI at checkout for your crop listings, AgriVision automatically fetches your saved UPI ID and QR code — never static sample placeholders.
+                  {t('profile.howUpiWorksDesc', 'Verified buyers paying via UPI will see your configured UPI ID and QR code to transfer produce payments directly to you.')}
                 </p>
               </div>
             </div>
@@ -596,21 +595,21 @@ export const FarmerProfileSettingsPage: React.FC = () => {
             {/* UPI QR Upload & Preview */}
             <div className="rounded-2xl bg-white border border-emerald-200/90 p-4 flex flex-col items-center text-center space-y-3 shadow-sm">
               <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
-                UPI QR Code Preview
+                {t('profile.qrPreview', 'UPI QR Code Preview')}
               </span>
 
               {resolvedQr ? (
                 <div className="relative p-2 rounded-2xl bg-slate-50 border border-slate-200">
                   <img
                     src={resolvedQr}
-                    alt="Farmer UPI QR Code"
+                    alt={t('profile.qrPreview', 'UPI QR Code Preview')}
                     className="w-40 h-40 object-contain rounded-xl bg-white"
                   />
                 </div>
               ) : (
                 <div className="w-40 h-40 rounded-2xl bg-slate-50 border-2 border-dashed border-emerald-300/70 flex flex-col items-center justify-center p-3 text-slate-500 gap-2">
                   <QrCode className="w-9 h-9 text-emerald-600/60" />
-                  <span className="text-[11px] font-medium">No UPI QR uploaded yet</span>
+                  <span className="text-[11px] font-medium">{t('profile.noQrYet', 'No UPI QR uploaded yet')}</span>
                 </div>
               )}
 
@@ -632,7 +631,7 @@ export const FarmerProfileSettingsPage: React.FC = () => {
                   disabled={removingQr}
                   onClick={() => qrInputRef.current?.click()}
                 >
-                  {resolvedQr ? 'Replace QR Code' : 'Upload QR Code'}
+                  {resolvedQr ? t('profile.replaceQr', 'Replace QR Code') : t('profile.uploadQr', 'Upload QR Code')}
                 </Button>
 
                 {resolvedQr && (
@@ -645,11 +644,11 @@ export const FarmerProfileSettingsPage: React.FC = () => {
                     disabled={uploadingQr}
                     onClick={handleRemoveQr}
                   >
-                    Remove QR
+                    {t('profile.removeQr', 'Remove QR')}
                   </Button>
                 )}
               </div>
-              <span className="text-[10px] text-slate-400">Stored permanently &middot; PNG/JPG/WEBP max 5 MB</span>
+              <span className="text-[10px] text-slate-400">{t('profile.errors.imageSize', 'Image file must be 5 MB or smaller.')}</span>
             </div>
           </div>
         </Card>
@@ -661,33 +660,33 @@ export const FarmerProfileSettingsPage: React.FC = () => {
               <Landmark className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-base font-extrabold text-slate-900">Bank Settlement Details</h2>
-              <p className="text-xs text-slate-500">Private account details (hidden from buyers)</p>
+              <h2 className="text-base font-extrabold text-slate-900">{t('profile.bankSection', 'Bank Settlement Details')}</h2>
+              <p className="text-xs text-slate-500">{t('profile.howUpiWorksTitle', 'How Buyer UPI Checkout Works')}</p>
             </div>
           </div>
 
           <div className="space-y-3.5">
             <Input
-              label="Account Holder Name"
+              label={t('profile.accountHolder', 'Account Holder Name')}
               value={bankHolder}
               onChange={(e) => setBankHolder(e.target.value)}
-              placeholder="As per bank passbook"
+              placeholder={t('profile.accountHolder', 'Account Holder Name')}
             />
             <Input
-              label="Bank Name"
+              label={t('profile.bankName', 'Bank Name')}
               value={bankName}
               onChange={(e) => setBankName(e.target.value)}
-              placeholder="e.g. State Bank of India"
+              placeholder={t('profile.bankName', 'Bank Name')}
             />
             <Input
-              label="Account Number"
+              label={t('profile.accountNumber', 'Account Number')}
               icon={CreditCard}
               value={bankAccountNumber}
               onChange={(e) => setBankAccountNumber(e.target.value)}
-              placeholder="9 to 18 digit account number"
+              placeholder={t('profile.accountNumber', 'Account Number')}
             />
             <Input
-              label="IFSC Code"
+              label={t('profile.ifscCode', 'IFSC Code')}
               value={bankIfsc}
               onChange={(e) => setBankIfsc(e.target.value.toUpperCase())}
               placeholder="e.g. SBIN0001234"
@@ -700,7 +699,7 @@ export const FarmerProfileSettingsPage: React.FC = () => {
       {/* Save Action Bar */}
       <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
         <p className="text-xs text-slate-500">
-          All profile, address, and UPI details are encrypted/validated server-side and scoped strictly to your farmer account.
+          {t('profile.subtitle', 'Update your farm profile, regional language, and UPI payout settings for direct buyer orders.')}
         </p>
         <Button
           type="submit"
@@ -709,7 +708,7 @@ export const FarmerProfileSettingsPage: React.FC = () => {
           icon={Save}
           isLoading={saving}
         >
-          Save Profile &amp; Payment Settings
+          {t('profile.savePaymentBtn', 'Save Profile & Payment Settings')}
         </Button>
       </div>
     </form>

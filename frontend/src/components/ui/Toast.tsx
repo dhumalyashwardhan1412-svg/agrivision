@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { AlertCircle, AlertTriangle, CheckCircle2, Info, X, LucideIcon } from 'lucide-react';
 import clsx from 'clsx';
 import { shouldAnimate } from '../../utils/animationConfig';
+import { useLanguage } from '../../context/LanguageContext';
 
 export type ToastVariant = 'success' | 'error' | 'warning' | 'info';
 
@@ -60,6 +61,7 @@ const VARIANT_STYLES: Record<
 };
 
 export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { t } = useLanguage();
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const timersRef = useRef<Record<string, number>>({});
   const animate = shouldAnimate();
@@ -88,12 +90,12 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     () => ({
       showToast,
       dismiss,
-      success: (message, title) => showToast({ variant: 'success', title: title || 'Success', message }),
-      error: (message, title) => showToast({ variant: 'error', title: title || 'Action Failed', message, durationMs: 6000 }),
-      warning: (message, title) => showToast({ variant: 'warning', title: title || 'Attention', message }),
-      info: (message, title) => showToast({ variant: 'info', title: title || 'Notice', message }),
+      success: (message, title) => showToast({ variant: 'success', title: title || t('ui.toastTitles.success', 'Success'), message }),
+      error: (message, title) => showToast({ variant: 'error', title: title || t('ui.toastTitles.error', 'Action Failed'), message, durationMs: 6000 }),
+      warning: (message, title) => showToast({ variant: 'warning', title: title || t('ui.toastTitles.warning', 'Attention'), message }),
+      info: (message, title) => showToast({ variant: 'info', title: title || t('ui.toastTitles.info', 'Notice'), message }),
     }),
-    [dismiss, showToast]
+    [dismiss, showToast, t]
   );
 
   return (
@@ -130,7 +132,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                 </div>
                 <button
                   type="button"
-                  aria-label="Dismiss notification"
+                  aria-label={t('ui.dismissNotificationAria', 'Dismiss notification')}
                   onClick={() => dismiss(toast.id)}
                   className="p-1 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-agri-500"
                 >

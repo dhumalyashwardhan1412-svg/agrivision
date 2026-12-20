@@ -16,12 +16,12 @@ export const CustomerLayout: React.FC = () => {
   const { t } = useLanguage();
 
   const navItems: DashboardNavItem[] = [
-    { name: t('nav.marketplace', 'Buyer Dashboard'), path: '/customer', icon: ShoppingBag },
-    { name: t('common.customerPortal', 'Fresh Produce Catalog'), path: '/marketplace', icon: Sprout },
-    { name: 'Post Requirement', path: '/customer/post-requirement', icon: PlusCircle },
-    { name: 'My Requirements', path: '/customer/requirements', icon: ClipboardList },
-    { name: 'Negotiations & Offers', path: '/customer/offers', icon: Handshake },
-    { name: t('nav.customerOrders', 'My Orders & Deliveries'), path: '/customer/orders', icon: Package },
+    { name: t('roles.buyerDashboard', 'Buyer Dashboard'), path: '/customer', icon: ShoppingBag },
+    { name: t('nav.marketplace', 'Marketplace'), path: '/marketplace', icon: Sprout },
+    { name: t('nav.postRequirement', 'Post Requirement'), path: '/customer/post-requirement', icon: PlusCircle },
+    { name: t('nav.myRequirements', 'My Requirements'), path: '/customer/requirements', icon: ClipboardList },
+    { name: t('nav.buyerOffers', 'Offers & Negotiations'), path: '/customer/offers', icon: Handshake },
+    { name: t('nav.customerOrders', 'My Produce Orders'), path: '/customer/orders', icon: Package },
   ];
 
   const locationDetail =
@@ -32,13 +32,13 @@ export const CustomerLayout: React.FC = () => {
       portalVariant="buyer"
       homePath="/customer"
       brandTitle={t('common.appName', 'AgriVision')}
-      portalSubtitle={t('common.customerPortal', 'Direct Farm Buyer')}
+      portalSubtitle={t('common.customerPortal', 'Buyer Marketplace')}
       brandIcon={ShoppingBag}
-      headerTitle={t('common.customerPortal', 'Customer Produce Marketplace')}
-      headerSubtitle="Direct Farm Sourcing & Transparent Price Discovery"
+      headerTitle={t('layouts.buyerPortalTitle', 'Buyer Workspace')}
+      headerSubtitle={t('layouts.buyerSubtitle', 'Direct Farm Sourcing & Transparent Price Discovery')}
       profile={{
-        name: user?.full_name || 'Customer',
-        roleBadge: t('common.verified', 'Direct Farm Consumer'),
+        name: user?.full_name || t('roles.buyerAccount', 'Customer Account'),
+        roleBadge: t('roles.buyer', 'Buyer'),
         detail: locationDetail,
         fallbackInitial: user?.full_name?.charAt(0)?.toUpperCase() || 'C',
         avatarUrl: user?.avatar_url,
