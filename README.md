@@ -55,16 +55,16 @@ It unifies agronomic planning, soil analysis, AI-assisted crop advisory, live AP
 <div align="center">
 
 <a href="https://github.com/dhumalyashwardhan1412-svg/agrivision">
-  <img src="https://github-readme-stats.vercel.app/api/pin/?username=dhumalyashwardhan1412-svg&repo=agrivision&bg_color=FFFFFF&title_color=0B3B2A&icon_color=0F9D6A&text_color=334155&border_color=D9E9E0" alt="AgriVision GitHub repository summary showing stars and forks" />
+  <img src="https://github-stats-extended.vercel.app/api/pin/?username=dhumalyashwardhan1412-svg&repo=agrivision&bg_color=FFFFFF&title_color=0B3B2A&icon_color=0F9D6A&text_color=334155&border_color=D9E9E0" alt="AgriVision GitHub repository summary showing stars and forks" />
 </a>
 
 <br /><br />
 
-<img src="https://github-readme-activity-graph.vercel.app/graph?username=dhumalyashwardhan1412-svg&bg_color=FFFFFF&color=334155&line=0F9D6A&point=0B3B2A&area=true&area_color=D9F2E4&border_color=D9E9E0&hide_border=false&custom_title=Repository%20Contribution%20Activity" width="95%" alt="Contribution activity graph for dhumalyashwardhan1412-svg" />
+<img src="https://github-readme-activity-graph.ashutosh-dwivedi0710.workers.dev/graph?username=dhumalyashwardhan1412-svg&bg_color=FFFFFF&color=334155&line=0F9D6A&point=0B3B2A&area=true&area_color=D9F2E4&border_color=D9E9E0&hide_border=false&custom_title=Repository%20Contribution%20Activity" width="95%" alt="Contribution activity graph for dhumalyashwardhan1412-svg" />
 
 </div>
 
-> **Note:** External statistics cards above are fetched live from `github-readme-stats.vercel.app` and `github-readme-activity-graph.vercel.app`. If either service is temporarily rate-limited or unavailable, the repository shields badges at the top remain accessible.
+> **Note:** External statistics cards above are fetched live from `github-stats-extended.vercel.app` and `github-readme-activity-graph.ashutosh-dwivedi0710.workers.dev`. If either service is temporarily rate-limited or unavailable, the repository shields badges at the top remain accessible.
 
 ---
 
